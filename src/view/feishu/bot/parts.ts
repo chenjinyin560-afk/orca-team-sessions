@@ -1,0 +1,105 @@
+/** The small things that the screens of the bots are made of, and the words that several of them use. */
+import type { Answerer, BotBrief, Choice, Choices, Who } from '../../../feishu/bot/protocol'
+import { html, useState, type Child } from '../../lib/preact-htm.mjs'
+import { hueOf } from '../../logic/people'
+import { AgentMark } from '../../parts/agent-marks'
+import { LINE, type MenuItem } from '../project/parts'
+import { inShort } from '../project/words'
+import type { Choosing } from './acts'
+
+const Robot = () => html`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M5 7h14v11H5zM9 21v-3M15 21v-3" /><circle cx="9.5" cy="12" r="1" /><circle cx="14.5" cy="12" r="1" /></svg>`
+export const Plus = () => html`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>`
+/** The picture that it has in Feishu, or one of ours until that is there. It is square: at a glance it is no person. */
+export const BotFace = ({ of: { id, picture }, size = 28 }: { of: { id: string; picture?: string | null }; size?: number }) => (picture
+  ? html`<img class="ava feishu-face" src=${picture} alt="" style=${`width:${size}px;height:${size}px`} />`
+  : html`<span class="ava feishu-face" style=${`width:${size}px;height:${size}px;background:hsl(${hueOf(id)} 58% 46%)`}><${Robot} /></span>`)
+
+/** Before that it can neither hear anybody nor look for them. */
+export const isReady = ({ step }: Pick<BotBrief, 'step'>): boolean => !['confirm', 'refused', 'expired', 'check', 'admin'].includes(step ?? '')
+
+export function Fold({ title, children }: { title: string; children?: Child }) {
+  const [isOpen, setOpen] = useState(false)
+  return html`
+    <button class="fold mt8" aria-expanded=${isOpen} onClick=${() => setOpen(!isOpen)}><span class="tri">${isOpen ? '▾' : '▸'}</span>${title}</button>
+    ${isOpen && html`<div class="mt4">${children}</div>`}`
+}
+
+// ----- words -----
+
+/** A session's name in a sentence: what stands before the first colon, as that is mostly what it is about. */
+export const brief = (title: string, most = 14): string => inShort(title.split(/[：:]/)[0] || title, most)
+export const quoted = ({ kind, title }: Pick<Answerer, 'kind' | 'title'>, most = 14): string => (kind === 'new' ? '新开的会话' : `${kind === 'bot' ? ' Orca Bot' : ''}「${brief(title, most)}」`)
+/** Whose it is as well, where it is not this person's. */
+export const whose = (one: Answerer, most = 14): string => `${one.isMine ? '' : `${one.owner} 的`}${quoted(one, most)}`.trim()
+
+export function stateWords({ kind, state, isAway }: Answerer): string {
+  if (kind === 'new') return ''
+  if (kind === 'bot') return 'Orca 开着就在'
+  if (isAway) return '电脑没连上'
+  return state === 'working' || state === 'starting' ? '正在运行' : state === 'waiting' ? '等批准' : state === 'closed' ? '关着，有人问会打开' : '停着'
+}
+
+/** What stands over an answer, as the server puts it together when it sends one (`headWords` in server/feishu/bot/words.mjs): here for the picture of it, while somebody still writes. */
+export function headOf(head: string, { owner, title, project, agent, kind }: Answerer): string {
+  const rest = head.replaceAll('{会话名}', () => brief(title, 16)).replaceAll('{项目}', () => project).replaceAll('{AI}', () => (kind === 'bot' ? 'Orca Bot' : kind === 'new' ? 'AI' : agent.name)).trim()
+  return `${owner} 的 AI${rest && ` · ${rest}`}`
+}
+
+export const AnswererMark = ({ one }: { one: Answerer }) => html`<span class="tool">${one.kind === 'session' ? html`<${AgentMark} agent=${one.agent} />` : one.kind === 'bot' ? html`<${Robot} />` : html`<${Plus} />`}</span>`
+
+/** How a bot is, at the end of its row and under its name. */
+export function BotStateWords({ of: { state: { is, why }, step, lacking } }: { of: Pick<BotBrief, 'state' | 'step' | 'lacking'> }) {
+  const [words, tone] = is === 'stopped' ? ['停着', 'muted']
+    : step === 'confirm' || step === 'refused' || step === 'expired' ? ['还没建好', 'warnfg']
+      : is === 'refused' || is === 'locked' ? ['密钥不能用了', 'dangerfg']
+        : step === 'admin' ? ['等管理员批准', 'warnfg']
+          : step ? ['还差几步', 'warnfg']
+            : lacking > 0 ? ['要补一次授权', 'warnfg']
+              : is === 'online' ? ['在线', 'okfg'] : is === 'away' ? ['连不上飞书', 'dangerfg'] : ['正在连', 'muted']
+  return html`<span class=${`tiny noshrink ${tone}`} title=${why || undefined}>${words}</span>`
+}
+
+// ----- choosing who answers -----
+
+/** So many of those that are on this computer only stand in a list: the last used, behind the shared ones. */
+const MOST_LOCAL = 12
+export const offered = (sessions: Choice[]): Choice[] => [...sessions.filter(({ isLocal }) => !isLocal), ...sessions.filter(({ isLocal }) => isLocal).slice(0, MOST_LOCAL)]
+
+/** What there is to choose from while it is still asked for, or could not be read. */
+const waitingFor = (why: string): MenuItem => ({ label: '一个会话', why, act() {} })
+
+/**
+ * The menu of those who can answer in a place. `isGroup`: only one's own, as everybody there reads it; else also those of
+ * colleagues that this person may write into. `now`: who does. `at`: the place, so that the others are told to move there.
+ */
+export function choiceItems({ choices, isReading, isGroup, now, at = '', pick }: { choices: Choices | null; isReading: boolean; isGroup: boolean; now: Answerer | null; at?: string; pick: (choosing: Choosing, one: Choice | null) => void }): MenuItem[] {
+  const marked = (key: string) => (now?.key === key ? '✓ ' : '')
+  if (!choices) return [waitingFor(isReading ? '正在看你有哪些会话……' : '没能读到你有哪些会话，过一会儿再点'), LINE, { label: '新开一个', act: () => pick({ isNew: true }, null) }]
+  const sessions = offered(choices.sessions).filter(({ isMine }) => isMine || !isGroup).map((one): MenuItem => {
+    const moves = isGroup && one.answersIn && one.answersIn.id !== at ? `（从 ${one.answersIn.name} 搬过来）` : ''
+    return { label: `${marked(one.key)}${one.isMine ? '' : `${one.owner} 的`}${brief(one.title)}${moves}`, act: () => pick({ session: one.key }, one) }
+  })
+  const bots: MenuItem[] = choices.bots === null ? [{ label: '我的 Orca Bot', why: choices.whyNoBots, act() {} }]
+    : choices.bots.map(({ id, name }) => ({ label: `${marked(`orca-bot:${id}`)}我的 Orca Bot「${inShort(name, 14)}」`, act: () => pick({ orcaBot: id }, null) }))
+  return [...sessions, ...bots, ...(sessions.length + bots.length > 0 ? [LINE] : []), { label: '新开一个', act: () => pick({ isNew: true }, null) }]
+}
+
+/** How the worker is told of whom somebody chose; null: that one is not there any more. */
+export function whoFrom(choosing: Choosing, choices: Choices | null): Who | null {
+  if ('isNew' in choosing) return { session: 'new' }
+  if ('orcaBot' in choosing) {
+    const orcaBot = choices?.bots?.find(({ id }) => id === choosing.orcaBot)
+    return orcaBot ? { orcaBot } : null
+  }
+  const one = choices?.sessions.find(({ key }) => key === choosing.session)
+  return one ? (one.isLocal ? { local: one.key } : { session: one.key }) : null
+}
+
+/** What was chosen, as it can be spoken of before the server knows it. */
+export function answererFrom(choosing: Choosing, choices: Choices | null): Choice | null {
+  if ('session' in choosing) return choices?.sessions.find(({ key }) => key === choosing.session) ?? null
+  const base = { owner: '', ownerId: '', project: '', isMine: true, agent: { kind: 'claude', name: 'AI' }, state: null, isAway: false, onlyAnswers: 'asked' as const, answersIn: null }
+  if ('isNew' in choosing) return { ...base, key: 'new:', kind: 'new', title: '' }
+  const bot = choices?.bots?.find(({ id }) => id === choosing.orcaBot)
+  return bot ? { ...base, key: `orca-bot:${bot.id}`, kind: 'bot', title: bot.name } : null
+}

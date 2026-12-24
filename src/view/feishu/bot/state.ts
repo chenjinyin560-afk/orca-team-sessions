@@ -1,0 +1,24 @@
+/** What the panel knows of the bots: what was read, and what this person has open there. */
+import type { AllBots, Bot, BotTodo, Choices } from '../../../feishu/bot/protocol'
+import { unread, type Read } from '../../store'
+
+/** What was done last to a bot, as it stands over its page. `undo`: with what it can be taken back. */
+export type JustDone = { bot: string; words: string; undo?: string }
+
+export type BotsState = {
+  all: Read<AllBots>
+  /** What of it waits for this person: read whatever is on screen. */
+  todo: BotTodo
+  /** The bot that is open beside the list. */
+  open: { id: string; bot: Read<Bot> } | null
+  /** Who can answer somewhere, for this person to choose from. */
+  choices: Read<Choices>
+  /** The row that is unfolded on the page of a bot, by the id of its place, and whether 细调 is unfolded in it. */
+  row: string
+  isFine: boolean
+  justDone: JustDone | null
+  /** What was pressed and is not over yet, by a name of its own. */
+  doing: string[]
+}
+
+export const initial: BotsState = { all: unread(), todo: { asking: [], wrong: [], groups: [] }, open: null, choices: unread(), row: '', isFine: false, justDone: null, doing: [] }

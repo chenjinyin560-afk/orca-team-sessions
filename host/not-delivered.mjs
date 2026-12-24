@@ -1,0 +1,112 @@
+/** Why a message did not get into a session, as whoever wrote it reads it. */
+
+/**
+ * `code` says why: `closed`, `not_in_orca`, `not_in_chat`, `busy` (it cannot take words right now), `working` (see `AT_WORK`), `not_claimed` or `failed`;
+ * only with `unsure` the words may be there all the same.
+ * The message is for whoever wrote the words: a teammate, or the session's owner, who reads `toOwner`, as they can do
+ * something about it in Orca. `detail` stays on this computer.
+ */
+export class DeliveryError extends Error {
+  /** @param {string | { toColleague: string, toOwner: string }} message one for both where the same is true for both */
+  constructor(code, message, detail = '') {
+    super(message.toColleague ?? message)
+    this.code = code
+    this.toOwner = message.toOwner ?? message
+    this.detail = detail
+  }
+}
+
+/** Claude waits for its owner to allow a step. */
+export const DECISION = {
+  toColleague: '这个会话正在等它的主人确认一步操作，确认之后才能送消息',
+  toOwner: '这个会话正在等你确认一步操作。先到 Orca 里打开它、确认完，再发这条'
+}
+/**
+ * Claude is at work and asks its owner before it runs something. That question can come up at any moment, and the Enter
+ * of a message would answer it. The code is `working`: whoever sent the message can wait until Claude rests.
+ */
+export const AT_WORK = {
+  toColleague: '这个会话的 Claude 正在干活，随时可能停下来等它的主人确认，这时候送话进去，会被当成主人按了“同意”。等它停下来再发',
+  toOwner: '这个会话的 Claude 正在干活，随时可能停下来等你确认，这时候从这里送话进去，会被当成你按了“同意”。等它停下来再发，或者直接到它的终端里说'
+}
+export const NOT_OPEN = {
+  toColleague: '这个会话没有打开，等它的主人在 Orca 里打开以后再发',
+  toOwner: '这个会话没有打开，先在 Orca 里打开它再发'
+}
+/** Claude starts, or shows something else than its input box. */
+export const NOT_NOW = {
+  toColleague: '这个会话现在收不了消息，稍后再发一次',
+  toOwner: '这个会话现在收不了消息：它还在启动，或者屏幕上开着菜单。到 Orca 里看一眼，回到输入框再发'
+}
+export const WORDS_THERE = {
+  toColleague: '这个会话的输入框里有还没发出去的字，等它的主人处理完再发',
+  toOwner: '这个会话的输入框里有你还没发出去的字。先到 Orca 里发掉或者删掉，再发这条'
+}
+/** Its owner may be typing right now. */
+export const BEING_TYPED = {
+  toColleague: '这个会话的输入框刚刚还在变，它的主人可能正在打字。过一会儿再发',
+  toOwner: '这个会话的输入框刚刚还在变，可能你正在打字。打完发掉或者删掉，再发这条'
+}
+/** The sign that was typed there does not show, or something came after it, so it was not taken back. */
+export const BOX_UNCLEAR = {
+  toColleague: '没能确认这个会话的输入框空着，话没有送：它的主人可能正在打字，前面开着的也可能不是 Claude。过一会儿再发',
+  toOwner: '没能确认这个会话的输入框空着，话没有送。到 Orca 里看一眼那个终端：多出来的“·”是刚才试探留下的，删掉再发；前面开着的不是 Claude 的话，先回到 Claude'
+}
+export const NOT_TAKEN = '那台电脑上的 Orca 没有接受这条消息，稍后再发一次'
+/** With `unsure`: Orca did not end in time, or does not know itself whether its chat took the words. */
+export const NO_ANSWER = '那台电脑上的 Orca 没有及时回应，不确定送到没有'
+export const WHICH_CHAT = '没能问出这个会话现在在 Orca 的哪个聊天里，所以没有送，免得送进别的会话。稍后再发一次'
+/** Right before the words go in: the chat may be at another session, which nobody shared. */
+export const CHAT_MOVED_ON = '正要送的时候，没能确认这个会话还在原来的那个聊天里：可能刚在那里开了新的会话。没有送，免得送进别的会话。稍后再发一次'
+/** Another program than Orca has it open. @param {string} program for a sentence, see `programOf` in live-session.mjs */
+export const openIn = (program) => ({
+  toColleague: `这个会话正在${program}里开着，不在 Orca 里，消息送不进去。它的主人在那边关掉它以后，再发`,
+  toOwner: `这个会话正在${program}里开着，不在 Orca 里，消息送不进去。先在那边关掉它，再发`
+})
+/** That happened while Orca was asked which chat has it. */
+export const OPENED_OUTSIDE = {
+  toColleague: '这个会话刚刚在 Orca 外面打开了，消息没有送进去。它的主人在那边关掉它以后，再发',
+  toOwner: '这个会话刚刚在 Orca 外面打开了，消息没有送进去。先在那边关掉它，再发'
+}
+/** Of another agent than Claude: nothing is typed into its terminal. @param {string} agent its name */
+export const notInChat = (agent) => ({
+  toColleague: `这个 ${agent} 会话没有在 Orca 的聊天里开着，话送不进去。等它的主人在 Orca 的聊天里打开它，再发`,
+  toOwner: `这个 ${agent} 会话没有在 Orca 的聊天里开着，话送不进去。先在 Orca 的聊天里打开它，再发`
+})
+/** Why nothing can be typed: there is no terminal to type into, or something else would get it. */
+export const NOT_DIRECTLY = {
+  toColleague: '这个会话没有直接开在 Orca 的终端里，话送不进去。可以复制一份，自己接着做',
+  toOwner: '这个会话没有直接开在 Orca 的终端里，话送不进去。先关掉它，再到 Orca 的终端里运行 claude --resume 打开，就能发了'
+}
+/** Orca does not know of it: it is open somewhere else, or in its floating workspace, of which it tells no plugin, or Orca's status scripts are switched off, or its line there was dismissed. */
+export const UNKNOWN_TO_ORCA = {
+  toColleague: '在它主人的 Orca 工作区里没找到这个会话，可能开在浮动工作区或者别的窗口里，话送不进去。可以复制一份，自己接着做',
+  toOwner: '在 Orca 的工作区里没找到这个会话，话送不进去。开在浮动工作区或者别的窗口里的，先在那里关掉，再到一个普通工作区的终端里运行 claude --resume 打开。本来就在普通工作区里的，先看 Orca 设置的“智能体”里“智能体状态钩子”（Agent status hooks）开着没有，再把这个会话关掉重开'
+}
+export const NO_ORCA_COMMAND = {
+  toColleague: '那台电脑上没找到 Orca 自带的命令 orca.exe，话送不进去。可以复制一份，自己接着做',
+  toOwner: '没找到 Orca 自带的命令 orca.exe，话送不进去。重新安装 Orca，再发这条'
+}
+export const SEVERAL = {
+  toColleague: '这个会话在它主人的 Orca 里开着不止一处，不知道该送到哪一处。等多余的关掉以后再发',
+  toOwner: '这个会话在 Orca 里开着不止一处，不知道该送到哪一处。先关掉多余的再发'
+}
+/** With `unsure`: the words were pasted, and stand nowhere on the screen, or among words that its owner types; Enter was not pressed. */
+export const NOT_SEEN = {
+  toColleague: '话贴进去以后，没有在这个会话的输入框里原样看到，所以没有按回车：它的主人可能正好在打字。这句话可能还在他的输入框里，重发之前，先请他看一眼',
+  toOwner: '话贴进去以后，没有在这个会话的输入框里原样看到，所以没有按回车：你可能正好在打字。这句话可能还在输入框里，先到 Orca 里看一眼，再决定要不要重发'
+}
+/** With `unsure`: Enter was pressed twice, and the words still stand in the box. */
+export const NOT_SENT_OFF = {
+  toColleague: '话贴进了这个会话的输入框，按了回车却没有发出去，还留在里面。重发之前，先请它的主人看一眼',
+  toOwner: '话贴进了这个会话的输入框，按了回车却没有发出去，还留在里面。先到 Orca 里看一眼，再决定要不要重发'
+}
+/** With `unsure`: a question came up right when the words were pasted. Enter was not pressed, and the box under the question cannot be reached. */
+export const ASKED_MEANWHILE = {
+  toColleague: '正要送的时候，这个会话停下来等它的主人确认一步操作。这句话可能已经在他的输入框里，只是没发出去。重发之前，先请他看一眼',
+  toOwner: '正要送的时候，这个会话停下来等你确认一步操作。这句话可能已经在你的输入框里，只是没发出去。先到 Orca 里确认完，看一眼输入框，再决定要不要重发'
+}
+export const NOT_IN_FRONT = {
+  toColleague: '这个会话的终端里，前面开着的不是 Claude，话送不进去。等它的主人回到 Claude 再发',
+  toOwner: '这个会话的终端里，前面开着的不是 Claude，话送不进去。到 Orca 里打开那个终端，回到 Claude 再发'
+}

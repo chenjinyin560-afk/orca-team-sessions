@@ -1,0 +1,19 @@
+/**
+ * Ends the agents on Linux and macOS with whatever they have started: each leads a group of processes of its own, whose
+ * number is read here. When what this reads from ends, the team server is gone or wants them gone, and all groups are ended.
+ */
+import { createInterface } from 'node:readline'
+
+const groups = new Set()
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => {}) // what ends the server is not to end this before its work is done
+console.log('ready')
+for await (const line of createInterface({ input: process.stdin })) {
+  groups.add(Number(line))
+  console.log(`ok ${line}`)
+}
+for (const group of groups) {
+  try {
+    process.kill(-group, 'SIGKILL')
+  } catch { /* it has ended by itself */ }
+}
+process.exit(0)

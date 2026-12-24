@@ -1,0 +1,105 @@
+/**
+ * The messages that were sent into a session from here and that its conversation does not show yet: on their way, there
+ * already, or not arrived. The box they were written in is empty from the moment they are sent: from then on their words
+ * stand under the conversation, with what became of them.
+ */
+import type { Delivery, Failure, Job, Session, Work } from '../../protocol'
+import { isUnshared } from '../../unshared'
+import type { State } from '../store'
+import type { GivenTurn } from './conversation'
+import { DOING } from './jobs'
+import { isRunning } from './states'
+
+type Say = Extract<Work, { kind: 'say' }>
+/**
+ * A message, from the moment it is sent. It is told from every other by its `messageId`, whatever its words are: who
+ * sends the same words twice has sent two. Sent again, it keeps that, so that a computer types it once.
+ */
+export type Message = Omit<Say, 'kind'>
+/** One that the worker is not known to have. `failure`: it did not say, and may have it all the same. */
+export type Begun = Message & { at: number; failure?: Failure }
+/**
+ * One that is in the session, and not in what was read of its conversation. `after`: the newest turn that this showed when it
+ * was sent. `waits`: it is in the queue of the chat, of a session that is on no server: of what waits there, there is no list.
+ */
+export type Sent = Message & { at: number; after: string | null; waits?: true }
+
+/** The worker's job that sends one. */
+export type Saying = Job & { work: Say; result?: Delivery }
+export const isSaying = (job: Job): job is Saying => job.work.kind === 'say'
+
+export const messageOf = ({ messageId, id, title, text, now }: Message): Message => ({ messageId, id, title, text, ...(now && { now }) })
+/** What to have the worker begin. */
+export const toSay = (message: Message): Work => ({ kind: 'say', ...messageOf(message) })
+
+/** A message that did not surely arrive. Until its author has decided about it, it stands in its session, read or not. */
+export const isUndelivered = (job: Job): boolean => isSaying(job) && job.state === 'failed'
+
+/** Sure is only what the session's computer said; with no word from it, the message may be there. */
+export const isUnsure = ({ failure, result }: { failure?: Failure; result?: unknown }): boolean => failure?.kind === 'unsure' || (result as Delivery | undefined)?.outcome === 'unsure'
+
+/** One of them as it stands under the conversation. `note` says what became of it. One that `failed`, or of which that is `unsure`, can be sent again, or have its words back. One that `waits` has not left, and need not be sent. */
+export type Outgoing = { messageId: string; text: string; at: number; tone: 'going' | 'arrived' | 'failed' | 'unsure'; note: string; waits?: true }
+
+/**
+ * Of one that did not arrive. `canWrite`: nothing can be written into the session any more, as when its agent came to wait for its owner just
+ * when it was sent. Whoever wrote it cannot try again then, and would take it for something that goes by itself later: so
+ * it is said that it does not.
+ */
+function whatBecameOf({ failure, result }: { failure?: Failure; result?: Delivery }, canWrite: boolean): Pick<Outgoing, 'tone' | 'note'> {
+  const why = failure?.text ?? result?.why ?? ''
+  if (!isUnsure({ failure, result })) return { tone: 'failed', note: `${canWrite ? '没送到' : '你这句话没有送进去，以后也不会自己补送'}：${why}` }
+  const said = why.includes('不确定') ? why : `不确定${canWrite ? '' : '你这句话'}送到没有：${why}`
+  return { tone: 'unsure', note: `${said}。先看一眼上面的对话${canWrite ? '：已经有这条就删掉它，没有就重试' : '里有没有它'}` }
+}
+
+/**
+ * Of one that waits for the agent to rest: Claude asks before it runs something, and an Enter that comes with somebody's
+ * words right then would be the owner's yes.
+ */
+export function waitingNote({ agent, owner, mine }: Pick<Session, 'agent' | 'owner' | 'mine'>): string {
+  const whose = mine ? '你' : ` ${owner} `
+  return `还没送出去。等${whose}的 ${agent.name} 停下来，会自动送进去：它正在干活，随时可能要${mine ? '你' : '主人'}确认，现在送会被当成点了“同意”。这段时间 Orca 要开着；那台电脑断开的话，就不送了。`
+}
+
+type Where = Pick<State, 'jobs' | 'sent' | 'begun'>
+/** Those that are on their way into a session, the oldest first. */
+export const goingIn = ({ jobs, begun }: Pick<Where, 'jobs' | 'begun'>, id: string): { messageId: string; text: string; at: number }[] => [
+  ...jobs.filter(isSaying).filter(({ state }) => state === 'running').map(({ work, startedAt }) => ({ ...work, at: startedAt })),
+  ...begun.filter(({ failure }) => !failure)
+].filter((one) => one.id === id)
+
+/** All of them for a session, in the order in which they reached it. */
+export function outgoingIn(all: Where, { id, state, agent, owner, mine }: { id: string } & Pick<Session, 'state' | 'agent' | 'owner' | 'mine'>, canWrite: boolean): Outgoing[] {
+  const ARRIVED = { tone: 'arrived' as const, note: isRunning(state) ? `已送进会话。${agent.name} 忙完手上这一步才会看到，正在做的不会停。` : `已送进会话，等 ${agent.name} 回答。` }
+  const IN_QUEUE = { tone: 'going' as const, note: '排在它的聊天里，轮到它就送进去。没有送成的话，会连同原因回到这里。' }
+  const first = goingIn(all, id)[0]?.messageId
+  const shown = (message: Message, at: number, how: Pick<Outgoing, 'tone' | 'note' | 'waits'>): Outgoing[] => (message.id === id ? [{ messageId: message.messageId, text: message.text, at, ...how }] : [])
+  const going = ({ messageId }: Message) => ({ tone: 'going' as const, note: messageId === first ? `${DOING.say}…` : '排队中，等上一条送到' })
+  const WAITS = { tone: 'going' as const, note: waitingNote({ agent, owner, mine }), waits: true as const }
+  return [
+    ...all.sent.flatMap((one) => shown(one, one.at, one.waits ? IN_QUEUE : ARRIVED)),
+    ...all.jobs.filter(isSaying).flatMap((job) => (job.state === 'done' ? [] : shown(job.work, job.startedAt, job.state === 'running' ? (job.waits ? WAITS : going(job.work)) : whatBecameOf(job, canWrite)))),
+    ...all.begun.flatMap((one) => shown(one, one.at, one.failure ? whatBecameOf(one, canWrite) : going(one)))
+  ]
+}
+
+const WAIT_FOR_SENT = 10 * 60_000
+
+/**
+ * The messages that the conversations still do not show, now that this one was read. Each turn in it that this person
+ * wrote from the panel, or in one that is on no server anything that they said, after what was newest when a message was sent, is one of them, the oldest first. Nobody waits
+ * longer than ten minutes: its computer may never have said so. Only one that waits in a chat stands for as long as it does.
+ * @param id the session's
+ * @param turns all that is read of its conversation, oldest first
+ */
+export function stillSent(sent: Sent[], id: string, turns: GivenTurn[], me: string, now: number): Sent[] {
+  let used = -1
+  return sent.filter((one) => {
+    if (one.id !== id) return true
+    const first = Math.max(used, turns.findIndex((turn) => turn.id === one.after)) + 1
+    const arrived = turns.findIndex((turn, index) => index >= first && turn.from === 'person' && (turn.by ? turn.by.id === me : isUnshared(id)))
+    if (arrived !== -1) used = arrived
+    return arrived === -1 && (one.waits === true || now - one.at < WAIT_FOR_SENT)
+  })
+}

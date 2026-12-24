@@ -1,0 +1,96 @@
+/* The bots: their list, one bot with where it is spoken with, and how its answers look in Feishu. What both parts of the page have stands in ../project/project.css. */
+
+/* a bot is no person: its picture is square */
+.ava.feishu-face { border-radius: 8px; }
+.feishu-face .ic { width: 62%; height: 62%; }
+.feishu-under { margin-bottom: 8px; }
+
+/* a name with a small arrow: another one can be chosen */
+.feishu-pull { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; border: 0; background: transparent; padding: 1px 4px; margin-left: -4px; border-radius: 6px; text-align: left; }
+.feishu-pull:hover { background: var(--p-muted); }
+.feishu-pull .ic { width: 11px; height: 11px; color: var(--p-mfg); }
+.feishu-pull[disabled] { cursor: default; opacity: .6; }
+.feishu-anchor:has(> .feishu-pull) { max-width: 100%; min-width: 0; flex: 0 1 auto; }
+.feishu-split { display: inline-flex; gap: 1px; flex: none; }
+.feishu-split > .btn { border-radius: 7px 0 0 7px; }
+.feishu-split > .btn + .feishu-anchor > .btn { border-radius: 0 7px 7px 0; padding: 2px 5px; }
+
+/* where people speak with it, and who answers there */
+.item.feishu-place, .item.feishu-add { align-items: center; }
+.item.feishu-place { user-select: auto; }
+.feishu-turn { transition: transform .15s; }
+.feishu-turn.on { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .feishu-turn { transition: none; } }
+.feishu-opened { margin: 0 0 10px; padding: 10px 12px 12px; border: 1px solid var(--p-bd); border-top: 0; border-radius: 0 0 10px 10px; }
+.item.feishu-asking { border-radius: 8px; background: var(--p-warnbg); border-top-color: transparent; margin-bottom: 4px; user-select: auto; }
+.item.feishu-asking:hover { background: var(--p-warnbg); }
+.item.feishu-asked { user-select: auto; }
+.feishu-at { flex: none; width: 34px; padding-top: 2px; font-variant-numeric: tabular-nums; line-height: 1.35; }
+
+/* what is still to be done until a bot is in use */
+.feishu-step { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; min-width: 0; }
+.feishu-step > .spin { margin: 4px 1px 0; }
+.feishu-next, .feishu-await { flex: none; width: 11px; height: 11px; margin: 4px 1px 0; border-radius: 50%; border: 2px solid var(--p-info); }
+.feishu-await { border: 1.5px solid var(--p-bd); }
+.feishu-ends { align-items: flex-end; flex: none; }
+.feishu-scopes { font-size: 12px; }
+.feishu-scopes > div { padding: 2px 0 2px 14px; position: relative; }
+.feishu-scopes > div::before { content: ""; position: absolute; left: 3px; top: 10px; width: 4px; height: 4px; border-radius: 50%; background: var(--p-mfg); }
+.feishu-pick { margin: 4px 0 8px 21px; padding: 10px; border: 1px solid var(--p-bd); border-radius: 10px; }
+.feishu-indent { margin: 4px 0 6px 26px; }
+
+/* a square to be read by a phone, and the other two ways: beside it where there is room. Dark on white in the dark as well, else no camera reads it */
+.feishu-square { flex: none; max-width: 100%; padding: 11px; border: 1px solid var(--p-bd); border-radius: 10px; background: #fff; color: #000; }
+.feishu-square svg { display: block; max-width: 100%; height: auto; }
+.feishu-square.over { opacity: .3; }
+.feishu-square.over svg { filter: blur(1.5px); }
+.feishu-ways { flex: 1 1 130px; min-width: 0; align-items: flex-start; }
+.feishu-step + .feishu-scan { margin-left: 21px; padding: 10px; border: 1px solid var(--p-bd); border-radius: 10px; }
+.feishu-all { gap: 2px 12px; }
+
+/* ways to answer, each with its picture */
+.feishu-pics { display: grid; gap: 8px; margin-top: 4px; }
+.feishu-pics.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.feishu-pics.three { grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr)); }
+.opt.feishu-pic { flex-direction: column; margin: 0; gap: 8px; padding: 8px 10px; }
+.feishu-pic b { font-weight: 600; }
+.feishu-headbox { display: flex; align-items: center; gap: 6px; }
+.feishu-headbox .chip { flex: none; line-height: 28px; border-radius: 8px; font-size: 12px; }
+.feishu-swatch { width: 22px; height: 22px; border-radius: 50%; border: 0; padding: 0; }
+.feishu-swatch.on { box-shadow: 0 0 0 2px var(--p-bg), 0 0 0 4px var(--p-fg); }
+.feishu-swatch.blue { background: #3370ff; }
+.feishu-swatch.green { background: #2ea121; }
+.feishu-swatch.orange { background: #de7802; }
+.feishu-swatch.purple { background: #7f3bf5; }
+
+/* Feishu's own looks and colours, which are not those of the panel */
+.feishu-look {
+  --f-bg: light-dark(#fff, #1b1b1c); --f-in: light-dark(#f2f3f5, #2b2b2d); --f-fg: light-dark(#1f2329, #ebebeb); --f-dim: light-dark(#8f959e, #8a8a8d); --f-link: light-dark(#3370ff, #6f9bff); --f-bd: light-dark(#dee0e3, #3a3a3c);
+  display: block; background: var(--f-bg); color: var(--f-fg); border: 1px solid var(--f-bd); border-radius: 10px; padding: 10px; font-size: 12.5px; line-height: 1.5; text-align: left; overflow-wrap: anywhere;
+}
+.feishu-look > * + * { margin-top: 10px; }
+.feishu-look-msg { display: flex; gap: 8px; }
+.feishu-look-col { min-width: 0; flex: 1; }
+.feishu-look-name { font-size: 11px; color: var(--f-dim); line-height: 1.4; margin-bottom: 2px; }
+.feishu-look-name i { font-style: normal; font-size: 10px; margin-left: 5px; padding: 0 4px; border-radius: 3px; background: light-dark(#fff3d6, #4a3a12); color: light-dark(#a86400, #f0c266); }
+.feishu-look-bubble { display: inline-block; max-width: 100%; background: var(--f-in); border-radius: 8px; padding: 6px 10px; }
+.feishu-look-quote { font-size: 11px; color: var(--f-dim); border-left: 2px solid var(--f-bd); padding-left: 6px; margin-bottom: 4px; }
+.feishu-look-at { color: var(--f-link); }
+.feishu-look-dim { font-size: 11px; color: var(--f-dim); }
+.feishu-look-thread { margin-left: 34px; border-left: 2px solid var(--f-bd); padding-left: 10px; }
+.feishu-look-thread > * + * { margin-top: 6px; }
+.feishu-look-card { border: 1px solid var(--f-bd); border-radius: 8px; overflow: hidden; max-width: 340px; }
+.feishu-look-title { padding: 5px 10px; font-weight: 600; background: light-dark(#e1eaff, #22335c); color: light-dark(#1c4cba, #a9c3ff); }
+.green > .feishu-look-title { background: light-dark(#e4f7e1, #1f3d1b); color: light-dark(#237b19, #9fdc97); }
+.orange > .feishu-look-title { background: light-dark(#feead2, #4a3210); color: light-dark(#a05a00, #f2c078); }
+.purple > .feishu-look-title { background: light-dark(#eee3ff, #35225c); color: light-dark(#5b22c4, #c9adff); }
+.feishu-look-body { padding: 7px 10px; }
+.feishu-look-fold { display: block; border: 0; background: transparent; padding: 0; margin-top: 6px; font-size: 11.5px; color: var(--f-dim); }
+.feishu-look-steps { font-size: 11.5px; color: var(--f-dim); border-left: 2px solid var(--f-bd); padding-left: 8px; margin-top: 3px; }
+.feishu-look-caret { display: inline-block; width: 2px; height: 1em; background: var(--f-link); vertical-align: -2px; margin-left: 2px; }
+.feishu-look.mini { width: 100%; font-size: 11px; padding: 7px; pointer-events: none; }
+.mini .feishu-look-name { font-size: 10px; }
+.mini .feishu-look-name i { display: none; }
+.mini .feishu-look-msg { gap: 5px; }
+.mini .feishu-look-thread { margin-left: 12px; padding-left: 6px; }
+.feishu-look.mini .ava { width: 18px !important; height: 18px !important; font-size: 9px !important; }

@@ -1,0 +1,102 @@
+/** The plugin's background program: answers the panel, and does what the team server asks of this Orca. */
+import type { OrcaWorkerApi } from 'orca/worker'
+import { sourceOf } from './agents'
+import { knownHere } from './cli/asks'
+import { Computers } from './computers'
+import { SessionFinder } from './hands/finder'
+import { answerHands, HandToSession } from './hands/hands'
+import { noteCopies } from './session-circle/copies'
+import { elsewhere } from './elsewhere'
+import { OlderSessions } from './older-sessions'
+import { ORCA, OrcaChats } from './orca-chats'
+import { OrcaQueue } from './orca-queue'
+import { OrcaSessions } from './orca-sessions'
+import { OrcaWord } from './orca-word'
+import { QueueKeeper } from './queue-keeper'
+import { SessionOpener } from './session-opener'
+import { showsPanel } from './show-panel'
+import { Team } from './team'
+import { answerAccounts } from './accounts'
+import { answerOwnComputers } from './own-computers'
+import { WaitingInOrca } from './waiting-in-orca'
+import { answerComputers } from './worker/computer-requests'
+import { forgetDrafts } from './worker/drafts'
+import { answerJobs } from './worker/job-requests'
+import { Jobs } from './worker/jobs'
+import { answerOpening } from './worker/opening'
+import { answerPages, stopPages } from './worker/pages'
+import type { Parts } from './worker/parts'
+import { fatesInOwn } from './worker/own-words'
+import { answerQueues } from './worker/queue-requests'
+import { answerServer } from './worker/server-calls'
+import { answerSessions } from './worker/session-requests'
+import { answerTeam } from './worker/team-requests'
+import { WaitingMessages } from './worker/waiting'
+import { workOf } from './worker/work'
+
+let team: Team | null = null
+let jobs: Jobs | null = null
+let word: OrcaWord | null = null
+let stopQueues = () => {}
+
+export default function activate(given: OrcaWorkerApi): void {
+  const orca = knownHere(given)
+  const log = (line: string) => orca.log(line)
+  const chats = new OrcaChats(ORCA, log)
+  const here = team = new Team(orca, (call) => answerServer(parts, call), chats)
+  const orcaSessions = new OrcaSessions(orca, () => {
+    here.tell({ what: 'agents' })
+    void word?.pass()
+  })
+  word = new OrcaWord(orcaSessions, here)
+  const opener = new SessionOpener(orca, orcaSessions)
+  const computers = new Computers(orca, here, orcaSessions, opener)
+  const waiting = new WaitingMessages(orca, here, (work, failure) => going.cameBack(work, failure), (own, ids) => fatesInOwn(here, queues, own, ids))
+  const copies = noteCopies({ orca, team: here, finder: new SessionFinder({ orca, sessions: orcaSessions, chats }) }, () => here.tell({ what: 'page', page: 'session-circle', about: 'done' }))
+  const going = jobs = new Jobs(orca, workOf(here, computers, waiting, { copies, hand: (what) => hands.hand(what) }), () => here.tell({ what: 'jobs' }))
+  const queues = new QueueKeeper({
+    team: here, reach: { reached: () => computers.reached(), ask: (...asked) => here.ask(...asked) }, chats, queue: new OrcaQueue(ORCA.askRuntime),
+    isOutside: async (sourceId) => {
+      const { agent, id: sessionId } = sourceOf(sourceId)
+      return await elsewhere({ agent: agent.kind, sessionId }, true) !== null
+    }, log
+  })
+  here.whenLoginEnds(() => going.clear())
+  here.whenLoginEnds(() => forgetDrafts(orca))
+  here.whenLoginEnds(() => waiting.clear())
+  here.whenLoginEnds(async () => queues.stop())
+  here.onNews({
+    connected() {
+      queues.tellAgain()
+      void waiting.askAll()
+    },
+    waited: (said) => waiting.hear(said)
+  })
+  stopQueues = () => {
+    queues.stop()
+    waiting.stop()
+  }
+  const hands = new HandToSession({ orca, team: here, computers, opener, sessions: orcaSessions, chats }, () => here.tell({ what: 'page', page: 'session-circle', about: 'hands' }))
+  here.whenLoginEnds(() => hands.clear())
+  const parts: Parts = { orca, team: here, computers, older: new OlderSessions(here, orcaSessions, computers), opener, jobs: going, queues, hands, sessions: orcaSessions, waitingInOrca: new WaitingInOrca(orca, here, orcaSessions, computers) }
+  answerTeam(parts)
+  answerComputers(parts)
+  answerOwnComputers(parts)
+  answerAccounts(parts)
+  answerSessions(parts)
+  answerJobs(parts)
+  answerOpening(parts)
+  answerPages(parts)
+  answerQueues(parts)
+  answerHands(parts)
+  showsPanel(orca)
+  here.start().catch((error: Error) => orca.log(`读取登录信息失败：${error.message}`))
+}
+
+export function deactivate(): void {
+  jobs?.close()
+  word?.stop()
+  stopPages()
+  team?.stop()
+  stopQueues()
+}

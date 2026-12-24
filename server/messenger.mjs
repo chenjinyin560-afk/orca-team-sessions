@@ -1,0 +1,195 @@
+/** Brings people's messages to the computer a session runs on. */
+import { randomUUID } from 'node:crypto'
+import { isClaude, sourceOf } from '../host/agents.mjs'
+import { cleanTextAgain } from '../host/clean.mjs'
+import { STOPPED } from './after-stop.mjs'
+import { readable, Refusal, text } from './http.mjs'
+
+/** Added to why a message did not get through. */
+const WORDS = { notStarted: '这条没有送进去', unsure: '不确定送到没有' }
+const MAX_MESSAGE = 20_000
+/** Sending again happens within minutes. */
+const REMEMBERED = 1_000
+/** What a computer says when the agent in a terminal is at something, and may ask its owner about it at any moment. */
+const AT_WORK = 'working'
+
+/** What becomes of a message that has to wait on the server, or is taken out before it is in its session: `queued`, it waits in Orca from now on. @typedef {'in' | 'queued' | 'withdrawn' | 'unknown'} Fate */
+/**
+ * @typedef {object} How
+ * @property {boolean} [isAgreed] the session's owner agreed to these very words: whoever wrote them cannot change them in the queue
+ * @property {(fate: Fate, why: string, error?: { code: string, isUnheard?: true }) => void} [became] hears it before anybody else does. When it throws for one that somebody
+ *   takes out, that one stays; `error`: nobody took it out, and this is why it did not get in
+ */
+/** @param {{ store: import('./store.mjs').Store, live: import('./live.mjs').Live, noteVisit: Function,
+ *   access: ReturnType<typeof import('./access.mjs').createAccess>, queues: ReturnType<typeof import('./queues.mjs').createQueues>,
+ *   requireTaken: (sourceId: string, then: string) => void }} server `requireTaken`: whoever runs the server can turn off the sessions of an agent */
+export function createMessenger({ store, live, noteVisit, access, queues, requireTaken }) {
+  /** Session id -> how opening it goes. Every message comes through here, so nobody else opens one. */
+  const openings = new Map()
+  /** The last messages that got into a session, as far as the server heard. */
+  const arrived = new Set()
+  /** Message -> the computer that could not take it, as the agent was at work there: its author's program brings it again once that rests. */
+  const busyAt = new Map()
+  return { send }
+
+  /**
+   * When this fails, the message is not in the session and will not be, except with the code `timeout`, or `unsure`
+   * from the computer: then it may be. Sent again under the same `messageId`, it is not typed twice, but `repeated`.
+   * With `now`, it is to go before all that waits. `queued`: it waits under that name, in the queue of Orca's chat or for
+   * the owner to have a stopped agent go on, and how it went to have it go first. A repeated one is `queued`, too, when it
+   * waited at first, though it be in or taken out by now: under that name its author hears what became of it.
+   *
+   * Whoever writes from Feishu need not be in the team: then `user.stillOpen(sessionId)` gives the session as it is now, or
+   * throws why they may not write into it any more.
+   * @param {How} [how]
+   */
+  async function send(user, session, body, how) {
+    const { agent } = sourceOf(session.sourceId)
+    requireTaken(session.sourceId, '现在不能往里发话。已经共享的照常能看')
+    // What is typed into a terminal, Claude Code alone is known to take for words, and when. Orca brings them to any agent that is in one of its chats.
+    if (!isClaude(agent) && !session.inChat) throw new Refusal(409, 'not_in_chat', `这个 ${agent.name} 会话现在没有在 Orca 的聊天里开着，话送不进去`)
+    // Whoever takes someone else's id for a message does not keep that one from arriving.
+    const messageId = `${user.id} ${body.messageId ? text(body.messageId, 'messageId') : randomUUID()}`
+    // What its owner writes is taken in a chat of Orca's also while the agent there waits for them: nobody else's is. And why it was not taken is said to them in other words.
+    const message = { from: user.name, text: wordsFrom(body.text), messageId, ...(user.id === session.ownerId && { own: true }) }
+    if (busyAt.has(messageId) && busyAt.get(messageId) !== session.hostId) throw notStarted('主人换到另一台电脑上接着用这个会话了')
+    const heldAs = queues.heldAs(session.id, messageId)
+    if (heldAs) return { repeated: false, queued: heldAs }
+    requireStillAllowed(user, session) // `session` can be how it was some time ago, when its owner let this in
+    const way = queues.enter(user, session, cleanTextAgain(message.text), body.messageId ?? messageId, how)
+    const requireAllowed = () => {
+      way.requireWanted()
+      requireStillAllowed(user, session)
+      if (queues.isHeldBack(user, session)) throw new Refusal(409, STOPPED, `${session.owner} 停止了智能体，要等他点“继续”`)
+    }
+    const note = (words) => isNews(messageId) && noteVisit(user, session, 'message', `${user.name} 在「${session.title}」里${words}`, `${message.text.length} 个字`)
+    /** Fails with `STOPPED` when the owner stopped the agent while it was on its way: then it is not in, and waits. `first`: it is to go before all that waits. */
+    const putIn = async (first) => {
+      let waits = false
+      try {
+        const answer = await typeInto(session, message, requireAllowed, way)
+        note('发了一条消息')
+        if (answer?.repeated && !answer.queued) return { repeated: true }
+        const queued = await way.arrived(answer?.queued, first) ?? (answer?.repeated ? { id: answer.queued } : null)
+        return { repeated: Boolean(answer?.repeated), ...(queued && { queued }) }
+      } catch (error) {
+        waits = error.code === STOPPED
+        if (error.code === AT_WORK) remember(busyAt, messageId, session.hostId)
+        throw error
+      } finally {
+        if (!waits) way.leave()
+      }
+    }
+    const mustWait = await queues.mustWait(user, session).catch((error) => {
+      way.leave()
+      throw error
+    })
+    if (!mustWait) {
+      try {
+        return await putIn(Boolean(body.now))
+      } catch (error) {
+        if (error.code !== STOPPED) throw error
+      }
+    }
+    try {
+      way.requireWanted()
+      requireStillAllowed(user, session)
+      queues.requireCanWait(session)
+    } catch (error) {
+      way.leave()
+      throw error
+    }
+    const isHeldBack = queues.isHeldBack(user, session)
+    if (isHeldBack) note('写了一条，等你点“继续”才会送进去')
+    const why = isHeldBack ? `${session.owner} 停止了智能体，要等他点“继续”` : '前面还有等着送进去的'
+    // It was said that it does not go before the others: nor does it later, when it is their turn.
+    return { repeated: false, queued: { ...queues.hold(user, session, way, () => putIn(false), messageId), ...(body.now && { first: 'not', why }) } }
+  }
+
+  /**
+   * Whether this is the first time that the server hears of a message that it is in its session. One that is sent
+   * again because its author did not hear so is the same message, and its owner was told of it.
+   */
+  function isNews(messageId) {
+    if (arrived.has(messageId)) return false
+    arrived.add(messageId)
+    if (arrived.size > REMEMBERED) arrived.delete(arrived.values().next().value)
+    return true
+  }
+
+  /** What someone wrote to a session. Whoever wrote it reads why it is not taken. */
+  function wordsFrom(typed) {
+    const words = readable(typed)
+    if (!words) throw new Refusal(400, 'bad_input', '消息里没有字，写点什么再发')
+    if (words.length > MAX_MESSAGE) throw new Refusal(400, 'bad_input', `消息太长了：有 ${words.length} 个字，最多 ${MAX_MESSAGE} 个，请分成几条发`)
+    return words
+  }
+
+  /** A closed session is opened by its owner's Orca first: once, for all messages that come meanwhile. */
+  async function typeInto(session, message, requireAllowed, way) {
+    const mayStart = () => {
+      requireAllowed()
+      way.goesIn()
+    }
+    // `mustClaim` tells the computer to ask before it types; older servers do not have that, and one with an older program does not ask: so it is looked at each time that one is told to type, too.
+    const say = () => {
+      requireAllowed()
+      return live.call(`host:${session.hostId}`, 'say', { sessionId: session.sourceId, ...message, mustClaim: true }, { mayStart, words: WORDS })
+    }
+    if (!openings.has(session.id)) {
+      try {
+        return await say()
+      } catch (error) {
+        if (error.code !== 'closed' || !live.isOpen(`user:${session.ownerId}`)) throw error
+      }
+    }
+    way.opening()
+    await (openings.get(session.id) ?? open(session))
+    way.sending()
+    return say()
+  }
+
+  function open({ id, hostId, sourceId, ownerId }) {
+    const opening = live.call(`user:${ownerId}`, 'open', { hostId, sessionId: sourceId })
+      .catch((error) => {
+        throw error.code === 'timeout' ? new Refusal(422, 'not_opened', `Orca 没有及时打开这个会话，${WORDS.notStarted}`) : error
+      })
+      .finally(() => openings.delete(id))
+    openings.set(id, opening)
+    return opening
+  }
+
+  /**
+   * Between sending a message and typing it, a lot can change: its author can have left the team, or the login that
+   * it came from can have ended; its owner can have stopped it, or gone on with the session somewhere else.
+   * @param {{ id: string, hostId: string, sourceId: string }} sent the session as it was when the message came: on
+   *   that computer, and into that file there, it is about to be typed
+   */
+  function requireStillAllowed(user, sent) {
+    // Who is not at a panel of theirs has no login that the message came from: whatever brings it says itself whether they still may.
+    const author = user.mayStill ? user.mayStill() : store.whoHas(user.token)
+    if (author?.hasLeft) throw new Refusal(403, 'forbidden', `你已经不在团队里，${WORDS.notStarted}`)
+    if (!author) throw notStarted('发这条消息的登录已经失效')
+    const session = user.stillOpen ? user.stillOpen(sent.id) : stillOpenTo(user, sent.id)
+    requireTaken(sent.sourceId, WORDS.notStarted)
+    if (session.hostId !== sent.hostId) throw notStarted('主人换到另一台电脑上接着用这个会话了')
+    if (session.sourceId !== sent.sourceId) throw notStarted('主人把这个聊天回退了')
+  }
+
+  /** The session as it is now, if this person may still write into it. */
+  function stillOpenTo(user, sessionId) {
+    try {
+      return access.allowed(user, sessionId, 'edit')
+    } catch ({ status, code }) {
+      throw new Refusal(status, code, `${code === 'forbidden' ? '主人已经改成只能看' : '这个会话不再共享给你，或者已经从服务器删掉'}，${WORDS.notStarted}`)
+    }
+  }
+}
+
+function remember(map, key, value) {
+  map.set(key, value)
+  if (map.size > REMEMBERED) map.delete(map.keys().next().value)
+}
+
+/** With this code, no other program on that computer is asked to bring the message either. */
+const notStarted = (why) => new Refusal(409, 'not_started', `${why}，${WORDS.notStarted}`)
