@@ -1,0 +1,1134 @@
+/** Everything the team server remembers, in one SQLite file. */
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
+import { CLEANING, cleanAgain, cleanTextAgain } from '../host/clean.mjs'
+import { recordIn } from '../host/record-file.mjs'
+import { now } from './clock.mjs'
+import { gistOf } from './gist.mjs'
+import { cleanName } from './names.mjs'
+import { indexedText, matchFor } from './words.mjs'
+
+const SCHEMA = `
+  CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, is_admin INTEGER NOT NULL, created_at INTEGER NOT NULL, left_at INTEGER);
+  CREATE TABLE IF NOT EXISTS tokens (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users, kind TEXT NOT NULL, host_id TEXT, created_at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS codes (hash TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id TEXT REFERENCES users, expires_at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS rules (only INTEGER PRIMARY KEY CHECK (only = 1), json TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS hosts (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users, name TEXT NOT NULL, place TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS host_programs (host_id TEXT PRIMARY KEY REFERENCES hosts ON DELETE CASCADE, login TEXT, version TEXT, taken_by TEXT);
+  CREATE TABLE IF NOT EXISTS sessions (
+    id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users, host_id TEXT NOT NULL, source_id TEXT NOT NULL,
+    title TEXT NOT NULL, project TEXT NOT NULL, remote TEXT NOT NULL, branch TEXT NOT NULL, commit_id TEXT NOT NULL, version TEXT NOT NULL,
+    visibility TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'view', state TEXT NOT NULL DEFAULT 'closed', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, decided_at INTEGER, gist TEXT, lost INTEGER NOT NULL DEFAULT 0, env_missing INTEGER NOT NULL DEFAULT 0, keeper_id TEXT REFERENCES users, lost_at INTEGER,
+    UNIQUE (owner_id, source_id));
+  CREATE INDEX IF NOT EXISTS sessions_by_time ON sessions (updated_at);
+  CREATE TABLE IF NOT EXISTS starts_private (owner_id TEXT NOT NULL REFERENCES users, source_id TEXT NOT NULL, PRIMARY KEY (owner_id, source_id));
+  CREATE TABLE IF NOT EXISTS log (at INTEGER NOT NULL, user_id TEXT NOT NULL REFERENCES users, text TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS removed (owner_id TEXT NOT NULL REFERENCES users, source_id TEXT NOT NULL, PRIMARY KEY (owner_id, source_id));
+  CREATE TABLE IF NOT EXISTS continued (owner_id TEXT NOT NULL REFERENCES users, source_id TEXT NOT NULL, PRIMARY KEY (owner_id, source_id));
+  CREATE TABLE IF NOT EXISTS grants (session_id TEXT NOT NULL REFERENCES sessions ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users, role TEXT NOT NULL, PRIMARY KEY (session_id, user_id));
+  CREATE TABLE IF NOT EXISTS visits (session_id TEXT NOT NULL REFERENCES sessions ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users, kind TEXT NOT NULL, at INTEGER NOT NULL);
+  CREATE INDEX IF NOT EXISTS visits_by_session ON visits (session_id, at);
+  CREATE TABLE IF NOT EXISTS items (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL REFERENCES sessions ON DELETE CASCADE, id TEXT NOT NULL,
+    current INTEGER NOT NULL, json TEXT NOT NULL);
+  CREATE INDEX IF NOT EXISTS items_by_session ON items (session_id, seq);
+  CREATE INDEX IF NOT EXISTS items_by_id ON items (id);
+  CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(text, content = '', contentless_delete = 1);
+  CREATE TRIGGER IF NOT EXISTS words_of_deleted_items AFTER DELETE ON items BEGIN DELETE FROM words WHERE rowid = old.seq; END;
+  CREATE TABLE IF NOT EXISTS logins (hash TEXT PRIMARY KEY REFERENCES tokens ON DELETE CASCADE, id TEXT NOT NULL UNIQUE, used_at INTEGER NOT NULL, address TEXT, release INTEGER, can TEXT);
+  CREATE TABLE IF NOT EXISTS features_off (name TEXT PRIMARY KEY);
+  CREATE TABLE IF NOT EXISTS deeds (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, user_id TEXT NOT NULL, kind TEXT NOT NULL, session_id TEXT, session_title TEXT, text TEXT NOT NULL DEFAULT '');
+  CREATE INDEX IF NOT EXISTS deeds_by_time ON deeds (at);
+  CREATE INDEX IF NOT EXISTS deeds_by_session ON deeds (session_id, at);
+  CREATE TABLE IF NOT EXISTS session_content (session_id TEXT PRIMARY KEY REFERENCES sessions ON DELETE CASCADE, rules INTEGER NOT NULL, up_to INTEGER NOT NULL, bytes INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS keepers_grants (session_id TEXT NOT NULL REFERENCES sessions ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users, PRIMARY KEY (session_id, user_id));
+  CREATE TRIGGER IF NOT EXISTS deeds_stay_as_written BEFORE UPDATE ON deeds BEGIN SELECT RAISE(ABORT, 'what was done is written down once, and not changed'); END;
+`
+
+/**
+ * Whether the computer `h` still belongs to its owner, connected or not: they are in the team, and the login it uses
+ * is good. That is one of its own, or `host_programs.login`, that of the Orca which runs there. What else is known
+ * about the program on a computer is in that table, too: older servers can only add rows to `hosts` as it was.
+ */
+const IN_USE = `EXISTS (SELECT 1 FROM tokens t JOIN users person ON person.id = t.user_id
+  WHERE person.left_at IS NULL AND (t.host_id = h.id OR t.hash = (SELECT login FROM host_programs WHERE host_id = h.id)))`
+
+/** Whether the computer of the session `s` can connect again by itself. What an Orca signs in with is not known before it connects to a server that notes it. */
+const MAY_RETURN = `EXISTS (SELECT 1 FROM hosts h JOIN users o ON o.id = h.user_id LEFT JOIN host_programs p ON p.host_id = h.id
+  WHERE h.id = s.host_id AND o.left_at IS NULL AND (p.login IS NULL OR ${IN_USE}))`
+
+/**
+ * Whether anything of the session `s` is there. A computer first says that it has a session that is collected, and then
+ * brings what was said, which can take several tries. Until then nobody is shown that there is one, and its computer
+ * is not told that it is here.
+ */
+const HAS_CONTENT = 'EXISTS (SELECT 1 FROM items WHERE session_id = s.id)'
+
+/** `keeperId`: whose care a session is in. That is its owner, or once they have left (only then `keeper_id` is set), whoever got it. */
+const SESSION = `
+  SELECT s.id, s.owner_id AS ownerId, coalesce(s.keeper_id, s.owner_id) AS keeperId, u.name AS owner, u.left_at IS NOT NULL AS ownerLeft, s.host_id AS hostId, s.source_id AS sourceId, s.title, s.project, s.remote, s.branch,
+    s.commit_id AS "commit", s.version, s.visibility, s.role, s.state, s.lost, s.lost_at AS lostAt, ${MAY_RETURN} AS mayReturn, s.env_missing AS envMissing, s.created_at AS createdAt, s.updated_at AS updatedAt, s.gist
+  FROM sessions s JOIN users u ON u.id = s.owner_id`
+/** The session `s` is its owner's alone, who never shared it or stopped that. Once they have left it is in somebody's care like the others, and nobody opens it. */
+const UNSHARED = `s.visibility = 'private'`
+/**
+ * Who may do what with the session `s`, said once for all of the server: what `who` is to it. Its owner; whoever may
+ * write into it, as the whole team or as one of the chosen people; whoever may only read it, which is also who has it
+ * in their care once its owner left, if they had shared it; and nothing to everyone else.
+ * @param {string} who the id of a person, as SQL
+ */
+const roleOf = (who) => `(CASE
+  WHEN s.owner_id = ${who} THEN 'owner'
+  WHEN (s.visibility = 'team' AND s.role = 'edit') OR EXISTS (SELECT 1 FROM grants WHERE session_id = s.id AND user_id = ${who} AND role = 'edit') THEN 'edit'
+  WHEN s.visibility = 'team' OR (s.keeper_id = ${who} AND NOT ${UNSHARED}) OR EXISTS (SELECT 1 FROM grants WHERE session_id = s.id AND user_id = ${who}) THEN 'view'
+END)`
+/** The sessions that `$me` may open. */
+const VISIBLE = `${roleOf('$me')} IS NOT NULL`
+
+const DAY = 86_400_000
+/** For how long it is kept what people did. */
+export const DEEDS_KEPT = 180 * DAY
+/** What administrators do to the team and to what others have, as an older server wrote it into `log`. */
+const MANAGING = 'manage'
+/** What somebody does with a session of someone else, as an older server wrote it into `visits`. */
+const VISITS = ['view', 'message', 'takeover']
+/** Its owner shares a session, or changes with whom; or that ends. */
+const SHARING = 'share'
+/** How many bytes an item is as it is stored. */
+const BYTES = 'length(CAST(json AS BLOB))'
+/** Whether a password from a project's `.env` was left out of the item `i`: only the computer that had the `.env` could tell what it was. */
+const LEFT_OUT = `instr(i.json, '[REDACTED:env:') > 0`
+/** How many items are read at once to be cleaned once more. */
+const CLEANED_AT_ONCE = 20
+/** How many of the newest items are read again to say what a session is at. */
+const GIST_ITEMS = 60
+const NO_GIST = { preview: null, model: '', messages: 0, doing: null }
+/**
+ * Where it is noted what a session was called before its chat was rewound and went on in another file: in `removed`,
+ * as it is not collected again by that name, and in `continued`, which only this server knows. Whatever else is in
+ * `removed`, its owner removed for good, here or while the server was an older one: of that, no copy is collected.
+ */
+const FORMER_NAME = ['removed', 'continued']
+/** Not `starting`: what was open when the session was closed does not go on by itself. */
+const RUNNING = ['working', 'waiting']
+/** Codes are read out, typed and put on command lines: letters and digits only. */
+export const newCode = () => randomBytes(10).toString('hex')
+const hashOf = (secret) => createHash('sha256').update(secret).digest('hex')
+
+export class Store {
+  #db
+  #statements = new Map()
+  #isTogether = false
+  /** The session whose stored content is being cleaned once more, if one is. */
+  #cleaning = null
+
+  constructor(file) {
+    this.#db = new DatabaseSync(file)
+    this.#db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON;')
+    this.#db.exec(SCHEMA)
+    this.#noteOlderLogins()
+    this.#takeInOlderDeeds()
+    this.#addColumn('gist', 'TEXT')
+    this.#renewGists()
+    this.#addColumn('lost', 'INTEGER NOT NULL DEFAULT 0')
+    this.#addColumn('env_missing', 'INTEGER NOT NULL DEFAULT 0')
+    this.#addColumn('keeper_id', 'TEXT REFERENCES users')
+    this.#addColumn('lost_at', 'INTEGER')
+    this.#db.exec('CREATE INDEX IF NOT EXISTS sessions_by_keeper ON sessions (keeper_id)')
+    this.#findKeepers()
+    this.#endGrantsOfKeepers()
+    this.#endSharingWithLeavers() // after the keepers are found: an older server wrote down who they are in the same way
+    this.#hideWhatGoesOnFromRecords()
+  }
+
+  /** For a database from before there was one. */
+  #addColumn(name, type) {
+    if (this.#all('PRAGMA table_info(sessions)').some((column) => column.name === name)) return
+    this.#db.exec(`ALTER TABLE sessions ADD COLUMN ${name} ${type}`)
+  }
+
+  /** An older server that ran on this database meanwhile changed sessions without their gists, or knew of none. */
+  #renewGists() {
+    this.#together(() => {
+      const stale = this.#all(`
+        SELECT id, (SELECT count(*) FROM items WHERE session_id = s.id) AS messages FROM sessions s
+        WHERE json_extract(gist, '$.upTo') IS NOT (SELECT max(seq) FROM items WHERE session_id = s.id)
+          OR coalesce(json_extract(gist, '$.messages'), 0) != messages`)
+      for (const { id, messages } of stale) this.#renewGist(id, messages)
+    })
+  }
+
+  /** What a session is at, from what is said in it now: nothing of what was noted before counts. */
+  #renewGist(id, messages) {
+    this.#run('UPDATE sessions SET gist = NULL WHERE id = ?', id)
+    const { preview, model } = this.#updateGist(id)
+    if (!(preview && model) && messages > GIST_ITEMS) this.#updateGist(id, messages)
+  }
+
+  /**
+   * An older server only let the successor see the sessions of someone who left, and wrote down who that was, in
+   * these words. If they have left as well, an administrator has to say who gets the sessions now. What let them
+   * see a session there is a row in `grants` like one for somebody its owner shared it with: it is noted in
+   * `keepers_grants` that this one only says who has the session.
+   *
+   * To let them, it also made what was its owner's alone a session for some people, and so did this one once when its
+   * owner came back. That is undone. One that its owner never decided about was never shared. One that they did decide
+   * about, and that is for nobody but whoever got it, they had stopped sharing, or had shared with just that person
+   * to read: there is no telling which, and it counts as not shared.
+   */
+  #findKeepers() {
+    this.#together(() => {
+      const found = this.#all(`
+        UPDATE sessions SET keeper_id = (
+          SELECT g.user_id FROM grants g JOIN users keeper ON keeper.id = g.user_id JOIN users owner ON owner.id = sessions.owner_id
+            JOIN log l ON l.text = '移除了 ' || owner.name || '，会话交给 ' || keeper.name
+          WHERE g.session_id = sessions.id ORDER BY l.at DESC LIMIT 1)
+        WHERE keeper_id IS NULL AND owner_id IN (SELECT id FROM users WHERE left_at IS NOT NULL) RETURNING id, keeper_id AS keeperId`)
+      for (const { id, keeperId } of found) {
+        if (!keeperId) continue
+        this.#run('INSERT INTO keepers_grants (session_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING', id, keeperId)
+        this.#run(`UPDATE sessions SET visibility = 'private' WHERE id = $id AND visibility = 'people'
+          AND NOT EXISTS (SELECT 1 FROM grants WHERE session_id = $id AND (user_id != $keeper OR role = 'edit'))`, { $id: id, $keeper: keeperId })
+      }
+      this.#run(`UPDATE sessions SET visibility = 'private' WHERE visibility = 'people' AND decided_at IS NULL`)
+      this.#run(`DELETE FROM grants WHERE session_id IN (SELECT s.id FROM sessions s WHERE ${UNSHARED})`)
+    })
+  }
+
+  /**
+   * This server knows by `keeper_id` who has the sessions of someone who left. The rows in `grants` that say so to
+   * an older server end when this one starts: or whoever had the sessions would still open them when somebody else
+   * has got them. Not one that lets them write: that is from the owner, as an older server gives a view.
+   */
+  #endGrantsOfKeepers() {
+    this.#together(() => {
+      this.#run(`DELETE FROM grants WHERE role = 'view' AND (session_id, user_id) IN (SELECT session_id, user_id FROM keepers_grants)`)
+      this.#run('DELETE FROM keepers_grants')
+    })
+  }
+
+  /**
+   * Before an older server runs on this data (`step-back.mjs`): it lets whoever has shared sessions of someone who left
+   * open them only by a row in `grants`. Each gets one, noted as saying no more than that, until this server starts again.
+   * @returns {number} how many sessions that is
+   */
+  stepBack() {
+    return this.#together(() => {
+      this.#run(`INSERT INTO keepers_grants (session_id, user_id) SELECT s.id, s.keeper_id FROM sessions s
+        JOIN users keeper ON keeper.id = s.keeper_id AND ${roleOf('keeper.id')} IS NOT NULL
+        WHERE s.keeper_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM grants WHERE session_id = s.id AND user_id = s.keeper_id) ON CONFLICT DO NOTHING`)
+      return this.#run(`INSERT INTO grants (session_id, user_id, role) SELECT session_id, user_id, 'view' FROM keepers_grants WHERE true ON CONFLICT DO NOTHING`).changes
+    })
+  }
+
+  /**
+   * What others shared with just them is over for whoever leaves, and does not come back with them: its owner shares
+   * it again, or not. Whoever left while the server was an older one still has it until this one starts.
+   */
+  #endSharingWithLeavers() {
+    this.#run('DELETE FROM grants WHERE user_id IN (SELECT id FROM users WHERE left_at IS NOT NULL)')
+  }
+
+  close() {
+    this.#db.close()
+  }
+
+  #prepared(sql) {
+    if (!this.#statements.has(sql)) this.#statements.set(sql, this.#db.prepare(sql))
+    return this.#statements.get(sql)
+  }
+
+  #get(sql, ...params) {
+    return this.#prepared(sql).get(...params)
+  }
+
+  #all(sql, ...params) {
+    return this.#prepared(sql).all(...params)
+  }
+
+  #run(sql, ...params) {
+    return this.#prepared(sql).run(...params)
+  }
+
+  /** The row that a statement gives back of what it changed. Not `#get`: that stops at the row, and does not notice when the change cannot be written. */
+  #take(sql, ...params) {
+    return this.#all(sql, ...params)[0]
+  }
+
+  /** All of it or nothing. What is done together can be a part of something larger. */
+  #together(work) {
+    if (this.#isTogether) return work()
+    this.#db.exec('BEGIN IMMEDIATE')
+    this.#isTogether = true
+    try {
+      const result = work()
+      this.#db.exec('COMMIT')
+      return result
+    } catch (error) {
+      try {
+        this.#db.exec('ROLLBACK')
+      } catch {
+        // SQLite has undone it by itself, as it does when the disk is full: why it failed is what counts.
+      }
+      throw error
+    } finally {
+      this.#isTogether = false
+    }
+  }
+
+  // People and logins
+
+  hasUsers() {
+    return this.#get('SELECT 1 FROM users LIMIT 1') !== undefined
+  }
+
+  addUser(name, isAdmin) {
+    const id = randomUUID()
+    this.#run('INSERT INTO users (id, name, is_admin, created_at) VALUES (?, ?, ?, ?)', id, name, isAdmin ? 1 : 0, Date.now())
+    return id
+  }
+
+  /** Also one whose name only looks the same: some are from before names were cleaned. */
+  findUserByName(name) {
+    const users = this.#all('SELECT id, name, left_at AS leftAt FROM users')
+    return users.find((user) => user.name === name) ?? users.find((user) => cleanName(user.name) === cleanName(name))
+  }
+
+  /** Everyone who is still in the team. */
+  listUsers() {
+    return this.#all('SELECT id, name FROM users WHERE left_at IS NULL ORDER BY name')
+  }
+
+  /** The same people, with what all of them may know of each other besides the name. */
+  listMembers() {
+    return this.#all('SELECT id, name, is_admin AS isAdmin FROM users WHERE left_at IS NULL ORDER BY name').map((person) => ({ ...person, isAdmin: person.isAdmin === 1 }))
+  }
+
+  /** Someone who is in the team or was. */
+  findUser(id) {
+    return this.#get('SELECT id, name, left_at AS leftAt FROM users WHERE id = ?', id)
+  }
+
+  /**
+   * What each person has on the server, for administrators. `kept`: how many sessions of people who left they have
+   * in their care. `unshared`, `keptUnshared`: how many of either are not shared, so that whoever takes over cannot open
+   * them. `keeper`: who in the team has those of someone who left; null if nobody does.
+   */
+  overview() {
+    return this.#all(`
+      SELECT u.id, u.name, u.is_admin AS isAdmin, u.left_at AS leftAt, count(s.id) AS sessions,
+        coalesce(sum(s.state IN ('working', 'waiting') AND NOT s.lost), 0) AS working, max(s.updated_at) AS lastActive,
+        coalesce(sum(${UNSHARED}), 0) AS unshared,
+        (SELECT count(*) FROM sessions s WHERE s.keeper_id = u.id AND ${HAS_CONTENT}) AS kept,
+        (SELECT count(*) FROM sessions s WHERE s.keeper_id = u.id AND ${UNSHARED} AND ${HAS_CONTENT}) AS keptUnshared,
+        (SELECT keeper.name FROM sessions own JOIN users keeper ON keeper.id = own.keeper_id WHERE own.owner_id = u.id AND keeper.left_at IS NULL LIMIT 1) AS keeper
+      FROM users u LEFT JOIN sessions s ON s.owner_id = u.id AND ${HAS_CONTENT} GROUP BY u.id ORDER BY u.left_at IS NOT NULL, lastActive DESC`)
+      .map((person) => ({ ...person, isAdmin: person.isAdmin === 1 }))
+  }
+
+  /**
+   * Someone left: their logins end (`whoHas` still knows whose they were, to say why), and everything in their care,
+   * also what they once got from others, is in the care of `successorId` from now on, who can open and take over what
+   * was shared (`roleOf`). What others only let them open is not theirs to open any more.
+   */
+  removeUser(userId, successorId) {
+    this.#together(() => {
+      this.#run('UPDATE users SET left_at = ? WHERE id = ?', Date.now(), userId)
+      this.#endSharingWithLeavers()
+      // Only what people made for their own computers still works. Of all others, someone who leaves may have made one, or know it.
+      this.#run(`DELETE FROM codes WHERE user_id IS NULL OR user_id = ? OR kind = 'relogin'`, userId)
+      this.#run('UPDATE sessions SET keeper_id = ? WHERE keeper_id = ? OR (owner_id = ? AND keeper_id IS NULL)', successorId, userId, userId)
+    })
+  }
+
+  /** Puts the sessions of someone who left into other hands. @returns the ids of those who had them */
+  handOver(ownerId, successorId) {
+    return this.#together(() => {
+      const before = this.#keepersFor(ownerId)
+      this.#run('UPDATE sessions SET keeper_id = ? WHERE owner_id = ?', successorId, ownerId)
+      return before
+    })
+  }
+
+  /**
+   * Someone who left is in the team again, at first without being an administrator; `signOutEverywhere` first, or
+   * their old logins work again, too. Their own sessions are in their care again; whoever had them may still look at
+   * what they could open, which its owner can see and change like any other sharing.
+   * @returns the ids of those who had them
+   */
+  comeBack(userId) {
+    return this.#together(() => {
+      const before = this.#keepersFor(userId)
+      this.#run('UPDATE users SET left_at = NULL, is_admin = 0 WHERE id = ?', userId)
+      this.#run(`INSERT INTO grants SELECT id, keeper_id, 'view' FROM sessions WHERE owner_id = ? AND keeper_id IS NOT NULL AND visibility = 'people' ON CONFLICT DO NOTHING`, userId)
+      this.#run('UPDATE sessions SET keeper_id = NULL WHERE owner_id = ?', userId)
+      return before
+    })
+  }
+
+  #keepersFor(ownerId) {
+    return this.#all('SELECT DISTINCT keeper_id AS id FROM sessions WHERE owner_id = ? AND keeper_id IS NOT NULL', ownerId).map(({ id }) => id)
+  }
+
+  /** How many sessions someone has in their care: their `own`, and those `kept` for people who left; and how many of either are not shared. */
+  countInCare(userId) {
+    return this.#get(`SELECT count(*) FILTER (WHERE s.owner_id = $id) AS own, count(*) FILTER (WHERE s.keeper_id = $id) AS kept,
+        count(*) FILTER (WHERE s.owner_id = $id AND ${UNSHARED}) AS unshared, count(*) FILTER (WHERE s.keeper_id = $id AND ${UNSHARED}) AS keptUnshared
+      FROM sessions s WHERE (s.owner_id = $id OR s.keeper_id = $id) AND ${HAS_CONTENT}`, { $id: userId })
+  }
+
+  makeAdmin(userId) {
+    this.#run('UPDATE users SET is_admin = 1 WHERE id = ?', userId)
+  }
+
+  /**
+   * @param {'app' | 'host'} kind what the token may be used for
+   * @param {string | null} hostId the one computer that a `host` token is for
+   */
+  addToken(userId, kind, hostId = null) {
+    const token = `ots_${randomBytes(32).toString('base64url')}`
+    this.#run('INSERT INTO tokens VALUES (?, ?, ?, ?, ?)', hashOf(token), userId, kind, hostId, Date.now())
+    this.#run('INSERT INTO logins (hash, id, used_at) VALUES (?, ?, ?)', hashOf(token), randomUUID(), now())
+    return token
+  }
+
+  /** Whose login this is. With `hasLeft` it is good for nothing any more. */
+  whoHas(token) {
+    const user = this.#get('SELECT u.id, u.name, u.is_admin AS isAdmin, u.left_at AS leftAt, t.kind, t.host_id AS hostId FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.hash = ?', hashOf(token))
+    if (!user) return undefined
+    const { leftAt, isAdmin, ...rest } = user
+    return { ...rest, isAdmin: isAdmin === 1, hasLeft: leftAt !== null }
+  }
+
+  dropToken(token) {
+    this.#run('DELETE FROM tokens WHERE hash = ?', hashOf(token))
+  }
+
+  /** Ends every sign-in of a person, on computers too, and every code that could make a new one. */
+  signOutEverywhere(userId) {
+    this.#run('DELETE FROM tokens WHERE user_id = ?', userId)
+    this.#run('DELETE FROM codes WHERE user_id = ?', userId)
+  }
+
+  /** @param {'invite' | 'relogin' | 'host'} kind */
+  addCode(kind, userId, lifetime) {
+    const code = newCode()
+    this.#run('DELETE FROM codes WHERE expires_at < ?', Date.now())
+    this.#run('INSERT INTO codes VALUES (?, ?, ?, ?)', hashOf(code), kind, userId, Date.now() + lifetime)
+    return code
+  }
+
+  findCode(kind, code) {
+    return this.#get('SELECT user_id AS userId FROM codes WHERE hash = ? AND kind = ? AND expires_at >= ?', hashOf(code), kind, Date.now())
+  }
+
+  /** A code works once. */
+  useCode(kind, code) {
+    return this.#take('DELETE FROM codes WHERE hash = ? AND kind = ? AND expires_at >= ? RETURNING user_id AS userId', hashOf(code), kind, Date.now())
+  }
+
+  // What is known of each login besides whose it is, in `logins`: older servers add rows to `tokens` as it was.
+
+  /** A login that an older server made, or one from before this was noted, counts as used now. */
+  #noteOlderLogins() {
+    this.#run('INSERT INTO logins (hash, id, used_at) SELECT hash, lower(hex(randomblob(16))), ? FROM tokens WHERE hash NOT IN (SELECT hash FROM logins)', now())
+  }
+
+  /** @returns {{ id: string, at: number, address: string | null, release: number | null, can: string | null } | undefined} what was noted when this login was used last */
+  lastUseOf(token) {
+    return this.#get('SELECT id, used_at AS at, address, release, can FROM logins WHERE hash = ?', hashOf(token))
+  }
+
+  /** @param {{ at: number, address: string | null, release: number | null, can: string | null }} use from where, and what the program says about itself */
+  noteUse(token, { at, address, release, can }) {
+    this.#run('UPDATE logins SET used_at = ?, address = ?, release = ?, can = ? WHERE hash = ?', at, address, release, can, hashOf(token))
+  }
+
+  /** A person's logins, the one that was used last first. `computer`: the name of the one it is used on, once a program has connected from there. */
+  loginsOf(userId) {
+    return this.#all(`
+      SELECT l.id, t.kind, t.created_at AS createdAt, l.used_at AS usedAt, l.address, l.release, l.can,
+        (SELECT h.name FROM hosts h LEFT JOIN host_programs p ON p.host_id = h.id WHERE h.id = t.host_id OR p.login = t.hash LIMIT 1) AS computer
+      FROM tokens t JOIN logins l ON l.hash = t.hash WHERE t.user_id = ? ORDER BY l.used_at DESC, t.rowid DESC`, userId)
+  }
+
+  /**
+   * The oldest release of the plugin, or of the program for other computers, that anybody in the team is signed in
+   * with, and who is. 0: one from before they said which release they are.
+   * @returns {{ release: number, names: string[] } | undefined} nothing while nobody is signed in
+   */
+  oldestRelease() {
+    const { release, names } = this.#get(`
+      WITH used AS (SELECT coalesce(l.release, 0) AS release, u.name FROM tokens t JOIN users u ON u.id = t.user_id LEFT JOIN logins l ON l.hash = t.hash WHERE u.left_at IS NULL)
+      SELECT min(release) AS release, (SELECT json_group_array(DISTINCT name) FROM used WHERE release = (SELECT min(release) FROM used)) AS names FROM used`)
+    return release === null ? undefined : { release, names: JSON.parse(names).sort() }
+  }
+
+  /** Ends one login of this person. @returns {{ kind: string, hostIds: string[] } | undefined} nothing if they have no such login */
+  endLogin(userId, id) {
+    return this.#endLogins('t.user_id = ? AND l.id = ?', userId, id)[0]
+  }
+
+  /** Ends the logins that nobody used since then. @returns the same of each */
+  endLoginsUnusedSince(time) {
+    return this.#endLogins('l.used_at < ?', time)
+  }
+
+  /**
+   * Ends the logins that `which` is true for.
+   * @returns {{ kind: string, hostIds: string[] }[]} of each, what it was for, and the computers whose programs signed in with it last
+   */
+  #endLogins(which, ...params) {
+    return this.#together(() => {
+      const over = this.#all(`
+        SELECT t.hash, t.kind, (SELECT json_group_array(host_id) FROM host_programs WHERE login = t.hash) AS hostIds
+        FROM tokens t JOIN logins l ON l.hash = t.hash WHERE ${which}`, ...params)
+      for (const { hash } of over) this.#run('DELETE FROM tokens WHERE hash = ?', hash)
+      return over.map(({ kind, hostIds }) => ({ kind, hostIds: JSON.parse(hostIds) }))
+    })
+  }
+
+  // What whoever runs the server turned off
+
+  /** @returns {string[]} the names of the blocks that are turned off; a newer server may have known more of them */
+  featuresOff() {
+    return this.#all('SELECT name FROM features_off').map(({ name }) => name)
+  }
+
+  turnFeature(name, on) {
+    if (on) this.#run('DELETE FROM features_off WHERE name = ?', name)
+    else this.#run('INSERT INTO features_off (name) VALUES (?) ON CONFLICT DO NOTHING', name)
+  }
+
+  // Rules
+
+  /** @returns {{ repositories: string[], visibility: 'private' | 'team', keepDays: number }} */
+  getRules() {
+    const rules = this.#get('SELECT json FROM rules')
+    return rules ? JSON.parse(rules.json) : { repositories: [], visibility: 'private', keepDays: 0 }
+  }
+
+  setRules(rules) {
+    this.#run('INSERT INTO rules VALUES (1, ?) ON CONFLICT DO UPDATE SET json = excluded.json', JSON.stringify(rules))
+  }
+
+  // Computers
+
+  /**
+   * A system account is one person's at a time, and it is one computer for each who ever had it.
+   * @param {{ id: string | null, sameAccount?: string[], userId: string, name: string, place: string }} host `id`: what
+   *   it was called before. `sameAccount`: the ids by which its system account is known, also those of other people;
+   *   they learn who has it now
+   */
+  saveHost({ id, sameAccount = [], userId, name, place }) {
+    const account = JSON.stringify(sameAccount)
+    return this.#together(() => {
+      const known = this.#get('SELECT id FROM hosts WHERE id = ? AND user_id = ?', id, userId)
+        ?? this.#get('SELECT h.id FROM hosts h JOIN host_programs p ON p.host_id = h.id WHERE h.user_id = ? AND p.taken_by IN (SELECT value FROM json_each(?))', userId, account)
+      const hostId = known?.id ?? randomUUID()
+      this.#run('INSERT INTO hosts VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, place = excluded.place', hostId, userId, name, place)
+      this.#run(`
+        INSERT INTO host_programs (host_id, taken_by) SELECT h.id, ? FROM hosts h LEFT JOIN host_programs p ON p.host_id = h.id, json_each(?) known
+        WHERE known.value IN (h.id, p.taken_by) AND h.user_id != ? AND NOT ${IN_USE}
+        ON CONFLICT (host_id) DO UPDATE SET taken_by = excluded.taken_by`, hostId, account, userId)
+      this.#run('UPDATE host_programs SET taken_by = NULL WHERE host_id = ?', hostId)
+      return hostId
+    })
+  }
+
+  /** Somebody else who has one of these computers. @returns {{ owner: string, place: string } | undefined} */
+  otherWhoUses(hostIds, userId) {
+    return this.#get(`SELECT u.name AS owner, h.place FROM hosts h JOIN users u ON u.id = h.user_id
+      WHERE h.id IN (SELECT value FROM json_each(?)) AND h.user_id != ? AND ${IN_USE} LIMIT 1`, JSON.stringify(hostIds), userId)
+  }
+
+  /** What the program that connects from a computer now signs in with, and which one it is; older ones do not say. */
+  noteProgram(hostId, { token, version = null }) {
+    this.#run('INSERT INTO host_programs (host_id, login, version) VALUES (?, ?, ?) ON CONFLICT (host_id) DO UPDATE SET login = excluded.login, version = excluded.version', hostId, hashOf(token), version)
+  }
+
+  /** The computers whose program signed in with this when it connected last. */
+  hostsWith(token) {
+    return this.#all('SELECT host_id AS id FROM host_programs WHERE login = ?', hashOf(token)).map(({ id }) => id)
+  }
+
+  /**
+   * Every time a computer is connected it gets a new login. Those from before the newest one that is used now are over,
+   * unless they are used as well: a new program can still fail, and then the old one goes on.
+   * @param {string[]} used the logins of the programs that are connected
+   */
+  endOldLogins(hostId, used) {
+    const hashes = JSON.stringify(used.map(hashOf))
+    this.#run(`DELETE FROM tokens WHERE host_id = ? AND hash NOT IN (SELECT value FROM json_each(?))
+      AND rowid < (SELECT max(rowid) FROM tokens WHERE hash IN (SELECT value FROM json_each(?)))`, hostId, hashes, hashes)
+  }
+
+  /** The login that a computer uses ends with it. */
+  removeHost(hostId) {
+    this.#run('DELETE FROM tokens WHERE host_id = ?', hostId)
+    this.#run('DELETE FROM hosts WHERE id = ?', hostId)
+  }
+
+  /** `usedBy`: somebody else who has the same system account now. */
+  hostsOf(userId) {
+    return this.#all(`
+      SELECT own.id, own.name, own.place, p.version, (SELECT u.name FROM hosts h JOIN users u ON u.id = h.user_id WHERE h.id = p.taken_by AND ${IN_USE}) AS usedBy
+      FROM hosts own LEFT JOIN host_programs p ON p.host_id = own.id WHERE own.user_id = ? ORDER BY own.name`, userId)
+  }
+
+  ownerOfHost(hostId) {
+    return this.#get('SELECT user_id AS userId FROM hosts WHERE id = ?', hostId)?.userId
+  }
+
+  nameOfHost(hostId) {
+    return this.#get('SELECT name FROM hosts WHERE id = ?', hostId)?.name
+  }
+
+  /**
+   * The computer is gone: what it said last about its open sessions stays, but nobody knows whether it is still so.
+   * When that was found is noted with it, and only counts while the session is `lost`.
+   * @param {string} [hostId] every computer without one
+   * @returns the sessions this is news for
+   */
+  loseSessions(hostId = null) {
+    const which = `state != 'closed' AND NOT lost AND host_id = coalesce(?, host_id)`
+    const open = this.#sessions(`WHERE s.id IN (SELECT id FROM sessions WHERE ${which})`, hostId)
+    this.#run(`UPDATE sessions SET lost = 1, lost_at = ? WHERE ${which}`, now(), hostId)
+    return open
+  }
+
+  /** The computer is back, and did not say anything about these: they are not open there any more. @returns them */
+  closeLostSessions(hostId) {
+    const lost = this.#sessions('WHERE s.host_id = ? AND s.lost', hostId)
+    this.#run(`UPDATE sessions SET state = 'closed', lost = 0 WHERE host_id = ? AND lost`, hostId)
+    return lost
+  }
+
+  // Sessions
+
+  /**
+   * Adds a session. A known one stays as it is: who may open it, which computer counts for it, and what that said about it.
+   * @param {{ collected: boolean, shared: boolean, visibility: string }} how `shared` is their owner sharing it just
+   *   now; otherwise it has to be `collected` and in use after `since`, or shared already.
+   *   `visibility` is what a new one gets.
+   * @returns {string | null} its id; null if it does not belong here
+   */
+  saveSession(ownerId, about, { collected, shared, since, visibility }) {
+    const isIn = (table, sourceId = about.sourceId) => this.#get(`SELECT 1 FROM ${table} WHERE owner_id = ? AND source_id = ?`, ownerId, sourceId) !== undefined
+    if (shared) for (const table of FORMER_NAME) this.#run(`DELETE FROM ${table} WHERE owner_id = ? AND source_id = ?`, ownerId, about.sourceId)
+    else {
+      // A chat that is rewound goes on in a copy of its file. What its owner removed for good stays away as that, too.
+      const isCopyOfRemoved = Boolean(about.copiedFrom) && isIn('removed', about.copiedFrom) && !isIn('continued', about.copiedFrom)
+      if (isCopyOfRemoved && !isIn('sessions')) this.#keepAway(ownerId, about.sourceId)
+      if (isIn('removed') || !((collected && about.usedAt > since) || this.#isShared(ownerId, about.sourceId))) return null
+    }
+    // A copy of a conversation is for no more people than what it was copied from may have been.
+    if (about.copiedFrom) this.startPrivate(ownerId, about.sourceId)
+    if (shared || isIn('starts_private')) visibility = 'private'
+    const now = Date.now()
+    return this.#take(`
+      INSERT INTO sessions (id, owner_id, host_id, source_id, title, project, remote, branch, commit_id, version, visibility, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (owner_id, source_id) DO UPDATE SET source_id = excluded.source_id
+      RETURNING id`,
+    randomUUID(), ownerId, about.hostId, about.sourceId, about.title, about.project, about.remote, about.branch, about.commit, about.version, visibility, now, now).id
+  }
+
+  /**
+   * Everything about a session that is shared now, at once.
+   * @param {{ content: { items: object[], currentFrom: number, check?: Function } | null, access: object }} how without `content`, what is here stays; `check` as for `replaceItems`
+   * @returns its id
+   */
+  shareSession(ownerId, about, { content, access }) {
+    return this.#together(() => {
+      const id = this.saveSession(ownerId, about, { shared: true })
+      if (content) {
+        this.replaceItems(id, content.items, content.currentFrom, about, content.check)
+        this.setState(id, about)
+        this.setVersion(id, about)
+      }
+      this.setAccess(id, access)
+      return id
+    })
+  }
+
+  #isShared(ownerId, sourceId) {
+    const session = this.#get('SELECT visibility FROM sessions WHERE owner_id = ? AND source_id = ?', ownerId, sourceId)
+    return session !== undefined && session.visibility !== 'private'
+  }
+
+  /**
+   * The conversation goes on in another file of its owner: it stays the same session for everyone. Which file that is,
+   * is for the computer that counts for the session to say. Not if that file is a session already.
+   */
+  continueAs(sharedId, sourceId) {
+    this.#together(() => {
+      const session = this.#get('SELECT owner_id AS ownerId, source_id AS sourceId FROM sessions WHERE id = ?', sharedId)
+      if (!session || this.#get('SELECT 1 FROM sessions WHERE owner_id = ? AND source_id = ?', session.ownerId, sourceId)) return
+      this.#run('UPDATE sessions SET source_id = ? WHERE id = ?', sourceId, sharedId)
+      for (const table of FORMER_NAME) this.#run(`INSERT INTO ${table} (owner_id, source_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, session.ownerId, session.sourceId)
+    })
+  }
+
+  /**
+   * Some copies do not say what they were copied from, but they have the same messages. If the
+   * original is not open to the team, neither is a copy whose owner has not decided about it. Nor is a session that goes
+   * on from a record, also from later on: nobody can tell who might see what is in there.
+   * @param {object[]} items what came of the session just now, the first ones first
+   * @returns {boolean} whether the team could open it until now
+   */
+  hideCopy({ id, ownerId }, items) {
+    const isCopy = recordIn(items) !== null || (items.length > 0 && this.#get(`SELECT 1 FROM items i JOIN sessions s ON s.id = i.session_id
+      WHERE i.id = ? AND s.owner_id = ? AND s.id != ? AND s.visibility != 'team'`, items[0].id, ownerId, id) !== undefined)
+    return isCopy && this.#run(`UPDATE sessions SET visibility = 'private' WHERE id = ? AND decided_at IS NULL AND visibility = 'team'`, id).changes > 0
+  }
+
+  /** The same for what is stored: programs from before did not know a session that goes on from a record, and neither did the server. */
+  #hideWhatGoesOnFromRecords() {
+    const named = this.#all(`SELECT s.id, s.owner_id AS ownerId, i.json FROM words CROSS JOIN items i ON i.seq = words.rowid JOIN sessions s ON s.id = i.session_id
+      WHERE words MATCH ? AND s.visibility = 'team' AND s.decided_at IS NULL`, matchFor('.orca-team-sessions/hand-offs'))
+    for (const { json, ...session } of named) this.hideCopy(session, [JSON.parse(json)])
+  }
+
+  getSession(id) {
+    return this.#sessions('WHERE s.id = ?', id)[0]
+  }
+
+  /** Those that a computer counts for. */
+  sessionsOn(hostId) {
+    return this.#sessions('WHERE s.host_id = ?', hostId)
+  }
+
+  /** One of this person's own, by what it is called on their computer. */
+  findSession(ownerId, sourceId) {
+    return this.#sessions('WHERE s.owner_id = ? AND s.source_id = ?', ownerId, sourceId)[0]
+  }
+
+  /**
+   * What an agent is doing is only news while it runs, whatever ended it. A lost session counts as closed for
+   * everyone who does not know what `lastState` is: what it was at when its computer was last heard of; `lostAt` is
+   * when that one was found gone, unless an older server found it. Nobody waits for that computer once it is given
+   * up: `disconnected` by its owner, or with a login that has ended. Until it is connected anew nothing reaches it,
+   * whatever the session was at.
+   */
+  #sessions(which, ...params) {
+    return this.#all(`${SESSION} ${which}`, ...params).map(({ gist, lost, lostAt, mayReturn, envMissing, ownerLeft, state: said, ...session }) => {
+      const { doing, upTo, ...rest } = gist ? JSON.parse(gist) : NO_GIST
+      const state = lost ? 'closed' : said
+      return { ...session, state, ownerLeft: ownerLeft === 1, envMissing: envMissing === 1, ...(mayReturn ? lost && { lastState: said, ...(lostAt && { lostAt }) } : { disconnected: true }), ...rest, doing: RUNNING.includes(state) ? doing : null }
+    })
+  }
+
+  /**
+   * Sessions, the last used first.
+   * @param {{ me: string, everyones?: boolean, ownerId?: string, project?: string, running?: boolean, search?: string, limit: number }} wanted
+   *   `everyones` includes those that `me` may not open; `search` never looks into these
+   */
+  listSessions({ me, everyones, ownerId, project, running, search, limit }) {
+    const params = { $limit: limit }
+    const conditions = [HAS_CONTENT]
+    const only = (condition, values) => {
+      conditions.push(condition)
+      Object.assign(params, values)
+    }
+    if (!everyones || search) only(VISIBLE, { $me: me })
+    if (ownerId) only('s.owner_id = $owner', { $owner: ownerId })
+    if (project) only('s.project = $project', { $project: project })
+    if (running) only(`s.state != 'closed' AND NOT s.lost`)
+    if (search) {
+      const words = matchFor(search)
+      const said = words && ' OR s.id IN (SELECT i.session_id FROM words JOIN items i ON i.seq = words.rowid WHERE words MATCH $words)'
+      only(`(s.title LIKE $title ESCAPE '\\'${said})`, { $title: `%${search.replace(/[\\%_]/g, '\\$&')}%`, ...(words && { $words: words }) })
+    }
+    return this.#sessions(`WHERE ${conditions.join(' AND ')} ORDER BY s.updated_at DESC LIMIT $limit`, params)
+  }
+
+  /**
+   * The newest item of each of these sessions that contains the words. For all at once: SQLite goes through
+   * everything with the words that there is, whoever it belongs to, to find those of one session.
+   * @returns {Map<string, object>} by session id
+   */
+  findItems(sessionIds, search) {
+    const words = matchFor(search)
+    if (!words) return new Map()
+    const found = this.#all(`
+      SELECT i.session_id AS sessionId, i.json FROM items i WHERE i.seq IN (
+        SELECT max(i.seq) FROM words CROSS JOIN items i ON i.seq = words.rowid
+        WHERE words MATCH ? AND i.session_id IN (SELECT value FROM json_each(?)) GROUP BY i.session_id)`, words, JSON.stringify(sessionIds))
+    return new Map(found.map(({ sessionId, json }) => [sessionId, JSON.parse(json)]))
+  }
+
+  projectsFor(userId) {
+    return this.#all(`SELECT DISTINCT s.project FROM sessions s WHERE ${VISIBLE} AND ${HAS_CONTENT} ORDER BY s.project`, { $me: userId }).map(({ project }) => project)
+  }
+
+  /** @returns {'owner' | 'edit' | 'view' | null} */
+  roleOf(userId, { id }) {
+    return this.#get(`SELECT ${roleOf('$me')} AS role FROM sessions s WHERE s.id = $id`, { $me: userId, $id: id })?.role ?? null
+  }
+
+  /** Everyone in the team who may open a session, its owner and whoever has it in their care included. */
+  audienceOf({ id }) {
+    return this.#all(`SELECT u.id FROM sessions s JOIN users u ON u.left_at IS NULL AND ${roleOf('u.id')} IS NOT NULL WHERE s.id = ?`, id).map((person) => person.id)
+  }
+
+  grantsOf(sessionId) {
+    return this.#all('SELECT g.user_id AS userId, u.name, g.role FROM grants g JOIN users u ON u.id = g.user_id WHERE g.session_id = ? ORDER BY u.name', sessionId)
+  }
+
+  /** Who may open a session besides its owner and what each may do there, as it is written down when that changes; '' for nobody. */
+  #sharedWith(id) {
+    const { visibility, role } = this.#get('SELECT visibility, role FROM sessions WHERE id = ?', id)
+    const all = visibility === 'team' ? [{ name: '全团队', role }] : this.grantsOf(id)
+    return all.map((one) => `${one.name}（${one.role === 'edit' ? '能看、能发话' : '能看'}）`).join('、')
+  }
+
+  /**
+   * What its owner decides. It is written down in the same step, so that it can be told later since when a session was
+   * open to whom; not when nothing changes with it.
+   * @param {{ visibility: 'private' | 'people' | 'team', role: 'view' | 'edit', grants: { userId: string, role: 'view' | 'edit' }[] }} access
+   */
+  setAccess(sessionId, { visibility, role, grants }) {
+    this.#together(() => {
+      const before = this.#sharedWith(sessionId)
+      this.#run('UPDATE sessions SET visibility = ?, role = ?, decided_at = ? WHERE id = ?', visibility, role, Date.now(), sessionId)
+      this.#run('DELETE FROM grants WHERE session_id = ?', sessionId)
+      for (const grant of grants) this.#run('INSERT INTO grants VALUES (?, ?, ?)', sessionId, grant.userId, grant.role)
+      const now = this.#sharedWith(sessionId)
+      if (now === before) return
+      const session = this.getSession(sessionId)
+      this.#noteSharing(session.ownerId, session, now ? `共享给 ${now}` : '停止共享', before)
+    })
+  }
+
+  /** @param {{ envMissing?: boolean }} about `envMissing`: passwords may be left in it, as a project's `.env` was gone when it was cleaned */
+  setState(sessionId, { state, title, branch, commit, envMissing = false }) {
+    this.#run('UPDATE sessions SET state = ?, lost = 0, title = ?, branch = ?, commit_id = ?, env_missing = ? WHERE id = ?', state, title, branch, commit, envMissing ? 1 : 0, sessionId)
+  }
+
+  /** Which Claude Code the computer that counts has; a copy of the session says the same. */
+  setVersion(sessionId, { version }) {
+    this.#run('UPDATE sessions SET version = ? WHERE id = ?', version, sessionId)
+  }
+
+  sourcesOf(ownerId) {
+    return this.#all(`SELECT s.id AS sharedId, s.source_id AS sourceId FROM sessions s WHERE s.owner_id = ? AND ${HAS_CONTENT}`, ownerId)
+  }
+
+  /**
+   * @param {{ forGood: boolean, by?: string, why?: string }} how `forGood`: it is not collected again, however it is used
+   *   later. `by` whom, if not by its owner, and `why`: that is written down if it was shared
+   */
+  deleteSession(session, { forGood, by = session.ownerId, why = '停止共享，从服务器删除' }) {
+    const { id, ownerId, sourceId, visibility } = session
+    this.#together(() => {
+      const before = this.#sharedWith(id)
+      if (before) this.#noteSharing(by, session, why, before)
+      this.#run('DELETE FROM items WHERE session_id = ?', id)
+      this.#run('DELETE FROM sessions WHERE id = ?', id)
+      if (visibility !== 'team') this.startPrivate(ownerId, sourceId) // should it come back
+      if (forGood) this.#keepAway(ownerId, sourceId)
+    })
+  }
+
+  /** Its owner does not want the session here, nor a copy of it: whatever it was before, it is no former name of a chat that goes on. */
+  #keepAway(ownerId, sourceId) {
+    this.#run('INSERT INTO removed (owner_id, source_id) VALUES (?, ?) ON CONFLICT DO NOTHING', ownerId, sourceId)
+    this.#run('DELETE FROM continued WHERE owner_id = ? AND source_id = ?', ownerId, sourceId)
+  }
+
+  /** Sharing a session is using it, too. */
+  sessionsUnusedSince(time) {
+    return this.#sessions(`WHERE max(s.updated_at, coalesce(s.decided_at, 0)) < ?`, time)
+  }
+
+  // Conversations
+
+  /**
+   * All of a conversation, in the place of what is here. Up to where it is the same conversation, every item keeps
+   * its `seq`: whoever reads an older part asks for what is before the one they have, and goes on from there.
+   * @param {object[]} said oldest first; those before `currentFrom` are from before the last compaction
+   * @param {{ hostId?: string, state?: string, sourceId?: string, asked?: boolean } | null} from the computer that brings it:
+   *   with `hostId`, it counts from now on, `state` is whether the session is open there, and `sourceId` the file that
+   *   its chat goes on in there, if it was rewound. Not `asked`: its program did not ask before what was left out
+   *   here (`itemsWithoutSecrets`), so it cannot put that back
+   * @param {(bytes: { session: number, person: number }) => void} [check] throws if that is more than may be kept: then nothing is
+   */
+  replaceItems(sessionId, said, currentFrom, from = null, check = () => {}) {
+    this.#together(() => {
+      if (from?.hostId) this.#run('UPDATE sessions SET host_id = ?, state = ?, lost = 0 WHERE id = ? AND host_id != ?', from.hostId, from.state ?? 'closed', sessionId, from.hostId)
+      if (from?.hostId && from.sourceId) this.continueAs(sessionId, from.sourceId)
+      const items = from?.asked === false ? this.#withWhatWasLeftOut(sessionId, said) : said
+      const here = this.#all('SELECT seq, id FROM items WHERE session_id = ? ORDER BY seq', sessionId)
+      const other = items.findIndex((item, at) => item.id !== here[at]?.id)
+      const same = other === -1 ? items.length : other
+      this.#run('DELETE FROM items WHERE session_id = ? AND seq > ?', sessionId, here[same - 1]?.seq ?? 0)
+      const bytes = items.reduce((sum, item, at) => sum + (at < same ? this.#putItem(here[at].seq, item, at >= currentFrom) : this.#addItem(sessionId, item, at >= currentFrom)), 0)
+      this.#noteUse(sessionId, items.at(-1))
+      this.#saveGist(sessionId, gistOf(items, { currentFrom }))
+      this.#noteContent(sessionId, bytes)
+      check(this.#sizes(sessionId))
+    })
+  }
+
+  /**
+   * The server keeps what was left out once. A program that asks first brings such an item as it is here, or with more
+   * left out; from any other one, an item that a password from a `.env` was left out of stays as it is here.
+   */
+  #withWhatWasLeftOut(sessionId, items) {
+    const kept = new Map(this.#all(`SELECT i.id, i.json FROM items i WHERE i.session_id = ? AND ${LEFT_OUT}`, sessionId).map(({ id, json }) => [id, JSON.parse(json)]))
+    return items.map((item) => kept.get(item.id) ?? item)
+  }
+
+  /** @param {(bytes: { session: number, person: number }) => void} [check] as for `replaceItems` */
+  changeItems(sessionId, changes, check = () => {}) {
+    this.#together(() => {
+      const before = this.#lastSeq(sessionId)
+      let bytes = 0
+      for (const { item, after, reset } of changes) {
+        // Two programs on one computer may both report the same compaction.
+        const isKnown = reset && this.#get('SELECT id FROM items WHERE session_id = ? AND current = 1 ORDER BY seq LIMIT 1', sessionId)?.id === item.id
+        if (reset && !isKnown) this.#run('UPDATE items SET current = 0 WHERE session_id = ? AND current = 1', sessionId)
+        else bytes -= this.#dropAfter(sessionId, reset ? item.id : after)
+        if (!isKnown) bytes += this.#addItem(sessionId, item, true)
+      }
+      this.#noteUse(sessionId, changes.at(-1)?.item)
+      this.#updateGist(sessionId)
+      this.#noteMoreContent(sessionId, before, bytes)
+      check(this.#sizes(sessionId))
+    })
+  }
+
+  /** When the last thing in a session was said; 0 while nothing is there. */
+  lastSaidAt(sessionId) {
+    const last = this.#get('SELECT json FROM items WHERE session_id = ? ORDER BY seq DESC LIMIT 1', sessionId)
+    return last ? timeOf(JSON.parse(last.json)) : 0
+  }
+
+  /** @returns {number} how many bytes it is as it is stored */
+  #addItem(sessionId, item, current) {
+    const json = JSON.stringify(item)
+    const { lastInsertRowid } = this.#run('INSERT INTO items (session_id, id, current, json) VALUES (?, ?, ?, ?)', sessionId, item.id, current ? 1 : 0, json)
+    this.#run('INSERT INTO words (rowid, text) VALUES (?, ?)', lastInsertRowid, indexedText(item))
+    return Buffer.byteLength(json)
+  }
+
+  /** What an item is now, in the place that it has, and with it the words that it is found by. @returns {number} how many bytes it is as it is stored */
+  #putItem(seq, item, current) {
+    const json = JSON.stringify(item)
+    this.#run('UPDATE items SET current = ?, json = ? WHERE seq = ?', current ? 1 : 0, json, seq)
+    this.#run('DELETE FROM words WHERE rowid = ?', seq)
+    this.#run('INSERT INTO words (rowid, text) VALUES (?, ?)', seq, indexedText(item))
+    return Buffer.byteLength(json)
+  }
+
+  /** The conversation was rewound: whatever came after `after` is no longer part of it. @returns {number} how many bytes that was */
+  #dropAfter(sessionId, after) {
+    const seq = after === null ? 0 : this.#get('SELECT seq FROM items WHERE session_id = ? AND id = ? AND current = 1', sessionId, after)?.seq
+    if (seq === undefined) throw Object.assign(new Error('会话内容对不上，需要重新同步'), { status: 409, code: 'out_of_sync' })
+    const { bytes } = this.#get(`SELECT coalesce(sum(${BYTES}), 0) AS bytes FROM items WHERE session_id = ? AND current = 1 AND seq > ?`, sessionId, seq)
+    if (bytes > 0) this.#run('DELETE FROM items WHERE session_id = ? AND current = 1 AND seq > ?', sessionId, seq)
+    return bytes
+  }
+
+  // What is known of the content of each session, in `session_content`: how much it is, and up to which item it was
+  // cleaned with which rules. An older server changes content without a word here; that shows, as its items are new ones.
+
+  #lastSeq(sessionId) {
+    return this.#get('SELECT coalesce(max(seq), 0) AS seq FROM items WHERE session_id = ?', sessionId).seq
+  }
+
+  /** All that there is of a session came just now, cleaned by whoever took it in, and is this much. */
+  #noteContent(sessionId, bytes) {
+    this.#run(`INSERT INTO session_content (session_id, rules, up_to, bytes) VALUES (?, ?, ?, ?)
+      ON CONFLICT (session_id) DO UPDATE SET rules = excluded.rules, up_to = excluded.up_to, bytes = excluded.bytes`, sessionId, CLEANING, this.#lastSeq(sessionId), bytes)
+  }
+
+  /**
+   * More was said in a session, cleaned likewise, and it is this much more now, or less. That all of it is clean only
+   * holds if it was `before`: up to the item that was its last then.
+   */
+  #noteMoreContent(sessionId, before, bytes) {
+    this.#run(`INSERT INTO session_content (session_id, rules, up_to, bytes) VALUES ($id, 0, 0, max($bytes, 0))
+      ON CONFLICT (session_id) DO UPDATE SET bytes = max(bytes + $bytes, 0), up_to = CASE WHEN rules = $rules AND up_to >= $before THEN $last ELSE up_to END`,
+    { $id: sessionId, $bytes: bytes, $rules: CLEANING, $before: before, $last: this.#lastSeq(sessionId) })
+  }
+
+  /** How much is stored of a session, and of all that its owner has here. */
+  #sizes(sessionId) {
+    return this.#get(`SELECT coalesce((SELECT bytes FROM session_content WHERE session_id = s.id), 0) AS session,
+      (SELECT coalesce(sum(c.bytes), 0) FROM session_content c JOIN sessions own ON own.id = c.session_id WHERE own.owner_id = s.owner_id) AS person
+      FROM sessions s WHERE s.id = ?`, sessionId)
+  }
+
+  /**
+   * What is stored is cleaned once more, a session at a time and for no longer than `time` in one go, so that the
+   * server answers meanwhile: all of a session that was last cleaned with other rules or never, and what an older
+   * server added to one. With each item go the words that it is found by, and at the end of a session its title and
+   * what the list says of it.
+   * @param {number} time in milliseconds
+   * @returns {boolean} whether there is more to do
+   */
+  cleanStoredFor(time) {
+    const end = performance.now() + time
+    do {
+      this.#cleaning ??= this.#get(`
+        SELECT s.id, CASE WHEN c.rules = $rules THEN c.up_to ELSE 0 END AS after, 0 AS changed FROM sessions s LEFT JOIN session_content c ON c.session_id = s.id
+        WHERE c.rules IS NOT $rules OR c.up_to < (SELECT coalesce(max(seq), 0) FROM items WHERE session_id = s.id) LIMIT 1`, { $rules: CLEANING })
+      if (!this.#cleaning) return false
+      try {
+        this.#together(() => this.#cleanMore(this.#cleaning, end))
+      } catch (error) {
+        this.#cleaning = null // what was done of it is undone: the next try begins where it is written down
+        throw error
+      }
+    } while (performance.now() < end)
+    return true
+  }
+
+  /** @param {{ id: string, after: number, changed: number }} session which one, how far it is clean, and whether something was taken out of it on the way */
+  #cleanMore(session, end) {
+    const title = this.#get('SELECT title FROM sessions WHERE id = ?', session.id)?.title
+    if (title === undefined) return (this.#cleaning = null) // deleted meanwhile
+    const rows = this.#all('SELECT seq, current, json FROM items WHERE session_id = ? AND seq > ? ORDER BY seq LIMIT ?', session.id, session.after, CLEANED_AT_ONCE)
+    for (const { seq, current, json } of rows) {
+      const { item, removed } = cleanAgain(JSON.parse(json))
+      if (removed > 0) this.#putItem(seq, item, current === 1)
+      session.changed ||= removed
+      session.after = seq
+      if (performance.now() >= end) return
+    }
+    if (rows.length === CLEANED_AT_ONCE) return
+    const { messages, bytes } = this.#get(`SELECT count(*) AS messages, coalesce(sum(${BYTES}), 0) AS bytes FROM items WHERE session_id = ?`, session.id)
+    if (cleanTextAgain(title) !== title) this.#run('UPDATE sessions SET title = ? WHERE id = ?', cleanTextAgain(title), session.id)
+    if (session.changed) this.#renewGist(session.id, messages)
+    this.#noteContent(session.id, bytes)
+    this.#cleaning = null
+  }
+
+  /** A session was last used when its last message was written, not when that got here. */
+  #noteUse(sessionId, lastItem) {
+    this.#run('UPDATE sessions SET updated_at = ? WHERE id = ?', Math.min(Date.parse(lastItem?.at) || Date.now(), Date.now()), sessionId)
+  }
+
+  /**
+   * Reads only the newest items: this happens every second while an agent works. Asking for `current`
+   * ones would go through all the others, and people can still read those.
+   */
+  #updateGist(sessionId, limit = GIST_ITEMS) {
+    const { messages } = this.#get('SELECT count(*) AS messages FROM items WHERE session_id = ?', sessionId)
+    const newest = this.#all('SELECT current, json FROM items WHERE session_id = ? ORDER BY seq DESC LIMIT ?', sessionId, limit).reverse()
+    const { gist } = this.#get('SELECT gist FROM sessions WHERE id = ?', sessionId)
+    return this.#saveGist(sessionId, gistOf(newest.map(({ json }) => JSON.parse(json)), {
+      currentFrom: newest.filter(({ current }) => !current).length, messages, before: gist && JSON.parse(gist)
+    }))
+  }
+
+  /** With the item it is made up to: that and `messages` tell later whether it still is about what is there. */
+  #saveGist(sessionId, gist) {
+    const { upTo } = this.#get('SELECT max(seq) AS upTo FROM items WHERE session_id = ?', sessionId)
+    this.#run('UPDATE sessions SET gist = ? WHERE id = ?', JSON.stringify({ ...gist, upTo }), sessionId)
+    return gist
+  }
+
+  /** The newest items, or those just before `before`; oldest first. */
+  readItems(sessionId, { before = Number.MAX_SAFE_INTEGER, limit }) {
+    const rows = this.#all('SELECT seq, json FROM items WHERE session_id = ? AND seq < ? ORDER BY seq DESC LIMIT ?', sessionId, before, limit)
+    return rows.reverse().map(({ seq, json }) => ({ seq, ...JSON.parse(json) }))
+  }
+
+  /** Of these items in a person's own sessions, those that passwords from a project's `.env` were left out of. */
+  itemsWithoutSecrets(ownerId, ids) {
+    // CROSS: in this order, or SQLite goes through everything this person has.
+    return this.#all(`SELECT i.json FROM json_each(?) asked CROSS JOIN items i ON i.id = asked.value CROSS JOIN sessions s ON s.id = i.session_id
+      WHERE s.owner_id = ? AND ${LEFT_OUT}`, JSON.stringify(ids), ownerId).map(({ json }) => {
+      const { id, blocks } = JSON.parse(json)
+      return { id, blocks }
+    })
+  }
+
+  /** What the agent still has in mind: everything since the last compaction. */
+  currentItems(sessionId) {
+    return this.#all('SELECT json FROM items WHERE session_id = ? AND current = 1 ORDER BY seq', sessionId).map(({ json }) => JSON.parse(json))
+  }
+
+  /** Whatever the rules say, this session is its owner's alone until they share it. */
+  startPrivate(ownerId, sourceId) {
+    this.#run('INSERT INTO starts_private VALUES (?, ?) ON CONFLICT DO NOTHING', ownerId, sourceId)
+  }
+
+  // What people did, in `deeds`: one list for all of it. Rows are added and never changed, and go when they are old.
+  // A session that is deleted leaves its rows here: they say which one it was, and what it was called then.
+
+  /**
+   * What an older server wrote down, before there was this list or while the update was taken back, is added to it;
+   * the same person doing the same thing with the same session at the same time is the same row, so nothing is
+   * there twice. What the older server wrote stays where it is, for when it runs again.
+   */
+  #takeInOlderDeeds() {
+    const isNew = (at, userId, kind, sessionId, text) => `NOT EXISTS (SELECT 1 FROM deeds d WHERE d.at = ${at} AND d.user_id = ${userId} AND d.kind = ${kind} AND d.session_id IS ${sessionId} AND d.text = ${text})`
+    this.#run(`
+      INSERT INTO deeds (at, user_id, kind, session_id, session_title, text) SELECT * FROM (
+        SELECT l.at, l.user_id, '${MANAGING}', NULL, NULL, l.text FROM log l WHERE ${isNew('l.at', 'l.user_id', `'${MANAGING}'`, 'NULL', 'l.text')}
+        UNION ALL
+        SELECT v.at, v.user_id, v.kind, v.session_id, s.title, '' FROM visits v JOIN sessions s ON s.id = v.session_id WHERE ${isNew('v.at', 'v.user_id', 'v.kind', 'v.session_id', `''`)}
+      ) WHERE at >= ? ORDER BY at`, now() - DEEDS_KEPT)
+  }
+
+  /** @param {{ id: string, title: string } | null} [session] the one it was about, if it was about one */
+  #noteDeed(userId, kind, session, text) {
+    this.#run('INSERT INTO deeds (at, user_id, kind, session_id, session_title, text) VALUES (?, ?, ?, ?, ?, ?)', now(), userId, kind, session?.id ?? null, session?.title ?? null, text)
+  }
+
+  /** @param {string} before with whom it was shared until now; '' if it was not */
+  #noteSharing(userId, session, what, before) {
+    this.#noteDeed(userId, SHARING, session, before ? `${what}，之前是 ${before}` : what)
+  }
+
+  /** What administrators did, and who came back. */
+  note(userId, text, session = null) {
+    this.#noteDeed(userId, MANAGING, session, text)
+  }
+
+  /** The newest of that, as administrators always got to read it; of what was done at the same moment the first comes first, as it did then. */
+  readLog() {
+    return this.#all(`SELECT d.at, u.name, d.text FROM deeds d JOIN users u ON u.id = d.user_id WHERE d.kind = '${MANAGING}' ORDER BY d.at DESC, d.id LIMIT 50`)
+  }
+
+  /**
+   * @param {'view' | 'message' | 'takeover'} kind reading is noted once a day
+   * @param {string} [text] what more there is to say of it; never what was said
+   */
+  noteVisit(session, userId, kind, text = '') {
+    const isNoted = kind === 'view' && this.#get(`SELECT 1 FROM deeds WHERE session_id = ? AND user_id = ? AND kind = 'view' AND at > ?`, session.id, userId, now() - DAY)
+    if (!isNoted) this.#noteDeed(userId, kind, session, text)
+  }
+
+  /** Who came to a session and what each did there, with when they did it last: what its owner reads. All of them, so that nobody who has a copy is missing. */
+  visitsOf(sessionId) {
+    return this.#all(`SELECT u.name, d.kind, max(d.at) AS at FROM deeds d JOIN users u ON u.id = d.user_id
+      WHERE d.session_id = ? AND d.kind IN (${VISITS.map((kind) => `'${kind}'`).join()}) GROUP BY d.user_id, d.kind ORDER BY at DESC, max(d.id)`, sessionId)
+  }
+
+  /**
+   * All that people did, the newest first.
+   * @param {{ before?: number, limit: number }} wanted `before`: the `id` of the oldest one that whoever asks has
+   */
+  readDeeds({ before = null, limit }) {
+    return this.#all(`SELECT d.id, d.at, u.name, d.kind, d.session_id AS sessionId, d.session_title AS title, d.text
+      FROM deeds d JOIN users u ON u.id = d.user_id WHERE $before IS NULL OR (d.at, d.id) < (SELECT at, id FROM deeds WHERE id = $before)
+      ORDER BY d.at DESC, d.id DESC LIMIT $limit`, { $before: before, $limit: limit })
+  }
+
+  /** What was done before `time` is not kept any longer, nor is what an older server wrote down of it. */
+  forgetDeedsBefore(time) {
+    this.#together(() => {
+      for (const table of ['deeds', 'log', 'visits']) this.#run(`DELETE FROM ${table} WHERE at < ?`, time)
+    })
+  }
+}
+
+/** When something was said; 0 if that is not known. */
+export function timeOf(item) {
+  return Date.parse(item?.at) || 0
+}

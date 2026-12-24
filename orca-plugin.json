@@ -1,0 +1,35 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "team-sessions",
+  "name": "团队会话",
+  "version": "0.1.0",
+  "author": { "name": "chenjinyin560-afk", "url": "https://github.com/chenjinyin560-afk" },
+  "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+  "homepage": "https://github.com/chenjinyin560-afk/orca-team-sessions#readme",
+  "icon": "assets/icon.png",
+  "description": "把团队的 Claude 会话集中到一处：同事可以实时看你共享的会话、往里发消息一起操作，或者复制一份，在自己的电脑上用自己的账号接着做。",
+  "engines": { "orca": ">=1.4.274" },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "capabilities": [
+    { "kind": "workspace:read" },
+    { "kind": "workspace:write" },
+    { "kind": "history:read" },
+    { "kind": "agent:read" },
+    { "kind": "agent:launch" },
+    { "kind": "terminal:send" },
+    { "kind": "notifications:show" },
+    { "kind": "storage:own" },
+    { "kind": "secrets:own" }
+  ],
+  "contributes": {
+    "panels": [
+      { "id": "sessions", "title": "团队会话", "icon": { "path": "M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2zM18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1" }, "entry": "src/panel.tsx", "ui": "components" },
+      { "id": "view", "title": "团队会话（新面板，开发中）", "icon": { "path": "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" }, "entry": "src/view/index.html", "ui": "html" }
+    ],
+    "events": [{ "on": "agent.status.changed" }],
+    "statusBarItems": [{ "id": "team", "text": "团队会话", "icon": "agent", "tooltip": "还没有加入团队" }]
+  }
+}

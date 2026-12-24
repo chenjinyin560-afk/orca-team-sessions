@@ -1,0 +1,1790 @@
+/** The worker as Orca runs it, against a real team server; only Orca itself is a stand-in. */
+import { execFile } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { hostname, tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterEach, assert, beforeEach, hostError, mockHost, test, type MockHost } from 'orca/testing'
+import { connectCommand } from '../host/connect-command.mjs'
+import { type ServerError, ServerLink } from '../host/link.mjs'
+import { knownPrograms } from '../host/program-files.mjs'
+import { createApp } from '../server/app.mjs'
+import { hostProgram } from '../server/host-files.mjs'
+import { Store } from '../server/store.mjs'
+import { orcaIn, startClaude, startProxy } from '../test/stand-ins.mjs'
+import type { Filter, HandedOff, Job, TakenOver, Work } from './protocol'
+import * as main from './worker'
+import { mountPlain, orcaLists, type PlainWorker } from './worker/testing'
+
+const SESSION = '11111111-2222-4333-8444-555555555555'
+let root: string
+let store: Store
+let app: ReturnType<typeof createApp>
+let server: string
+let host: MockHost
+let worker: PlainWorker
+/** 安 joined in this Orca; 博 is a colleague somewhere else. */
+let ann: { home: string; web: string }
+let bob: ServerLink
+
+beforeEach(async () => {
+  root = mkdtempSync(path.join(tmpdir(), 'team-sessions-worker-'))
+  ann = { home: path.join(root, 'ann'), web: path.join(root, 'ann', 'web') }
+  mkdirSync(path.join(ann.home, '.claude', 'sessions'), { recursive: true })
+  mkdirSync(ann.web, { recursive: true })
+  writeSession(ann.home, ann.web, '修登录')
+  // The worker must not touch this person's own files.
+  process.env.HOME = process.env.USERPROFILE = ann.home
+  delete process.env.CLAUDE_CONFIG_DIR
+  // Nor may it find an Orca that is installed here.
+  process.env.ORCA_APP_RESOURCES_PATH = path.join(root, 'orca')
+
+  store = new Store(':memory:')
+  app = createApp({ store, setupCode: 'setup', times: { ping: 300, pong: 1_500 } })
+  await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', resolve))
+  server = `http://127.0.0.1:${(app.server.address() as { port: number }).port}`
+  host = mockHost({
+    results: {
+      'secrets.protection': { status: 'unavailable' },
+      'workspace.list': openWorkspaces(),
+      'agent.resume': { terminalId: 'resumed', started: true },
+      'agent.launch': { terminalId: 'launched' },
+      'agents.list': { agents: [] },
+      'terminal.focus': { focused: true },
+      'terminal.close': { closed: true }
+    }
+  })
+  worker = await mountPlain(main, { host })
+  await worker.request('team.join', { server, name: '安', code: 'setup' })
+  const { code } = await worker.request('team.invite', { self: false })
+  bob = new ServerLink({ server, token: (await new ServerLink({ server, token: '' }).call('POST', '/api/join', { name: '博', code })).token })
+  await until(async () => (await here()).online)
+})
+
+afterEach(async () => {
+  await worker.deactivate()
+  while (await endPrograms()) await new Promise((resolve) => setTimeout(resolve, 50))
+  await app.stop()
+  rmSync(root, { recursive: true, force: true })
+})
+
+/** Those on the computers that were connected here, also when a test failed half-way. @returns whether there were any left */
+const endPrograms = () => new Promise<boolean>((resolve) => execFile('pkill', ['-f', `${root}/.*/host/main\\.mjs`], (none) => resolve(!none)))
+
+/** What Orca has open: a workspace on this computer, and one on a computer that it reaches over SSH, in `folder` there. */
+const openWorkspaces = (folder = '/srv/api') => ({
+  truncated: false,
+  workspaces: [
+    { id: 'here', kind: 'worktree', name: 'main', project: 'web', projectId: 'p', path: ann.web, branch: 'main', hostId: 'local' },
+    { id: 'there', kind: 'worktree', name: 'fix', project: 'api', projectId: 'q', path: folder, branch: 'fix', hostId: 'ssh:box' }
+  ]
+})
+
+/** What Orca types into a terminal that it opens on another computer runs here, with `home` for that computer's files. */
+function terminalsRunIn(home: string): void {
+  host.respond('terminal.create', ({ command }: { command: string }) => {
+    execFile('sh', ['-c', command], { env: { HOME: home, PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin` } })
+    return { terminalId: 'connecting' }
+  })
+}
+
+const here = async () => (await worker.request('computers.list')).find(({ place }) => place === 'local')!
+const calls = (method: string) => host.callsOf(method)
+
+async function until<T>(check: () => Promise<T> | T): Promise<NonNullable<T>> {
+  for (const end = Date.now() + 8_000; Date.now() < end;) {
+    const found = await check()
+    if (found) return found
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  throw new Error(`Did not happen: ${check}`)
+}
+
+function writeSession(home: string, cwd: string, words: string, sessionId = SESSION): void {
+  const folder = path.join(home, '.claude', 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'))
+  mkdirSync(folder, { recursive: true })
+  const record = { type: 'user', uuid: 'u1', parentUuid: null, isSidechain: false, timestamp: new Date().toISOString(), cwd, sessionId, version: '1', message: { role: 'user', content: words } }
+  writeFileSync(path.join(folder, `${sessionId}.jsonl`), `${JSON.stringify(record)}\n`)
+}
+
+/** Signs 安 in once more, through what is to stand between this Orca and the server. */
+async function rejoinThrough(proxy: { server: string }): Promise<void> {
+  const { code } = await worker.request('team.invite', { self: true })
+  await worker.request('team.leave')
+  await worker.request('team.join', { server: proxy.server, name: '', code })
+}
+
+/** Another login of 安's, as in an Orca on another computer. */
+async function annElsewhere(): Promise<ServerLink> {
+  const { code } = await worker.request('team.invite', { self: true })
+  return new ServerLink({ server, token: (await new ServerLink({ server, token: '' }).call('POST', '/api/join', { name: '', code })).token })
+}
+
+/** What someone hears whose request does not work out; nothing if it does. */
+const refusalOf = (work: Promise<unknown>) => work.then(() => '', (error: Error) => error.message)
+
+/** A session of 博's that the whole team may write into. `bring` says all that is in it, as his computer does. */
+async function bobsSession() {
+  const { id: hostId } = await bob.call('POST', '/api/hosts', { name: '电脑', place: 'local' })
+  const { id } = await bob.call('POST', '/api/sessions', { hostId, sourceId: 's', title: '博的', project: 'web', shared: true, access: { visibility: 'team', role: 'edit' } })
+  const bring = (count: number) => bob.call('PUT', `/api/sessions/${id}/items`, {
+    hostId, currentFrom: 0, items: Array.from({ length: count }, (_, at) => ({ id: `i${at}`, kind: 'user', at: new Date().toISOString(), blocks: [{ t: 'text', text: `第 ${at + 1} 句` }] }))
+  })
+  return { id, hostId, bring }
+}
+
+async function share(role: 'view' | 'edit') {
+  const { hostId } = await here()
+  const { id, ...how } = await worker.request('session.share', { hostId: hostId!, sessionId: SESSION, access: { visibility: 'team', role, grants: [] } })
+  return { id: id!, ...how }
+}
+
+test('stays in the team after a restart, and leaves it', async () => {
+  assert.equal((await worker.request('team.status')).me?.name, '安')
+  await worker.deactivate()
+  worker = await mountPlain(main, { host })
+  await until(async () => (await worker.request('team.status')).online)
+  assert.deepEqual((await worker.request('team.leave')).me, null)
+  assert.deepEqual(host.data().storage, {})
+  await assert.rejects(worker.request('sessions.list', {}), /还没有加入团队/)
+  assert.deepEqual(worker.refusals, [])
+})
+
+test('says what is wrong with an address that is not the team server’s, and joins nothing', async () => {
+  await worker.request('team.leave')
+  let status = 200
+  const website = createServer((_, response) => response.writeHead(status, { 'content-type': 'text/html' }).end('<!doctype html><p>欢迎</p>'))
+  await new Promise<void>((resolve) => website.listen(0, '127.0.0.1', resolve))
+  const address = `http://127.0.0.1:${(website.address() as { port: number }).port}`
+  const isRefused = async (why: RegExp) => {
+    await assert.rejects(worker.request('team.join', { server: address, name: '安', code: 'setup' }), why)
+    const { me, server: joined, online } = await worker.request('team.status')
+    assert.deepEqual([me, joined, online, host.data().storage], [null, '', false, {}])
+  }
+  try {
+    for (status of [200, 404, 405]) await isRefused(new RegExp(`${address} 不是团队会话服务器，请检查地址`))
+    status = 502 // what stands in front of a team server that is not running says this, too
+    await isRefused(/服务器返回 502/)
+  } finally {
+    website.closeAllConnections()
+    await new Promise((resolve) => website.close(resolve))
+  }
+  await isRefused(new RegExp(`连不上服务器 ${address}，请检查地址和网络`))
+})
+
+test('says why this computer is not connected, and connects in spite of broken notes', async () => {
+  const folder = path.join(ann.home, '.orca-team-sessions')
+  await worker.deactivate()
+  writeFileSync(path.join(folder, 'desktop.json'), '')
+  worker = await mountPlain(main, { host })
+  await until(async () => (await worker.request('team.status')).online && (await here()).online)
+  assert.equal((await worker.request('team.status')).problem, '')
+
+  await worker.deactivate()
+  rmSync(folder, { recursive: true })
+  writeFileSync(folder, 'a file where the folder should be')
+  worker = await mountPlain(main, { host })
+  const { me, problem } = await until(async () => {
+    const status = await worker.request('team.status')
+    return status.problem ? status : null
+  })
+  assert.equal(me?.name, '安', 'still in the team')
+  assert.match(problem, /^没能写入 .*请检查磁盘空间和文件夹权限（\w+）。处理好以后，重新打开 Orca 会再连一次$/)
+  await until(() => worker.posts.some(({ payload }) => (payload as { what: string }).what === 'status'))
+  assert.equal((calls('statusBar.update').at(-1) as { tone: string }).tone, 'warning')
+})
+
+test('stays connected with a server that asks whether it is there', async () => {
+  for (const end = Date.now() + 2_500; Date.now() < end; await new Promise((resolve) => setTimeout(resolve, 50))) {
+    assert.deepEqual([(await worker.request('team.status')).online, (await here()).online], [true, true])
+  }
+})
+
+test('this computer is not connected yet while the server knows it but cannot reach it', async () => {
+  const proxy = await startProxy(server)
+  try {
+    proxy.treat = (url: string) => (/^\/api\/hosts\/[^/]+\/events/.test(url) ? 502 : null)
+    await rejoinThrough(proxy)
+    await until(async () => (await worker.request('team.status')).online && (await here()).hostId)
+    assert.equal((await here()).online, false)
+    proxy.treat = () => null
+    await until(async () => (await here()).online)
+  } finally {
+    await worker.deactivate()
+    proxy.end()
+  }
+})
+
+test('an administrator removes someone and hands their sessions over, then to someone else', async () => {
+  const link = async (name: string) => new ServerLink({ server, token: (await new ServerLink({ server, token: '' }).call('POST', '/api/join', { name, code: (await worker.request('team.invite', { self: false })).code })).token })
+  const [me, leaver, other] = [(await worker.request('team.status')).me!, (await bob.call('GET', '/api/me')).id, (await (await link('丹')).call('GET', '/api/me')).id]
+  const { id: hostId } = await bob.call('POST', '/api/hosts', { name: '电脑', place: 'local' })
+  const { id } = await bob.call('POST', '/api/sessions', { hostId, sourceId: 's', title: '博的', project: 'web', shared: true, access: { visibility: 'people', grants: [{ userId: other, role: 'view' }] } })
+  const keeper = async () => (await worker.request('team.members')).find((one) => one.id === leaver)?.keeper
+  await worker.request('team.removeMember', { userId: leaver, successorId: me.id })
+  assert.deepEqual([await keeper(), (await worker.request('session.get', { id }))?.title], ['安', '博的'])
+  await worker.request('team.handOver', { userId: leaver, successorId: other })
+  assert.deepEqual([await keeper(), await worker.request('session.get', { id })], ['丹', null])
+})
+
+test('an administrator changes what is stored by itself, and gives someone a new login', async () => {
+  const rules = { repositories: ['https://git.example.com/acme/'], visibility: 'team' as const, keepDays: 30 }
+  const saved = { ...rules, repositories: ['git.example.com/acme'] }
+  assert.deepEqual([await worker.request('team.setRules', rules), await worker.request('team.rules')], [saved, saved])
+  assert.deepEqual((await worker.request('team.log')).map(({ name, text }) => [name, text]), [['安', '改了自动集中：git.example.com/acme 里的会话会存到团队服务器，刚存上来时全团队能看。服务器上的会话，30 天没用就删除，共享的也一样']])
+
+  const { id } = await bob.call('GET', '/api/me')
+  const { server: address, code } = await worker.request('team.relogin', { userId: id })
+  assert.equal(address, server)
+  const again = new ServerLink({ server, token: (await new ServerLink({ server, token: '' }).call('POST', '/api/join', { name: '', code })).token })
+  assert.equal((await again.call('GET', '/api/me')).id, id)
+  assert.match(await refusalOf(bob.call('GET', '/api/me')), /登录已失效/, 'what was signed in before is not any more')
+})
+
+const REMOVED = '你已经被移出这个团队。如果是误操作，请联系管理员'
+
+test('someone who was removed while Orca was closed hears it later; one whose login ended otherwise hears that', async () => {
+  const me = (await worker.request('team.status')).me!
+  const bobsId = (await bob.call('GET', '/api/me')).id
+  await worker.request('team.promote', { userId: bobsId })
+  const relogin = async () => (await bob.call('POST', `/api/users/${me.id}/relogin`)).code
+  await worker.deactivate()
+  await bob.call('POST', `/api/users/${me.id}/remove`, { successorId: bobsId })
+  worker = await mountPlain(main, { host })
+  assert.equal((await until(async () => {
+    const status = await worker.request('team.status')
+    return status.me === null && status.problem ? status : null
+  })).problem, REMOVED)
+
+  await worker.request('team.join', { server, name: '', code: await relogin() })
+  await until(async () => (await worker.request('team.status')).online)
+  await new ServerLink({ server, token: '' }).call('POST', '/api/join', { name: '', code: await relogin() }) // on another computer
+  await until(async () => (await worker.request('team.status')).me === null)
+  assert.match((await worker.request('team.status')).problem, /^登录已失效。.*“成员”里给你“重新登录码”.*“设置和成员 → 我的电脑”里点“生成登录码”/)
+})
+
+test('someone who is removed brings nothing more, and goes on where they were once they come back', async () => {
+  const { id } = await share('view')
+  const before = await here()
+  const me = (await worker.request('team.status')).me!
+  const said = async () => (await bob.call('GET', `/api/sessions/${id}/items`)).length
+  const bobsId = (await bob.call('GET', '/api/me')).id
+  await worker.request('team.promote', { userId: bobsId })
+  await bob.call('POST', `/api/users/${me.id}/remove`, { successorId: bobsId })
+  await until(async () => (await worker.request('team.status')).me === null)
+  assert.equal((await worker.request('team.status')).problem, REMOVED)
+  assert.deepEqual(host.data().storage, {})
+  const file = path.join(ann.home, '.claude', 'projects', ann.web.replace(/[^a-zA-Z0-9]/g, '-'), `${SESSION}.jsonl`)
+  const next = { type: 'user', uuid: 'u2', parentUuid: 'u1', isSidechain: false, timestamp: new Date().toISOString(), cwd: ann.web, sessionId: SESSION, version: '1', message: { role: 'user', content: '离开以后写的' } }
+  writeFileSync(file, `${readFileSync(file, 'utf8')}${JSON.stringify(next)}\n`)
+  await new Promise((resolve) => setTimeout(resolve, 2_500))
+  assert.equal(await said(), 1)
+
+  const { code } = await bob.call('POST', `/api/users/${me.id}/relogin`)
+  const back = await worker.request('team.join', { server, name: '', code })
+  assert.deepEqual([back.me, back.problem], [{ ...me, isAdmin: false }, ''])
+  await until(async () => (await here()).online)
+  assert.equal((await here()).hostId, before.hostId, 'the same computer')
+  await until(async () => (await said()) === 2)
+})
+
+test('someone who is made an administrator is one at once', async () => {
+  const { code } = await worker.request('team.invite', { self: false })
+  const dan = new ServerLink({ server, token: (await new ServerLink({ server, token: '' }).call('POST', '/api/join', { name: '丹', code })).token })
+  await worker.request('team.promote', { userId: (await dan.call('GET', '/api/me')).id })
+  await worker.request('team.leave')
+  await worker.request('team.join', { server, name: '新人', code: (await dan.call('POST', '/api/invites', {})).code })
+  await until(async () => (await worker.request('team.status')).online)
+  const { me } = await worker.request('team.status')
+  assert.equal(me?.isAdmin, false)
+  await dan.call('POST', `/api/users/${me!.id}/promote`)
+  await until(async () => (await worker.request('team.status')).me?.isAdmin)
+})
+
+test('shares a session, which a colleague then sees, and hears what they do', async () => {
+  const { hostId } = await here()
+  const [own] = await worker.request('computers.sessions', { hostId: hostId! })
+  assert.deepEqual([own.title, own.sharedId], ['修登录', null])
+  const { id } = await share('view')
+  assert.deepEqual((await bob.call('GET', '/api/sessions')).map((session: { id: string }) => session.id), [id])
+  assert.equal((await worker.request('computers.sessions', { hostId: hostId! }))[0].visibility, 'team')
+  await bob.call('GET', `/api/sessions/${id}/items`)
+  assert.deepEqual((await worker.request('session.get', { id }))?.visits?.map(({ name, kind }) => [name, kind]), [['博', 'view']])
+  const { turns } = await worker.request('session.page', { id })
+  assert.deepEqual(turns.map(({ from, text }) => [from, text]), [['person', '修登录']])
+  await until(() => worker.posts.some(({ payload }) => (payload as { what: string }).what === 'items'))
+})
+
+test('says of every message from the team who wrote it, and of every session whether this person may write into it and why not', async () => {
+  const { id, hostId } = await bobsSession()
+  const said = (item: string, text: string) => ({ id: item, kind: 'user', at: new Date().toISOString(), blocks: [{ t: 'text', text }] })
+  await bob.call('PUT', `/api/sessions/${id}/items`, { hostId, currentFrom: 0, items: [said('a', '博自己打的'), said('b', '【安】安发的'), said('c', '【博】博从别处发的'), said('d', '【路人】照原样')] })
+  const me = (await worker.request('team.status')).me!
+  const { turns } = await worker.request('session.page', { id })
+  assert.deepEqual(turns.toReversed().map(({ text, by }) => [text, by?.name ?? null, by?.id === me.id]), [['博自己打的', null, false], ['安发的', '安', true], ['博从别处发的', '博', false], ['【路人】照原样', null, false]])
+
+  // 博's computer is connected and says what the session is at.
+  const stop = new AbortController()
+  await new Promise<void>((resolve) => void bob.listen(`/api/hosts/${hostId}/events`, ({ type }) => type === 'connected' && resolve(), stop.signal))
+  const be = (state: string) => bob.call('PUT', `/api/sessions/${id}/state`, { hostId, state })
+  const give = (role: string) => bob.call('PATCH', `/api/sessions/${id}`, { visibility: 'team', role, grants: [] })
+  /** As each request says it that tells the panel of the session. */
+  const composers = async () => {
+    const opening = await worker.request('panel.open', { filter: {} })
+    const listed = opening.team?.ok ? opening.team.value.sessions.find((session) => session.id === id)?.composer : undefined
+    return [listed, (await worker.request('sessions.list', {})).find((session) => session.id === id)?.composer, (await worker.request('session.get', { id }))?.composer]
+  }
+  const everywhere = (composer: object) => [composer, composer, composer]
+  try {
+    await be('idle')
+    assert.deepEqual(await composers(), everywhere({ kind: 'direct' }))
+    await give('view')
+    assert.deepEqual(await composers(), everywhere({ kind: 'none', why: 'view' }))
+    await give('edit')
+    await be('waiting')
+    assert.deepEqual(await composers(), everywhere({ kind: 'none', why: 'waiting' }))
+    await be('idle')
+    await worker.request('team.removeMember', { userId: (await worker.request('team.people')).find(({ name }) => name === '博')!.id, successorId: me.id })
+    assert.deepEqual(await composers(), everywhere({ kind: 'none', why: 'left' }), 'he let the team write, and has left')
+  } finally {
+    stop.abort()
+  }
+  const { hostId: mine } = await here()
+  assert.deepEqual((await worker.request('computers.sessions', { hostId: mine! })).map(({ title, composer }) => [title, composer]), [['修登录', { kind: 'own' }]])
+})
+
+test('many changes at once reach the panel as a few, the last one of them too, and say whether one’s own sessions are among them', async () => {
+  const { id, bring } = await bobsSession()
+  type Told = { what: string; mine?: boolean; sessionId?: string }
+  const posted = (from: number, what: string) => worker.posts.slice(from).map(({ payload }) => payload as Told).filter((change) => change.what === what)
+  await until(() => posted(0, 'sessions').some(({ mine }) => mine)) // which it says once it is connected: one’s own may have changed meanwhile
+  const [from, begun] = [worker.posts.length, Date.now()]
+  for (let count = 1; count < 20; count++) await bring(count)
+  const beforeLast = worker.posts.length
+  await bring(20)
+  await until(() => posted(beforeLast, 'items').some(({ sessionId }) => sessionId === id))
+  const most = (Date.now() - begun) / 300 + 2 // they are passed on together every 300 ms
+  for (const what of ['items', 'sessions']) assert.ok(posted(from, what).length <= most, `${what}: ${posted(from, what).length} times in ${Date.now() - begun} ms`)
+  assert.ok(posted(from, 'sessions').every(({ mine }) => !mine), 'they are all 博’s')
+
+  // A session of 安's own, from another computer of hers, changes together with 博's.
+  const me = await annElsewhere()
+  const { id: hostId } = await me.call('POST', '/api/hosts', { name: 'box', place: 'ssh:box' })
+  const { id: own } = await me.call('POST', '/api/sessions', { hostId, sourceId: 'own', title: '安的', project: 'web', shared: true, access: { visibility: 'team', role: 'view' } })
+  await until(() => posted(from, 'sessions').some(({ mine }) => mine))
+  const both = worker.posts.length
+  await me.call('PATCH', `/api/sessions/${own}`, { visibility: 'team', role: 'edit', grants: [] })
+  await bring(21)
+  await until(() => posted(both, 'items').length > 0)
+  assert.equal(posted(both, 'sessions')[0].mine, true, 'what came later, of someone else, does not hide that')
+})
+
+test('a page leads to an older one only if there is something on it, and the pages together are the conversation', async () => {
+  const { id, bring } = await bobsSession()
+  /** What was said on every page from the newest on, each page newest first. */
+  const pages = async () => {
+    const all: string[][] = []
+    for (let before: number | null | undefined; before !== null;) {
+      const page = await worker.request('session.page', { id, ...(before && { before }) })
+      all.push(page.turns.map(({ text }) => text))
+      before = page.before
+    }
+    return all
+  }
+  const sentences = (from: number, to: number) => Array.from({ length: from - to + 1 }, (_, at) => `第 ${from - at} 句`)
+  await bring(80)
+  assert.deepEqual(await pages(), [sentences(80, 1)])
+  await bring(81)
+  assert.deepEqual(await pages(), [sentences(81, 2), ['第 1 句']])
+  await bring(161)
+  assert.deepEqual(await pages(), [sentences(161, 82), sentences(81, 2), ['第 1 句']])
+})
+
+test('steps that were begun at once, more of them than a page holds, each have their result on the page they are on', async () => {
+  const { id, hostId } = await bobsSession()
+  const ids = Array.from({ length: 45 }, (_, at) => `c${at}`)
+  const at = new Date().toISOString()
+  // Forty-five steps, then their results: the newest eighty items begin after the first steps and hold all the results.
+  await bob.call('PUT', `/api/sessions/${id}/items`, {
+    hostId, currentFrom: 0, items: [
+      { id: 'asked', kind: 'user', at, blocks: [{ t: 'text', text: '都查一遍' }] },
+      ...ids.map((call) => ({ id: `use ${call}`, kind: 'assistant', at, blocks: [{ t: 'use', id: call, name: 'Bash', input: { command: `查 ${call}` } }] })),
+      ...ids.map((call) => ({ id: `result ${call}`, kind: 'user', at, blocks: [{ t: 'result', id: call, text: `出 ${call}` }] }))
+    ]
+  })
+  const shown: string[][] = []
+  for (let before: number | null | undefined; before !== null;) {
+    const page = await worker.request('session.page', { id, ...(before && { before }) })
+    shown.unshift(page.turns.flatMap(({ steps }) => steps).flatMap((step) => (step.kind === 'calls' ? step.calls.map(({ about, output }) => `${about} ${output}`) : [])))
+    before = page.before
+  }
+  assert.equal(shown.length, 2, 'it takes two pages')
+  assert.deepEqual(shown.flat(), ids.map((call) => `查 ${call} 出 ${call}`))
+})
+
+test('says how many files are not committed where a session is shared from, new ones among them, and which commits are only there', async () => {
+  const git = (...args: string[]) => new Promise<void>((resolve, reject) => {
+    execFile('git', ['-C', ann.web, '-c', 'user.name=安', '-c', 'user.email=ann@example.com', ...args], (error) => (error ? reject(error) : resolve()))
+  })
+  for (const name of ['README.md', 'login.ts']) writeFileSync(path.join(ann.web, name), '原来的\n')
+  await git('init', '--quiet')
+  await git('add', '.')
+  await git('commit', '--quiet', '-m', '第一次')
+  writeFileSync(path.join(ann.web, 'README.md'), '改了，还没提交\n')
+  writeFileSync(path.join(ann.web, 'notes.md'), '新的，Git 还不知道它\n')
+  // What Git says in which case: host/test/code.test.mjs. A folder is counted once in ten seconds, so this asks once.
+  const { id: _, ...counted } = await share('view')
+  assert.deepEqual(counted, { removed: 0, changed: 2, unpushed: 1, pushed: 'nowhere' })
+})
+
+test('tells the owner of a session on the server whether the team stores it by itself, as the rules are now, and nobody else', async () => {
+  const git = (...args: string[]) => new Promise<void>((resolve, reject) => execFile('git', ['-C', ann.web, ...args], (error) => (error ? reject(error) : resolve())))
+  await git('init', '--quiet')
+  await git('remote', 'add', 'origin', 'git@git.example.com:acme/web.git')
+  const { hostId } = await here()
+  const collected = async (id: string) => [(await worker.request('computers.sessions', { hostId: hostId! }))[0].collected, (await worker.request('session.get', { id }))?.collected]
+  assert.equal((await worker.request('computers.sessions', { hostId: hostId! }))[0].collected, undefined, 'one that is only on its computer is not asked about')
+  const { id } = await share('view')
+  assert.deepEqual(await collected(id), [false, false])
+  await worker.request('team.setRules', { repositories: ['git.example.com/acme'], visibility: 'private', keepDays: 0 })
+  assert.deepEqual(await collected(id), [true, true])
+  await worker.request('team.setRules', { repositories: ['git.example.com/other'], visibility: 'private', keepDays: 0 })
+  assert.deepEqual(await collected(id), [false, false])
+  assert.equal((await worker.request('session.get', { id: (await bobsSession()).id }))?.collected, undefined, 'a colleague’s session is theirs to stop sharing')
+})
+
+test('narrows the team’s list down as it is asked to: by words, person, project, what is open, and how many', async () => {
+  const { id: web, hostId, bring } = await bobsSession()
+  await bring(1)
+  const register = async (about: object) => (await bob.call('POST', '/api/sessions', { hostId, project: 'api', ...about })).id as string
+  const say = (id: string, text: string) => bob.call('PUT', `/api/sessions/${id}/items`, { hostId, currentFrom: 0, items: [{ id: 'i', kind: 'user', at: new Date().toISOString(), blocks: [{ t: 'text', text }] }] })
+  const api = await register({ sourceId: 'api', title: '另一个', shared: true, access: { visibility: 'team' } })
+  await say(api, '找回密码的邮件发不出去')
+  await bob.call('PUT', `/api/sessions/${api}/state`, { hostId, state: 'working' })
+  await worker.request('team.setRules', { repositories: ['git.example.com/acme'], visibility: 'private', keepDays: 0 })
+  const kept = await register({ sourceId: 'kept', title: '没共享的', remote: 'git.example.com/acme/api' }) // stored by itself, for 博 alone
+  await say(kept, '只有博能看')
+  const { id: own } = await share('view')
+  const bobsId = (await bob.call('GET', '/api/me')).id as string
+  const found = async (filter: Filter) => (await worker.request('sessions.list', filter)).map(({ id }) => id).sort()
+  const ids = (...all: string[]) => all.sort()
+  assert.deepEqual(await found({}), ids(web, api, own))
+  assert.deepEqual(await found({ search: '找回密码' }), [api])
+  assert.match((await worker.request('sessions.list', { search: '找回密码' }))[0].excerpt!, /找回密码的邮件/)
+  assert.deepEqual(await found({ ownerId: bobsId }), ids(web, api))
+  assert.deepEqual(await found({ ownerId: bobsId, project: 'web' }), [web])
+  assert.deepEqual(await found({ running: true }), [api])
+  assert.deepEqual(await found({ search: '找回密码', running: true, limit: 80 }), [api])
+  assert.equal((await found({ limit: 2 })).length, 2)
+  const closed = (await worker.request('sessions.list', { everyones: true })).filter(({ canOpen }) => !canOpen) // 安 is an administrator
+  assert.deepEqual(closed.map(({ id, title, preview }) => [id, title, preview]), [[kept, '没共享的', undefined]])
+  assert.deepEqual(await worker.request('sessions.projects'), ['api', 'web'])
+})
+
+test('asks its owner first when passwords may be left in a session', async () => {
+  const { hostId } = await here()
+  writeSession(ann.home, path.join(ann.home, 'gone'), '用过的')
+  rmSync(path.join(ann.home, '.claude', 'projects', ann.web.replace(/[^a-zA-Z0-9]/g, '-')), { recursive: true })
+  assert.deepEqual(await share('view'), { id: null, removed: 0, changed: 0 })
+  assert.deepEqual(await bob.call('GET', '/api/sessions'), [])
+  const { id } = await worker.request('session.share', { hostId: hostId!, sessionId: SESSION, access: { visibility: 'team', role: 'view', grants: [] }, confirmed: true })
+  assert.deepEqual((await bob.call('GET', '/api/sessions')).map((session: { id: string }) => session.id), [id])
+  assert.equal((await worker.request('computers.sessions', { hostId: hostId! }))[0].envMissing, true)
+})
+
+test('does not ask a computer to share whose program is from before it asked its owner first: the owner is asked here', async () => {
+  // The released program lists its sessions without their projects, and shares whatever it is asked to.
+  const me = await annElsewhere()
+  const { id: hostId } = await me.call('POST', '/api/hosts', { name: 'box', place: 'ssh:box' })
+  const asked: { method: string; params: { askFirst?: boolean } }[] = []
+  const stop = new AbortController()
+  await new Promise<void>((resolve) => {
+    void me.listen(`/api/hosts/${hostId}/events`, ({ type, data }) => {
+      if (type === 'connected') resolve()
+      if (type !== 'call') return
+      if (data.method !== 'ping') asked.push(data) // the server asks every now and then whether it is there
+      const answers: Record<string, unknown> = { 'sessions.list': [{ id: SESSION, title: '用过的', updatedAt: 1, state: 'closed', sharedId: null }], share: { sharedId: 'shared-there', removed: 0, changed: 0 } }
+      void me.call('POST', `/api/calls/${data.callId}`, { value: answers[data.method] ?? null })
+    }, stop.signal)
+  })
+  const access = { visibility: 'team' as const, role: 'view' as const, grants: [] }
+  try {
+    assert.deepEqual(await worker.request('session.share', { hostId, sessionId: SESSION, access }), { id: null, removed: 0, changed: 0, oldProgram: true })
+    assert.deepEqual(asked.map(({ method }) => method), ['sessions.list'], 'it would have shared at once, whatever is in the session')
+    assert.equal((await worker.request('session.share', { hostId, sessionId: SESSION, access, confirmed: true })).id, 'shared-there')
+    assert.deepEqual(asked.map(({ method, params }) => [method, params.askFirst]).at(-1), ['share', false], 'once its owner has said so')
+  } finally {
+    stop.abort()
+  }
+})
+
+test('a session on a computer that Orca reaches over SSH is shared at the first press where the program there asks first by itself', async () => {
+  const [box, there] = [path.join(root, 'box'), '99999999-2222-4333-8444-555555555555']
+  const folder = path.join(box, 'api')
+  mkdirSync(folder, { recursive: true })
+  writeSession(box, folder, '在开发机上', there)
+  host.respond('workspace.list', openWorkspaces(folder))
+  terminalsRunIn(box)
+  await worker.request('computers.connect', { place: 'ssh:box' })
+  const { hostId } = (await worker.request('computers.list')).find(({ place }) => place === 'ssh:box')!
+  const { id } = await worker.request('session.share', { hostId: hostId!, sessionId: there, access: { visibility: 'team', role: 'view', grants: [] } })
+  assert.deepEqual((await bob.call('GET', '/api/sessions')).map((session: { id: string }) => session.id), [id], 'its owner is not asked for nothing')
+})
+
+test('says how sharing went although the answer was lost on the way', async () => {
+  const proxy = await startProxy(server)
+  await worker.request('team.leave')
+  await worker.request('team.join', { server: proxy.server, name: '乙', code: (await bob.call('POST', '/api/invites', { self: true })).code })
+  await until(async () => (await here()).online)
+  try {
+    const isCall = (url: string) => /\/api\/hosts\/[^/]+\/call$/.test(url)
+    proxy.treat = (url: string) => (isCall(url) ? 'lose' : null)
+    const { id, changed, removed } = await share('view')
+    assert.deepEqual([changed, removed], [null, null], 'what the computer counted in the folder and what it left out was lost with the answer: not known, which is not none')
+    assert.deepEqual((await bob.call('GET', '/api/sessions')).map((session: { id: string }) => session.id), [id])
+    await bob.call('DELETE', `/api/sessions/${id}`)
+    proxy.treat = (url: string) => (isCall(url) ? 502 : null)
+    await assert.rejects(share('view'), /没有共享成功：服务器返回 502。可以再试一次/)
+    assert.deepEqual(await bob.call('GET', '/api/sessions'), [])
+    proxy.treat = (url: string) => (isCall(url) ? 'lose' : url.endsWith('/settle-share') ? 502 : null)
+    await assert.rejects(share('view'), /不确定有没有共享成功。连上后在“我的”里看一下/)
+  } finally {
+    proxy.treat = () => null
+    await worker.deactivate()
+    proxy.end()
+  }
+})
+
+test('does not say that nothing is left to commit when the answer to sharing was lost and a file is not committed', async () => {
+  const git = (...args: string[]) => new Promise<void>((resolve, reject) => {
+    execFile('git', ['-C', ann.web, '-c', 'user.name=安', '-c', 'user.email=ann@example.com', ...args], (error) => (error ? reject(error) : resolve()))
+  })
+  writeFileSync(path.join(ann.web, 'README.md'), '原来的\n')
+  await git('init', '--quiet')
+  await git('add', '.')
+  await git('commit', '--quiet', '-m', '第一次')
+  writeFileSync(path.join(ann.web, 'README.md'), '改了，还没提交\n')
+  const proxy = await startProxy(server)
+  try {
+    await rejoinThrough(proxy)
+    await until(async () => (await here()).online)
+    proxy.treat = (url: string) => (/\/api\/hosts\/[^/]+\/call$/.test(url) ? 'lose' : null)
+    const { id, changed } = await share('view')
+    assert.deepEqual((await bob.call('GET', '/api/sessions')).map((session: { id: string }) => session.id), [id], 'it is shared, as she then hears')
+    assert.notEqual(changed, 0, 'one file there is not committed: she hears how many, or that nobody knows, and not that there is none')
+  } finally {
+    proxy.treat = () => null
+    await worker.deactivate()
+    proxy.end()
+  }
+})
+
+test('says that nothing was shared while the computer or the server cannot be reached, and shares once they can', async () => {
+  const start = async (port: number) => {
+    const one = createApp({ store: new Store(path.join(root, 'other-team.db')), setupCode: 'setup' })
+    await new Promise<void>((resolve) => one.server.listen(port, '127.0.0.1', resolve))
+    return one
+  }
+  let team = await start(0)
+  const { port } = team.server.address() as { port: number }
+  const address = `http://127.0.0.1:${port}`
+  const shareFrom = (hostId: string) => worker.request('session.share', { hostId, sessionId: SESSION, access: { visibility: 'team', role: 'view', grants: [] } })
+  try {
+    await worker.request('team.leave')
+    await worker.request('team.join', { server: address, name: '安', code: 'setup' })
+    const { hostId } = await until(async () => {
+      const computer = await here()
+      return computer.online ? computer : null
+    })
+    const { code } = await worker.request('team.invite', { self: true })
+    const { token } = await new ServerLink({ server: address, token: '' }).call('POST', '/api/join', { name: '', code })
+    const { id: away } = await new ServerLink({ server: address, token }).call('POST', '/api/hosts', { name: 'box', place: 'ssh:box' })
+    await assert.rejects(shareFrom(away), /没有共享成功：那台电脑现在没有连上/)
+
+    await team.stop()
+    await until(async () => !(await worker.request('team.status')).online)
+    await assert.rejects(shareFrom(hostId!), /没有共享成功：和服务器的连接断了。可以再试一次/)
+    team = await start(port)
+    await until(async () => (await worker.request('team.status')).online && (await here()).online)
+    assert.deepEqual(await worker.request('sessions.list', {}), [])
+    const { id } = await shareFrom(hostId!)
+    assert.deepEqual((await worker.request('sessions.list', {})).map((session) => session.id), [id])
+  } finally {
+    await worker.deactivate()
+    await team.stop().catch(() => {}) // which it may have been already
+  }
+})
+
+test('a message to a closed session opens it first, and is typed in once it is ready', async () => {
+  const { id } = await share('edit')
+  let claude: Awaited<ReturnType<typeof startClaude>> | undefined
+  host.respond('agent.resume', async () => {
+    // Claude Code starts, and is ready a moment later.
+    claude = await startClaude({ root, home: ann.home, sessionId: SESSION, env: { ORCA_TERMINAL_HANDLE: 'resumed' } })
+    await claude.become(undefined)
+    setTimeout(() => void claude!.become('idle'), 600)
+    return { terminalId: 'resumed', started: true }
+  })
+  try {
+    await bob.call('POST', `/api/sessions/${id}/messages`, { text: '好了吗' })
+    assert.deepEqual(calls('agent.resume'), [{ workspaceId: 'here', agent: 'claude', sessionId: SESSION }])
+    assert.deepEqual(await claude!.heard(), ['nobody', 'terminal', 'send', '--terminal', 'resumed', '--text', '【博】好了吗', '--enter', '--json'])
+    await until(() => calls('notifications.show').length > 0)
+  } finally {
+    claude?.end()
+  }
+})
+
+test('a session that has work to do, or a question, as soon as it is open is open all the same', async () => {
+  const { id } = await share('edit')
+  const { now } = Date
+  for (const [status, expected] of [['busy', 'sent'], ['waiting', '这个会话正在等它的主人确认一步操作，确认之后才能送消息']] as const) {
+    let claude: Awaited<ReturnType<typeof startClaude>> | undefined
+    host.respond('agent.resume', async () => {
+      claude = await startClaude({ root, home: ann.home, sessionId: SESSION, env: { ORCA_TERMINAL_HANDLE: 'resumed' } })
+      await claude.become(undefined)
+      setTimeout(() => void claude!.become(status), 600)
+      return { terminalId: 'resumed', started: true }
+    })
+    const asked = Date.now()
+    try {
+      const said = await bob.call('POST', `/api/sessions/${id}/messages`, { text: '好了吗' }).then(() => 'sent', (error: Error) => error.message)
+      assert.equal(said, expected)
+      assert.ok(Date.now() - asked < 8_000, status)
+    } finally {
+      claude?.end()
+    }
+    await until(async () => (await worker.request('session.get', { id }))?.state === 'closed') // before the next one is opened
+    Date.now = () => now() + 25_000 // what was just begun would be waited for, and not begun anew
+  }
+  Date.now = now
+})
+
+test('says whether a message may have arrived, and sends it only once', async () => {
+  const { id } = await share('edit')
+  const { code } = await worker.request('team.invite', { self: true })
+  const proxy = await startProxy(server)
+  const claude = await startClaude({ root, home: ann.home, sessionId: SESSION, env: { ORCA_TERMINAL_HANDLE: 'term' } })
+  const typed = async () => (await claude.commands()).filter((what: string) => what.includes('【')).length
+  const say = (messageId: string) => worker.request('session.say', { id, text: '在吗', messageId })
+  try {
+    await claude.become('idle')
+    await worker.request('team.leave')
+    await worker.request('team.join', { server: proxy.server, name: 'x', code })
+    await until(async () => (await here()).online && (await worker.request('session.get', { id }))?.state === 'idle')
+    assert.deepEqual(await say('m1'), { outcome: 'sent', why: '' })
+    for (const [treatment, then] of [['lose', 'repeated'], [502, 'sent']] as const) {
+      proxy.treat = (url: string) => (url.endsWith('/messages') ? treatment : null)
+      assert.equal((await say(then)).outcome, 'unsure')
+      proxy.treat = () => null
+      assert.equal((await say(then)).outcome, then)
+    }
+    assert.equal(await typed(), 3)
+    assert.deepEqual((await worker.request('session.get', { id }))?.visits, [], 'nobody visits their own session')
+    await bob.call('POST', `/api/sessions/${id}/messages`, { text: '我也看看' })
+    await until(() => calls('notifications.show').length > 0)
+    assert.deepEqual([calls('notifications.show'), await typed()], [[{ title: '团队会话', body: '博 在「修登录」里发了一条消息' }], 1], 'she hears of a colleague’s message, not of her own three before it')
+    await claude.become('waiting')
+    const { outcome, why } = await say('m2')
+    assert.deepEqual([outcome, why], ['not_sent', '这个会话正在等你确认一步操作，确认之后才能送消息'], 'the session is her own')
+    proxy.end()
+    await until(async () => !(await worker.request('team.status')).online)
+    assert.deepEqual([(await say('m3')).outcome, await typed()], ['not_sent', 0], 'it did not even leave')
+  } finally {
+    claude.end()
+    await worker.deactivate()
+    proxy.end()
+  }
+})
+
+test('a message may have arrived when the server fails after it was typed in', async () => {
+  const { id, hostId, bring } = await bobsSession()
+  await bring(1)
+  const typed: string[] = []
+  const stop = new AbortController()
+  await new Promise<void>((resolve) => {
+    // 博's computer types what it is asked to, and says so.
+    void bob.listen(`/api/hosts/${hostId}/events`, ({ type, data }) => {
+      if (type === 'connected') resolve()
+      if (type !== 'call' || data.method !== 'say') return
+      typed.push(data.params.text)
+      void bob.call('POST', `/api/calls/${data.callId}`, { value: null })
+    }, stop.signal)
+  })
+  store.noteVisit = () => {
+    throw Object.assign(new Error('database or disk is full'), { code: 'ERR_SQLITE_ERROR' })
+  }
+  try {
+    const { outcome, why } = await worker.request('session.say', { id, text: '在吗', messageId: 'm1' })
+    assert.deepEqual([outcome, why, typed], ['unsure', '服务器内部出错了', ['在吗']])
+  } finally {
+    stop.abort()
+  }
+})
+
+test('two messages to a closed session open it once, and both are typed in', async () => {
+  const { id } = await share('edit')
+  const started: Awaited<ReturnType<typeof startClaude>>[] = []
+  host.respond('agent.resume', async () => {
+    const claude = await startClaude({ root, home: ann.home, sessionId: SESSION, env: { ORCA_TERMINAL_HANDLE: 'resumed' } })
+    started.push(claude)
+    await claude.become('idle')
+    return { terminalId: 'resumed', started: true }
+  })
+  try {
+    await Promise.all(['一', '二'].map((text) => bob.call('POST', `/api/sessions/${id}/messages`, { text })))
+    assert.equal(calls('agent.resume').length, 1)
+    const typed = (await started[0].commands()).filter((what: string) => what.startsWith('send 【')).sort()
+    assert.deepEqual(typed, ['send 【博】一', 'send 【博】二'])
+  } finally {
+    for (const claude of started) claude.end()
+  }
+})
+
+test('says so when it opened a session that then does not get ready', async () => {
+  const { id } = await share('edit')
+  const send = () => bob.call('POST', `/api/sessions/${id}/messages`, { text: '好了吗' })
+  host.respond('agent.resume', () => Promise.reject(new Error('打不开')))
+  await assert.rejects(send(), (error) => (error as ServerError).code === 'failed') // another Orca may be able to
+  host.respond('agent.resume', () => {
+    rmSync(path.join(ann.home, '.claude', 'projects'), { recursive: true })
+    return { terminalId: 'resumed', started: true }
+  })
+  await assert.rejects(send(), (error) => {
+    const { code, message } = error as ServerError
+    return code === 'not_ready' && message === '这个会话刚打开，还没有准备好，稍后再发一次'
+  })
+})
+
+test('a session that it opened and that keeps starting is not opened once more for the next message', async () => {
+  const { id } = await share('edit')
+  const now = Date.now
+  /** Sends a message; whatever waits for the session to get ready has waited this long a moment later. */
+  const sendAndWait = async (seconds: number) => {
+    const waited = setTimeout(() => {
+      Date.now = () => now() + seconds * 1_000 // nobody has to wait for that long here
+    }, 1_000)
+    try {
+      return await bob.call('POST', `/api/sessions/${id}/messages`, { text: '好了吗' }).then(() => 'sent', ({ code, message }: ServerError) => `${code}: ${message}`)
+    } finally {
+      clearTimeout(waited)
+      Date.now = now
+    }
+  }
+  let claude: Awaited<ReturnType<typeof startClaude>> | undefined
+  host.respond('agent.resume', async () => {
+    // Claude Code is there, and stays at a question of its own, like whether it may trust the folder.
+    claude = await startClaude({ root, home: ann.home, sessionId: SESSION, env: { ORCA_TERMINAL_HANDLE: 'resumed' } })
+    await claude.become(undefined)
+    return { terminalId: 'resumed', started: true }
+  })
+  try {
+    assert.equal(await sendAndWait(36), 'not_ready: 这个会话刚打开，还没有准备好，稍后再发一次')
+    assert.equal(await sendAndWait(21), 'busy: 这个会话现在收不了消息，稍后再发一次')
+    assert.equal(calls('agent.resume').length, 1)
+    assert.deepEqual((await claude!.commands()).filter((what: string) => what.startsWith('send 【')), [], 'and nothing was typed')
+  } finally {
+    claude?.end()
+  }
+})
+
+/** 安's only session began in this folder, and is shared. @returns has 博 write into it while it is closed, and gives what he hears if that does not work out */
+async function closedIn(folder: string): Promise<() => Promise<string>> {
+  mkdirSync(folder, { recursive: true })
+  rmSync(path.join(ann.home, '.claude', 'projects'), { recursive: true })
+  writeSession(ann.home, folder, '写说明')
+  const { id } = await share('edit')
+  return () => refusalOf(bob.call('POST', `/api/sessions/${id}/messages`, { text: '好了吗' }))
+}
+
+test('a closed session that began in a folder of a workspace goes on in that folder, in a terminal of the nearest workspace around it', async () => {
+  const inner = path.join(ann.web, 'packages') // a workspace within the workspace
+  const folder = path.join(inner, 'what\'s new')
+  // The last one is on another computer, where that folder is something else.
+  const [web, there] = openWorkspaces(folder).workspaces
+  host.respond('workspace.list', { truncated: false, workspaces: [web, { ...web, id: 'inner', name: 'packages', path: inner }, there] })
+  const [bin, ran] = [path.join(root, 'bin'), path.join(root, 'ran')]
+  mkdirSync(bin)
+  writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\nprintf '%s\\n' "$PWD" "$@" > "${ran}"\n`, { mode: 0o755 })
+  let claude: Awaited<ReturnType<typeof startClaude>> | undefined
+  host.respond('terminal.create', async ({ command }: { command: string }) => {
+    await new Promise((resolve) => execFile('sh', ['-c', command], { env: { PATH: `${bin}:/usr/bin:/bin` } }, resolve))
+    claude = await startClaude({ root, home: ann.home, sessionId: SESSION, env: { ORCA_TERMINAL_HANDLE: 'opened' } })
+    await claude.become('idle')
+    return { terminalId: 'opened' }
+  })
+  try {
+    const write = await closedIn(folder)
+    assert.equal(await write(), '')
+    assert.deepEqual(calls('terminal.create').map((call) => (call as { workspaceId: string }).workspaceId), ['inner'])
+    assert.deepEqual(readFileSync(ran, 'utf8').trim().split('\n'), [folder, '--resume', SESSION])
+    assert.deepEqual(calls('agent.resume'), [], 'which would go on with it in the folder of the workspace')
+    assert.ok((await claude!.heard()).includes('【博】好了吗'))
+  } finally {
+    claude?.end()
+  }
+})
+
+test('a closed session whose folder is in no workspace is opened for a message as it is by a press: where it began, in a terminal of a workspace that is there', async () => {
+  const folder = `${ann.web}-old` // beside the workspace `web`: only its name begins the same
+  const [web, there] = openWorkspaces(folder).workspaces // and one on another computer has the same path
+  const write = await closedIn(folder)
+  host.respond('workspace.list', { truncated: false, workspaces: [] })
+  assert.equal(await write(), '这个会话没开着，主人的 Orca 也没能自动打开它。请主人自己打开它以后，再发')
+  assert.ok(worker.logs.some((line) => line.includes('Orca 里没有打开这台电脑上的工作区')), 'which is in the log on her computer alone')
+  host.respond('workspace.list', { truncated: false, workspaces: [web, there] })
+  host.respond('workspace.readContext', null)
+  let claude: Awaited<ReturnType<typeof startClaude>> | undefined
+  host.respond('terminal.create', async () => {
+    claude = await startClaude({ root, home: ann.home, sessionId: SESSION, env: { ORCA_TERMINAL_HANDLE: 'opened' } })
+    await claude.become('idle')
+    return { terminalId: 'opened' }
+  })
+  try {
+    assert.equal(await write(), '')
+    assert.deepEqual([calls('agent.resume'), calls('terminal.create'), calls('terminal.focus')], [[], [{ workspaceId: 'here', command: `cd ${folder} && claude --resume ${SESSION}` }], []], 'nothing comes to the front: its owner may be typing elsewhere')
+    assert.ok((await claude!.heard()).includes('【博】好了吗'))
+  } finally {
+    claude?.end()
+  }
+})
+
+test('gives a terminal no folder with a character in its name that is a key there', async () => {
+  const write = await closedIn(path.join(ann.web, 'docs\necho'))
+  assert.match(await write(), /^这个会话没开着，主人的 Orca 也没能自动打开它/)
+  assert.ok(worker.logs.some((line) => line.includes('文件夹名字里有特殊字符')))
+  assert.deepEqual([calls('agent.resume'), calls('terminal.create')], [[], []])
+})
+
+test('continues a colleague’s session in a workspace on this computer', async () => {
+  const { id } = await share('view')
+  const choices = await worker.request('workspaces.list', { project: 'web' })
+  assert.deepEqual(choices.map(({ id: workspace, ready }) => [workspace, ready]), [['here', true], ['there', false]])
+  await worker.request('session.takeOver', { id, workspaceId: 'here' })
+  const { sessionId } = calls('agent.resume')[0] as { sessionId: string }
+  const file = path.join(ann.home, '.claude', 'projects', ann.web.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`)
+  assert.match(readFileSync(file, 'utf8'), /修登录/)
+  assert.deepEqual(calls('terminal.focus'), [{ terminalId: 'resumed' }])
+  await assert.rejects(worker.request('session.takeOver', { id, workspaceId: 'there' }), /还没有连接，先到“设置和成员 → 我的电脑”里点“连接”/)
+
+  assert.deepEqual((await worker.request('session.get', { id }))?.visits, [], 'the session is her own: she did not come to see it')
+  await worker.request('team.setRules', { repositories: [], visibility: 'private', keepDays: 30 }) // of which everyone hears
+  await until(() => calls('notifications.show').length > 0)
+  assert.deepEqual(calls('notifications.show').map((call) => (call as { body: string }).body.slice(0, 13)), ['管理员 安 改了自动集中：'], 'nor is she told that she took it over')
+})
+
+/** The copies of sessions that were written into 安's workspace on this computer. */
+const copiesHere = () => readdirSync(path.join(ann.home, '.claude', 'projects', ann.web.replace(/[^a-zA-Z0-9]/g, '-'))).map((name) => name.replace('.jsonl', '')).filter((name) => name !== SESSION)
+
+test('a copy that Orca could not open is opened the next time, not made once more', async () => {
+  const { id, bring } = await bobsSession()
+  await bring(1)
+  const takeOver = () => refusalOf(worker.request('session.takeOver', { id, workspaceId: 'here' }))
+  const opened = () => calls('agent.resume').map((call) => (call as { sessionId: string }).sessionId)
+  /** How often 博 was told that his session was taken over. */
+  const takenOver = async () => store.readDeeds({ limit: 200 }).filter(({ kind }: { kind: string }) => kind === 'takeover').length
+  const orcaOpens = (works: boolean) => host.respond('agent.resume', () => (works ? { terminalId: 'resumed', started: true } : Promise.reject(new Error('没有可用的终端'))))
+  orcaOpens(false)
+  const said = await takeOver()
+  const [first] = copiesHere()
+  assert.equal(said, `对话已经复制到「web / main」，但 Orca 没能打开它：没有可用的终端。再点一次会接着打开这一份；也可以在那个工作区的终端里运行 claude --resume ${first}`)
+  orcaOpens(true)
+  assert.equal(await takeOver(), '')
+  assert.deepEqual([copiesHere(), opened(), await takenOver()], [[first], [first, first], 1])
+
+  orcaOpens(false)
+  await takeOver()
+  await bring(2) // the session goes on before the next try
+  orcaOpens(true)
+  assert.equal(await takeOver(), '')
+  const newest = opened().at(-1)!
+  assert.deepEqual([copiesHere().length, await takenOver()], [3, 3], 'what was said since is not left out for the sake of an old copy')
+  assert.match(readFileSync(path.join(ann.home, '.claude', 'projects', ann.web.replace(/[^a-zA-Z0-9]/g, '-'), `${newest}.jsonl`), 'utf8'), /第 2 句/)
+})
+
+test('whoever asks for the same copy again while it is being made and opened gets that one', async () => {
+  const { id, bring } = await bobsSession()
+  await bring(1)
+  let letOpen = () => {}
+  const mayOpen = new Promise<void>((resolve) => {
+    letOpen = resolve
+  })
+  host.respond('agent.resume', async () => {
+    await mayOpen
+    return { terminalId: 'resumed', started: true }
+  })
+  const takeOver = () => worker.request('session.takeOver', { id, workspaceId: 'here' })
+  const first = takeOver()
+  await until(() => calls('agent.resume').length === 1) // Orca takes its time, and whoever waits presses once more
+  const second = takeOver()
+  letOpen()
+  assert.deepEqual(await Promise.all([first, second]), [{ warnings: [] }, { warnings: [] }])
+  const told = (await bob.call('GET', `/api/sessions/${id}`)).visits.filter(({ kind }: { kind: string }) => kind === 'takeover').length
+  assert.deepEqual([copiesHere().length, calls('agent.resume').length, told], [1, 1, 1])
+})
+
+test('says that a copy may be there when nobody heard how making it went', async () => {
+  const { id } = await share('view')
+  const takeOver = (workspaceId: string) => refusalOf(worker.request('session.takeOver', { id, workspaceId }))
+  const mayBeThere = (where: string) => `。可能已经复制好了，或者过一会儿才好：在「${where}」的终端里运行 claude --resume，有“接自”开头的会话就是它；没有的话再点一次`
+  const me = await annElsewhere()
+  const { id: box } = await me.call('POST', '/api/hosts', { name: 'box', place: 'ssh:box' })
+  const gone = new AbortController() // the computer goes away as soon as it is asked for the copy
+  void me.listen(`/api/hosts/${box}/events?version=${hostProgram().version}`, ({ type, data }) => type === 'call' && data.method === 'takeover' && gone.abort(), gone.signal)
+  await until(async () => (await worker.request('workspaces.list', { project: 'api' })).find((one) => one.id === 'there')?.ready)
+  assert.equal(await takeOver('there'), `那台电脑断开了，不确定这一步做完没有${mayBeThere('api / fix')}`)
+
+  const proxy = await startProxy(server)
+  try {
+    await rejoinThrough(proxy)
+    await until(async () => (await here()).online)
+    proxy.treat = (url: string) => (url.endsWith('/call') ? 'lose' : null)
+    const said = await takeOver('here')
+    assert.ok(said.startsWith('连不上服务器') && said.endsWith(mayBeThere('web / main')), said)
+    await until(() => copiesHere().length === 1) // and so it is
+    assert.deepEqual(calls('agent.resume'), [])
+  } finally {
+    await worker.deactivate()
+    proxy.end()
+  }
+})
+
+test('asks Orca’s own command which agents can start in a workspace, and says what went wrong when it does not tell', async () => {
+  const agents = (workspaceId: string) => worker.request('workspaces.agents', { workspaceId })
+  assert.equal(await refusalOf(agents('here')), 'Orca 没有答上来', 'there is no such command')
+  const orca = await orcaIn(path.join(root, 'orca'), { ok: true, result: { agents: [{ id: 'claude', name: 'Claude', default: false }, { id: 'codex', name: 'Codex', default: true }] } })
+  assert.deepEqual(await agents('here'), [{ kind: 'claude', name: 'Claude', isDefault: false }, { kind: 'codex', name: 'Codex', isDefault: true }])
+  await agents('identity:abc')
+  assert.deepEqual(await orca.heard(), ['id:here', 'identity:abc'].map((one) => ['agent', 'installed', '--worktree', one, '--json']), 'by the ids that Orca lists workspaces with')
+  await orcaIn(path.join(root, 'orca'), { ok: false, error: { code: 'ssh_host_not_served', message: 'Remote connection dropped.' } })
+  assert.equal(await refusalOf(agents('there')), 'Orca 现在连不上这台 SSH 电脑上它自己的服务，先在 Orca 里重新连接这台电脑')
+  assert.ok(worker.logs.some((line) => line.includes('Remote connection dropped')), 'what Orca said is in the log')
+})
+
+const [CLAUDE, CODEX] = [{ kind: 'claude', name: 'Claude' }, { kind: 'codex', name: 'Codex' }]
+/** Has the worker go on with a session, and waits for what becomes of it. */
+async function goOn(id: string, about: Partial<Extract<Work, { kind: 'takeOver' }>>): Promise<Job & { result?: TakenOver }> {
+  const { id: job } = await worker.request('jobs.start', { kind: 'takeOver', title: '博的', id, workspaceId: 'here', agent: CODEX, gets: 'latest', ...about })
+  // Counted, not timed: the clock is moved on in one of these tests.
+  for (let tries = 0; tries < 200; tries++) {
+    const ended = (await worker.request('jobs.list')).find((one) => one.id === job && one.state !== 'running')
+    if (ended) return ended as Job & { result?: TakenOver }
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  throw new Error(`It did not end: ${job}`)
+}
+const atWork = { agents: [{ terminalId: 'other', title: null, agent: 'claude', state: 'done', stateStartedAt: 1 }, { terminalId: 'launched', title: null, agent: 'codex', state: 'working', stateStartedAt: 1 }] }
+/** What Orca was to tell the agent that it started last. */
+const promptGiven = () => (calls('agent.launch').at(-1) as { prompt: string }).prompt
+/** The file that a prompt points to. */
+const fileIn = (prompt: string) => /^\/.*\.md$/m.exec(prompt)![0]
+const takenOver = async (id: string) => (await bob.call('GET', `/api/sessions/${id}`)).visits.filter(({ kind }: { kind: string }) => kind === 'takeover').length
+
+test('hands a colleague’s session to another agent: Orca starts it with a prompt that points to a file here, brings it to the front, and it is seen to begin', async () => {
+  const { id, hostId, bring } = await bobsSession()
+  await bring(2)
+  host.respond('agents.list', atWork)
+  const { state, result } = await goOn(id, {})
+  const prompt = promptGiven()
+  assert.deepEqual([state, result], ['done', { warnings: [], handedOff: { agent: CODEX, began: 'yes' } }], 'nobody needs the prompt any more')
+  assert.deepEqual([calls('agent.launch'), calls('terminal.focus'), calls('agent.resume')], [[{ workspaceId: 'here', agent: 'codex', prompt }], [{ terminalId: 'launched' }], []])
+  assert.deepEqual(calls('agents.list'), [{ workspaceId: 'here' }])
+  assert.match(prompt, /\nIt was the session of a colleague, .*\n```text\nOwner: 博\nOriginal agent: Claude\nSession: 博的\nProject: web\n```\n/)
+  assert.match(prompt, /\n\[博\] 第 1 句\n\[博\] 第 2 句\n/)
+  assert.ok(fileIn(prompt).startsWith(path.join(ann.home, '.orca-team-sessions', 'hand-offs', 'web-')))
+  assert.match(readFileSync(fileIn(prompt), 'utf8'), /\n> 第 1 句\n[^]*\n> 第 2 句\n$/)
+  assert.deepEqual([copiesHere(), await takenOver(id)], [[], 1], 'no copy for Claude; and its owner heard of it')
+  assert.deepEqual(worker.refusals, [], 'the plugin has asked for all that it uses')
+
+  const said = (item: string, text: string) => ({ id: item, kind: 'user', at: new Date().toISOString(), blocks: [{ t: 'text', text }] })
+  await bob.call('PUT', `/api/sessions/${id}/items`, { hostId, currentFrom: 0, items: [said('a', '改吧'), said('b', '【安】先别动 main')] })
+  await goOn(id, {})
+  assert.match(promptGiven(), /\n\[博\] 改吧\n\[安\] 先别动 main\n/, 'what I wrote into it is mine')
+
+  // One's own session, from Claude to Codex, all of it to be read first; and to a fresh Claude.
+  const own = (await share('view')).id
+  await goOn(own, { gets: 'full' })
+  assert.match(promptGiven(), /\nIt was my own session:\n[^]*\nIt ran in this very workspace, so its files are here as they were left\.\n[^]*\nRead the complete saved chat record from this path before continuing:\n/)
+  assert.deepEqual((await goOn(own, { agent: CLAUDE, gets: 'latest' })).result?.handedOff?.agent, CLAUDE)
+  assert.deepEqual([calls('agent.launch').length, calls('agent.resume'), (await goOn(own, { agent: CLAUDE, gets: 'exact' })).result, calls('agent.resume').length], [4, [], { warnings: [] }, 1], 'an exact copy is resumed, as before')
+})
+
+test('only where one’s own session goes on in the folder where it was is its agent told that nothing is missing there', async () => {
+  host.respond('agents.list', atWork)
+  const { workspaces: [web] } = openWorkspaces()
+  const inside = path.join(ann.web, 'docs')
+  mkdirSync(inside)
+  host.respond('workspace.list', { truncated: false, workspaces: [web, { ...web, id: 'copy', name: 'copy', path: ann.home }, { ...web, id: 'inside', name: 'docs', path: inside }] })
+  const { id } = await share('view')
+  const toldIn = async (workspaceId: string) => {
+    await goOn(id, { workspaceId })
+    return ['It ran in this very workspace', 'What was not committed and pushed there is not here'].map((words) => promptGiven().includes(words))
+  }
+  assert.deepEqual([await toldIn('here'), await toldIn('copy'), await toldIn('inside')], [[true, false], [false, true], [false, true]])
+})
+
+test('when Orca does not start the agent, says so and gives the prompt; the next try uses what was left, for whichever agent', async () => {
+  const { id, bring } = await bobsSession()
+  await bring(1)
+  host.respond('agent.launch', () => Promise.reject(new Error('Orca could not complete this action')))
+  const failed = await goOn(id, {})
+  assert.deepEqual([failed.state, failed.failure], ['failed', { ok: false, kind: 'failed', text: '对话已经复制过去，但 Orca 没能启动 Codex。再点一次会重新启动；也可以自己在那个工作区里打开 Codex，点“复制提示”，粘进去再回车' }])
+  assert.deepEqual([failed.result?.handedOff?.began, calls('terminal.focus')], ['no', []])
+  const prompt = failed.result!.handedOff!.prompt!
+  assert.ok(existsSync(fileIn(prompt)))
+  assert.ok(worker.logs.some((line) => line.includes('Orca could not complete this action')))
+
+  host.respond('agent.launch', { terminalId: 'launched' })
+  host.respond('agents.list', atWork)
+  const cursor = { kind: 'cursor', name: 'Cursor' }
+  await goOn(id, { agent: cursor })
+  assert.equal(promptGiven(), prompt)
+  assert.deepEqual([(calls('agent.launch').at(-1) as { agent: string }).agent, await takenOver(id)], ['cursor', 1], 'its owner hears of it once')
+  await goOn(id, {})
+  assert.notEqual(promptGiven(), prompt, 'what an agent has begun with is not given to the next')
+  await bring(2)
+  await goOn(id, {})
+  assert.match(promptGiven(), /第 2 句/)
+})
+
+test('an agent that ends at once is told from one that waits, as nobody is to paste its prompt into the shell that is left; the next try uses what was left', async () => {
+  const { id, bring } = await bobsSession()
+  await bring(1)
+  const now = Date.now
+  /** Orca shows this in the terminal, and so much time has gone by. */
+  const shows = async (screen: string[], passed: number) => {
+    await orcaIn(path.join(root, 'orca'), { ok: true, result: { terminal: { source: 'screen', tail: ['PS D:\\web> codex', ...screen] } } })
+    host.respond('agent.launch', () => {
+      setTimeout(() => {
+        Date.now = () => now() + passed
+      }, 100)
+      return { terminalId: 'launched' }
+    })
+    try {
+      return await goOn(id, {})
+    } finally {
+      Date.now = now
+    }
+  }
+  const { state, failure, result } = await shows(['codex cannot be started', 'PS D:\\web>'], 11_000)
+  assert.deepEqual([state, result?.handedOff?.began, failure?.text], ['failed', 'ended', '对话已经复制过去，但 Codex 一启动就退出了，原因写在刚打开的终端里。弄好以后再点一次；也可以自己在那个工作区里打开 Codex，点“复制提示”，粘进去再回车'])
+  const again = await shows(['Do you trust the files in this folder?', '1. Yes  2. No'], 76_000)
+  assert.deepEqual([again.state, again.result?.handedOff], ['done', { ...result!.handedOff, began: 'unsure' }])
+  assert.equal(await takenOver(id), 1, 'its owner hears of it once')
+})
+
+test('an agent that is not seen to begin may not have its prompt, and that is said; one that did not come to the front runs all the same', async () => {
+  const { id, bring } = await bobsSession()
+  await bring(1)
+  const began = async () => {
+    const { state, result } = await goOn(id, {})
+    assert.equal(result?.handedOff?.prompt, promptGiven(), 'to be given to it by hand')
+    return [state, result?.handedOff?.began] as [string, HandedOff['began']]
+  }
+  host.respond('terminal.focus', () => Promise.reject(new Error('no window')))
+  const now = Date.now
+  host.respond('agent.launch', () => {
+    setTimeout(() => {
+      Date.now = () => now() + 76_000 // nobody has to wait for that long here
+    }, 100)
+    return { terminalId: 'launched' }
+  })
+  host.respond('agents.list', { agents: [{ terminalId: 'launched', title: null, agent: 'codex', state: 'done', stateStartedAt: 1 }] })
+  try {
+    assert.deepEqual(await began(), ['done', 'unsure'], 'it is there, and waits for something to do')
+  } finally {
+    Date.now = now
+  }
+  host.respond('agent.launch', { terminalId: 'launched' })
+  host.respond('agents.list', () => Promise.reject(new Error('not permitted')))
+  assert.deepEqual(await began(), ['done', 'unsure'], 'Orca does not tell what it is at')
+})
+
+test('a program from before, on another computer, cannot leave a session for any agent: it is said to be old, and nothing else is done', async () => {
+  const { id } = await share('view')
+  const me = await annElsewhere()
+  const { id: box } = await me.call('POST', '/api/hosts', { name: 'box', place: 'ssh:box' })
+  const old = new AbortController()
+  const asked: { cwd: string }[] = []
+  void me.listen(`/api/hosts/${box}/events`, ({ type, data }) => {
+    if (type !== 'call') return
+    if (data.method === 'takeover') asked.push(data.params)
+    // As the released one says it of a folder that is not there.
+    void me.call('POST', `/api/calls/${data.callId}`, data.method === 'takeover' ? { error: { code: 'failed', message: `这台电脑上没有文件夹 ${data.params.cwd}` } } : { value: null })
+  }, old.signal)
+  try {
+    await until(async () => (await worker.request('workspaces.list', { project: 'api' })).find((one) => one.id === 'there')?.ready)
+    const { state, failure } = await goOn(id, { workspaceId: 'there' })
+    assert.deepEqual([state, failure?.text], ['failed', '那台电脑上的程序是旧版，还不会给别的 AI 工具留记录。到“设置和成员 → 我的电脑”里点它旁边的“更新”；那里没有“更新”的话，要请管理员先更新团队服务器'])
+    assert.deepEqual([asked.map(({ cwd }) => cwd), calls('agent.launch')], [['?record'], []], 'it was told no folder into which it could have written a copy')
+  } finally {
+    old.abort()
+  }
+})
+
+test('one’s own session on this computer is brought to the front in Orca: opened if it is closed, in its own folder, and not once more if it is open', async () => {
+  const { hostId } = await here()
+  const { id } = await share('view')
+  const mine = await worker.request('session.get', { id })
+  assert.deepEqual([mine?.here, mine?.hostId, mine?.sourceId], [true, hostId, SESSION], 'Orca can open it from here')
+  const { id: his, bring } = await bobsSession()
+  await bring(1)
+  assert.equal((await worker.request('session.get', { id: his }))?.here, undefined)
+  const opening = await worker.request('panel.open', { filter: {} })
+  assert.deepEqual(opening.team?.ok && opening.team.value.sessions.map((session) => [session.title, session.here]).sort(), [['修登录', true], ['博的', undefined]])
+
+  const show = () => refusalOf(worker.request('session.show', { hostId: hostId!, sessionId: SESSION }))
+  const { workspaces: [web] } = openWorkspaces()
+  const file = path.join(ann.home, '.claude', 'sessions', `${process.pid}.json`)
+  writeFileSync(file, JSON.stringify({ pid: process.pid, sessionId: SESSION, status: 'idle' }))
+  assert.equal(await show(), '这个会话正开着，但不在 Orca 的终端里。到你打开它的地方接着用；要在 Orca 里打开，先把那边关掉')
+  host.respond('workspace.list', { truncated: false, workspaces: [{ ...web, status: { state: 'active', unread: false, terminalCount: 1, lastActivityAt: null } }] })
+  host.respond('agents.list', { agents: [{ terminalId: 'running', title: null, agent: 'claude', state: 'done', stateStartedAt: 1, sessionId: SESSION }] })
+  assert.equal(await show(), '')
+  assert.deepEqual([calls('agent.resume'), calls('terminal.focus')], [[], [{ terminalId: 'running' }]])
+  // Another one that is pressed right after it stays in front, though it takes longer to find out about this one.
+  host.respond('agents.list', { agents: [['running', 'claude', SESSION], ['codexs', 'codex', 'other']].map(([terminalId, agent, sessionId]) => ({ terminalId, title: null, agent, state: 'done', stateStartedAt: 1, sessionId })) })
+  assert.deepEqual(await Promise.all([show(), refusalOf(worker.request('session.openInOrca', { workspaceId: 'here', agent: 'codex', sessionId: 'other' }))]), ['', ''])
+  assert.deepEqual(calls('terminal.focus').slice(1), [{ terminalId: 'codexs' }])
+
+  rmSync(file)
+  host.respond('agents.list', { agents: [] })
+  host.respond('workspace.list', { truncated: false, workspaces: [] })
+  assert.equal(await show(), 'Orca 里没有打开这台电脑上的工作区，没有地方开终端。先在 Orca 里打开随便一个文件夹，再点一次')
+  // Its folder is in none of the workspaces: it goes on there all the same, as a session of any other agent does.
+  host.respond('workspace.list', { truncated: false, workspaces: [{ ...web, id: 'elsewhere', path: '/elsewhere' }] })
+  host.respond('workspace.readContext', null)
+  host.respond('terminal.create', { terminalId: 'started' })
+  assert.equal(await show(), '')
+  assert.deepEqual([calls('terminal.create'), calls('terminal.focus').at(-1)], [[{ workspaceId: 'elsewhere', command: `cd ${ann.web} && claude --resume ${SESSION}` }], { terminalId: 'started' }])
+  // That terminal is closed. In a workspace, Orca resumes it.
+  host.respond('terminal.focus', ({ terminalId }: { terminalId: string }) => (terminalId === 'started' ? Promise.reject(new Error('no live terminal has this id')) : { focused: true }))
+  host.respond('workspace.list', openWorkspaces())
+  assert.equal(await show(), '')
+  assert.deepEqual([calls('agent.resume'), calls('terminal.focus').at(-1)], [[{ workspaceId: 'here', agent: 'claude', sessionId: SESSION }], { terminalId: 'resumed' }])
+  host.respond('terminal.create', { terminalId: 'copy' })
+  assert.equal(await refusalOf(worker.request('session.copyInTerminal', { workspaceId: 'here', agent: 'claude', sessionId: SESSION })), '')
+  assert.deepEqual(calls('terminal.create').at(-1), { workspaceId: 'here', command: `cd ${ann.web} && claude --resume ${SESSION} --fork-session` })
+  assert.deepEqual(worker.refusals, [], 'the plugin has asked for all that it uses')
+
+  const me = await annElsewhere()
+  const { id: laptop } = await me.call('POST', '/api/hosts', { name: '笔记本', place: 'local' })
+  assert.equal(await refusalOf(worker.request('session.show', { hostId: laptop, sessionId: SESSION })), '这个会话在你的另一台电脑上，到那边打开')
+})
+
+test('one’s own session on another desktop of one’s own is not said to be one that Orca can open here; one on a computer that Orca reaches is', async () => {
+  const me = await annElsewhere()
+  const sharedFrom = async (name: string, place: string) => {
+    const { id: hostId } = await me.call('POST', '/api/hosts', { name, place })
+    const { id } = await me.call('POST', '/api/sessions', { hostId, sourceId: name, title: name, project: 'web', shared: true, access: { visibility: 'team', role: 'view' } })
+    await me.call('PUT', `/api/sessions/${id}/items`, { hostId, currentFrom: 0, items: [{ id: name, kind: 'user', at: new Date().toISOString(), blocks: [{ t: 'text', text: '一' }] }] })
+    return id as string
+  }
+  const ids = [await sharedFrom('家里的电脑', 'local'), await sharedFrom('开发机', 'ssh:box'), await sharedFrom('虚拟机', 'wsl:Ubuntu')]
+  assert.deepEqual(await Promise.all(ids.map(async (id) => (await worker.request('session.get', { id }))?.here)), [false, true, true])
+  const { team } = await worker.request('panel.open', { filter: {} })
+  assert.deepEqual(team?.ok && ids.map((id) => team.value.sessions.find((session) => session.id === id)?.here), [false, true, true], 'nor in the list')
+})
+
+test('one’s own session on a computer that Orca reaches over SSH is opened in the workspace around its folder there; where that cannot be done, its owner is told why', async () => {
+  const me = await annElsewhere()
+  const { id: box } = await me.call('POST', '/api/hosts', { name: 'box', place: 'ssh:box' })
+  let there = { state: 'closed', cwd: '/srv/api' }
+  const stop = new AbortController()
+  void me.listen(`/api/hosts/${box}/events`, ({ type, data }) => {
+    if (type === 'call') void me.call('POST', `/api/calls/${data.callId}`, { value: there })
+  }, stop.signal)
+  const show = (about: Partial<typeof there> = {}, sessionId = SESSION) => {
+    there = { ...there, ...about }
+    return refusalOf(worker.request('session.show', { hostId: box, sessionId }))
+  }
+  try {
+    await until(async () => (await worker.request('computers.list')).find(({ place }) => place === 'ssh:box')?.online)
+    assert.equal(await show(), '')
+    assert.deepEqual([calls('agent.resume'), calls('terminal.focus')], [[{ workspaceId: 'there', agent: 'claude', sessionId: SESSION }], [{ terminalId: 'resumed' }]])
+    host.respond('terminal.create', { terminalId: 'started' })
+    assert.deepEqual([await show({ cwd: '/srv/api/docs' }, 'inside'), await show({}, 'inside')], ['', ''], 'pressed again before the program there sees it run')
+    assert.deepEqual([calls('terminal.create'), calls('terminal.focus').slice(1)], [[{ workspaceId: 'there', command: 'cd /srv/api/docs && claude --resume inside' }], [{ terminalId: 'started' }, { terminalId: 'started' }]], 'started once')
+
+    assert.equal(await show({ cwd: '/srv/api/docs\necho' }, 'odd'), '它所在的文件夹名字里有特殊字符，开终端不安全，所以没有打开。到那台电脑上自己打开它')
+    assert.equal(await show({ cwd: '/srv/other' }, 'other'), '它所在的文件夹 /srv/other 不在 Orca 的工作区里。先在 Orca 里打开这个文件夹，再点一次')
+    assert.equal(await show({ cwd: '/srv/api', state: 'idle' }, 'other'), '这个会话正开着，但不在 Orca 的终端里。到你打开它的地方接着用；要在 Orca 里打开，先把那边关掉')
+    host.respond('agents.list', { agents: [{ terminalId: 'running', title: null, agent: 'claude', state: 'done', stateStartedAt: 1, sessionId: SESSION }] })
+    assert.equal(await show(), '')
+    assert.deepEqual([calls('agent.resume').length, calls('terminal.create').length, calls('terminal.focus').at(-1)], [1, 1, { terminalId: 'running' }])
+
+    // The terminal that it runs in can be one of another workspace there, and its folder in none.
+    const { workspaces: [web, api] } = openWorkspaces()
+    host.respond('workspace.list', { truncated: false, workspaces: [web, api, { ...api, id: 'tools', path: '/srv/tools' }] })
+    host.respond('agents.list', ({ workspaceId }: { workspaceId: string }) => ({ agents: workspaceId === 'tools' ? [{ terminalId: 'in tools', title: null, agent: 'claude', state: 'done', stateStartedAt: 1, sessionId: SESSION }] : [] }))
+    for (const cwd of ['/srv/api', '/srv/other']) {
+      assert.equal(await show({ cwd }), '')
+      assert.deepEqual(calls('terminal.focus').at(-1), { terminalId: 'in tools' })
+    }
+    assert.ok(!calls('agents.list').some((asked) => (asked as { workspaceId: string }).workspaceId === 'here'), 'it is not looked for on this computer')
+    // Of one of them Orca cannot tell. Where the session was not found then, it may be in that one.
+    let isInTools = true
+    host.respond('agents.list', ({ workspaceId }: { workspaceId: string }) => {
+      if (workspaceId === 'there') throw hostError('action_failed', 'no workspace has this id')
+      return { agents: isInTools ? [{ terminalId: 'in tools', title: null, agent: 'claude', state: 'done', stateStartedAt: 1, sessionId: SESSION }] : [] }
+    })
+    const before = calls('terminal.focus').length
+    assert.deepEqual([await show(), calls('terminal.focus').slice(before)], ['', [{ terminalId: 'in tools' }]])
+    isInTools = false
+    assert.equal(await show({}, 'other'), 'no workspace has this id')
+    host.respond('agents.list', { agents: [] })
+    assert.equal(await show({ cwd: '/srv/other' }, 'other'), '这个会话正开着，但不在 Orca 的终端里。到你打开它的地方接着用；要在 Orca 里打开，先把那边关掉', 'opening its folder would not help')
+  } finally {
+    stop.abort()
+  }
+})
+
+test('continues a session in a workspace on a computer that Orca reaches over SSH', async () => {
+  const box = path.join(root, 'box')
+  const folder = path.join(box, 'api')
+  for (const one of [folder, path.join(box, '.claude', 'projects')]) mkdirSync(one, { recursive: true })
+  host.respond('workspace.list', openWorkspaces(folder))
+  terminalsRunIn(box)
+  const { id } = await share('view')
+  await worker.request('computers.connect', { place: 'ssh:box' })
+  assert.deepEqual((await worker.request('workspaces.list', { project: 'api' })).map(({ id: workspace, ready }) => [workspace, ready]), [['there', true], ['here', true]])
+  await worker.request('session.takeOver', { id, workspaceId: 'there' })
+  const [{ sessionId, ...how }] = calls('agent.resume') as { sessionId: string }[]
+  assert.deepEqual([how, calls('terminal.focus')], [{ workspaceId: 'there', agent: 'claude' }, [{ terminalId: 'resumed' }]])
+  const file = (home: string) => path.join(home, '.claude', 'projects', folder.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`)
+  /** What was said in it, without its title. */
+  const said = readFileSync(file(box), 'utf8').trim().split('\n').map((line) => JSON.parse(line)).filter(({ message }) => message)
+    .map(({ message }) => message.content.map(({ text }: { text: string }) => text).join(''))
+  assert.deepEqual([said.length, said[0], said[1].startsWith('（这个会话接自 安。')], [2, '修登录', true])
+  assert.equal(existsSync(file(ann.home)), false, 'it is written where it is to go on, not here')
+})
+
+test('leaves the terminal open, and in front, when a computer does not get connected', async () => {
+  const now = Date.now
+  host.respond('terminal.create', () => {
+    setTimeout(() => {
+      Date.now = () => now() + 41_000 // nobody has to wait for that long here
+    }, 100)
+    return { terminalId: 'connecting' }
+  })
+  try {
+    await assert.rejects(worker.request('computers.connect', { place: 'ssh:box' }), /没有连上，原因在刚打开的终端里/)
+  } finally {
+    Date.now = now
+  }
+  assert.deepEqual([calls('terminal.focus'), calls('terminal.close')], [[{ terminalId: 'connecting' }], []])
+})
+
+test('goes on waiting for a computer when the connection to the server breaks for a moment', async () => {
+  const proxy = await startProxy(server)
+  const me = await annElsewhere()
+  const { id } = await me.call('POST', '/api/hosts', { name: 'box', place: 'ssh:box' })
+  const stop = new AbortController()
+  let asked = 0
+  try {
+    await rejoinThrough(proxy)
+    await until(async () => (await here()).online)
+    host.respond('terminal.create', () => {
+      proxy.treat = (url: string) => (url === '/api/hosts' && asked++ === 0 ? 502 : null)
+      // The program there is connected a moment later.
+      setTimeout(() => void me.listen(`/api/hosts/${id}/events?version=${hostProgram().version}`, () => {}, stop.signal), 700)
+      return { terminalId: 'connecting' }
+    })
+    assert.equal(await refusalOf(worker.request('computers.connect', { place: 'ssh:box' })), '')
+    assert.ok(asked > 1, 'it asked again after the one time that failed')
+    assert.deepEqual([calls('terminal.focus'), calls('terminal.close')], [[], [{ terminalId: 'connecting' }]])
+  } finally {
+    stop.abort()
+    await worker.deactivate()
+    proxy.end()
+  }
+})
+
+test('puts a new program in the place of an old one, and says when that did not work', async () => {
+  const me = new ServerLink({ server, token: (await new ServerLink({ server, token: '' }).call('POST', '/api/join', { name: '', code: (await worker.request('team.invite', { self: true })).code })).token })
+  const box = path.join(root, 'box')
+  mkdirSync(path.join(box, '.claude', 'projects'), { recursive: true })
+  const there = async () => (await worker.request('computers.list')).find(({ place }) => place === 'ssh:box')!
+  const { id } = await me.call('POST', '/api/hosts', { name: hostname(), place: 'ssh:box' })
+  const old = new AbortController() // a program from before they said which they are
+  void me.listen(`/api/hosts/${id}/events`, () => {}, old.signal)
+  /** What is said of the workspaces, for whoever copies a session into one of them. */
+  const isOldAt = async () => (await worker.request('workspaces.list', { project: 'web' })).map((one) => [one.id, one.outdated])
+  try {
+    await until(async () => (await there()).outdated)
+    assert.deepEqual(await isOldAt(), [['here', undefined], ['there', true]])
+
+    const now = Date.now
+    host.respond('terminal.create', () => {
+      setTimeout(() => {
+        Date.now = () => now() + 41_000
+      }, 100)
+      return { terminalId: 'connecting' }
+    })
+    try {
+      await assert.rejects(worker.request('computers.connect', { place: 'ssh:box' }), /没有更新成功，原因在刚打开的终端里。原来的程序还在运行/)
+    } finally {
+      Date.now = now
+    }
+    assert.deepEqual(calls('terminal.close'), [])
+
+    mkdirSync(path.join(box, '.orca-team-sessions'))
+    writeFileSync(path.join(box, '.orca-team-sessions', 'host.json'), JSON.stringify({ server, hostId: id, known: {} }))
+    terminalsRunIn(box)
+    await worker.request('computers.connect', { place: 'ssh:box' })
+    const { online, outdated, hostId } = await there()
+    assert.deepEqual([online, outdated, hostId], [true, false, id])
+    assert.deepEqual(await isOldAt(), [['here', undefined], ['there', undefined]])
+    assert.deepEqual(calls('terminal.close'), [{ terminalId: 'connecting' }])
+    const login = path.join(box, '.orca-team-sessions', 'login.json')
+    await until(() => existsSync(login))
+    await worker.request('computers.disconnect', { hostId: id })
+    await until(() => !existsSync(login))
+  } finally {
+    old.abort()
+  }
+})
+
+test('connects a computer that Orca reaches over SSH, and disconnects it for good', async () => {
+  const box = path.join(root, 'box')
+  mkdirSync(path.join(box, '.claude', 'projects'), { recursive: true })
+  terminalsRunIn(box)
+  const there = async () => (await worker.request('computers.list')).find(({ place }) => place === 'ssh:box')!
+  assert.deepEqual([(await there()).online, (await there()).name], [false, 'SSH 电脑（项目 api）'])
+  await worker.request('computers.connect', { place: 'ssh:box' })
+  assert.equal((await there()).online, true)
+  assert.deepEqual(calls('terminal.create').map((call) => (call as { workspaceId: string }).workspaceId), ['there'])
+  assert.ok((calls('terminal.create')[0] as { command: string }).command.includes(`'${knownPrograms().join()}'`), 'the command says which programs this plugin knows: the computer runs no other')
+  assert.deepEqual(calls('terminal.close'), [{ terminalId: 'connecting' }])
+  const login = path.join(box, '.orca-team-sessions', 'login.json')
+  await until(() => existsSync(login)) // which it notes once it is connected
+  host.respond('workspace.list', { truncated: false, workspaces: [] }) // its workspace is closed in Orca; the program there goes on
+  const { hostId, name, online } = await there()
+  assert.deepEqual([name, online], [hostname(), true])
+  await worker.request('computers.disconnect', { hostId: hostId! })
+  await until(() => !existsSync(login))
+  assert.equal(await there(), undefined)
+  host.respond('workspace.list', openWorkspaces())
+  assert.deepEqual([(await there()).online, (await there()).hostId], [false, null])
+})
+
+test('a computer without an open workspace is still listed, so that its system account can be given to a colleague', async () => {
+  const signIn = async (link: ServerLink, id?: string) => new ServerLink({ server, token: '' }).call('POST', '/api/host-login', { code: (await link.call('POST', '/api/host-codes')).code, id, name: 'lab', place: 'ssh:lab' })
+  const there = async () => (await worker.request('computers.list')).find(({ place }) => place === 'ssh:lab')
+  await signIn(await annElsewhere())
+  const { hostId, name, online } = (await there())!
+  assert.deepEqual([name, online], ['lab', false])
+  assert.match(await refusalOf(signIn(bob, hostId!)), /正由 安 使用.*断开这台电脑/)
+  assert.equal(await refusalOf(worker.request('computers.connect', { place: 'ssh:lab' })), '在你的 Orca 里，要连接的那台电脑没有打开的工作区。先打开它的一个工作区，再试一次')
+  assert.deepEqual(calls('terminal.create'), [])
+  await worker.request('computers.disconnect', { hostId: hostId! })
+  assert.equal(await there(), undefined)
+  assert.equal(await refusalOf(signIn(bob, hostId!)), '')
+})
+
+test('lists a computer once however often it was connected, and another Orca of one’s own while it is open', async () => {
+  const me = await annElsewhere()
+  const register = async (name: string, place: string) => (await me.call('POST', '/api/hosts', { name, place })).id as string
+  const [stop, others] = [new AbortController(), async () => (await worker.request('computers.list')).slice(1)]
+  const connect = (id: string) => void me.listen(`/api/hosts/${id}/events?version=${hostProgram().version}`, () => {}, stop.signal)
+  const [first, second] = [await register('box', 'ssh:box'), await register('box', 'ssh:box')]
+  const laptop = await register('家里的电脑', 'local')
+  assert.deepEqual((await others()).map(({ place, hostId, online }) => [place, hostId, online]), [['ssh:box', first, false]], 'the other Orca is not open')
+  connect(second)
+  connect(laptop)
+  await until(async () => (await others()).filter(({ online }) => online).length === 2)
+  assert.deepEqual((await others()).map(({ place, hostId, name }) => [place, hostId, name]), [['ssh:box', second, 'box'], [`other:${laptop}`, laptop, '家里的电脑']])
+  stop.abort()
+  await until(async () => (await others()).length === 1)
+  assert.deepEqual((await others()).map(({ place, online }) => [place, online]), [['ssh:box', false]])
+})
+
+test('the list of another computer has what the program there reads, and nothing of what Orca lists, which is on this one', async () => {
+  const [box, there] = [path.join(root, 'box'), '99999999-2222-4333-8444-555555555555']
+  mkdirSync(path.join(box, 'api'), { recursive: true })
+  writeSession(box, path.join(box, 'api'), '在开发机上', there)
+  orcaLists(host, [{ title: '这台上 Codex 的' }, { agent: 'claude', title: '这台上 Claude 的' }])
+  terminalsRunIn(box)
+  await worker.request('computers.connect', { place: 'ssh:box' })
+  const listedAt = async (place: string) => {
+    const { hostId } = (await worker.request('computers.list')).find((one) => one.place === place)!
+    const { sessions, read, orca } = await worker.request('computers.allSessions', { hostId: hostId! })
+    return [sessions.map(({ title }) => title).sort(), read, orca.kind]
+  }
+  assert.deepEqual(await listedAt('ssh:box'), [['在开发机上'], 1, 'elsewhere'])
+  assert.deepEqual(await listedAt('local'), [['修登录', '这台上 Claude 的', '这台上 Codex 的'].sort(), 1, 'listed'])
+})
+
+test('a session of Claude’s that Orca lists here and another computer brings is at what the server says, in 我的 as in the team’s list: Orca knows only what runs in it', async () => {
+  const me = await annElsewhere()
+  const { id: box } = await me.call('POST', '/api/hosts', { name: 'box', place: 'wsl:Ubuntu' })
+  const { id } = await me.call('POST', '/api/sessions', { hostId: box, sourceId: 'far', title: '在 WSL 里的', project: 'web', shared: true, access: { visibility: 'team', role: 'view' } })
+  await me.call('PUT', `/api/sessions/${id}/items`, { hostId: box, currentFrom: 0, items: [{ id: 'i', kind: 'assistant', at: new Date().toISOString(), blocks: [{ t: 'use', id: 'c', name: 'Bash', input: { command: 'npm test' } }] }] })
+  const stop = new AbortController()
+  await new Promise<void>((resolve) => void me.listen(`/api/hosts/${box}/events`, ({ type }) => type === 'connected' && resolve(), stop.signal))
+  orcaLists(host, [{ sessionId: 'far', agent: 'claude' }])
+  const { hostId } = await here()
+  /** What is said of it, once both lists say the same. */
+  const said = async () => {
+    const own = (await worker.request('computers.allSessions', { hostId: hostId! })).sessions.find(({ sharedId }) => sharedId === id)!
+    const inTeam = (await worker.request('sessions.list', {})).find((session) => session.id === id)!
+    const [mine, teams] = [own, inTeam].map(({ state, lastState, disconnected, doing, composer }) => ({ state, lastState, disconnected, doing, composer }))
+    assert.deepEqual(mine, teams)
+    return mine
+  }
+  const be = (state: string) => me.call('PUT', `/api/sessions/${id}/state`, { hostId: box, state })
+  const nothing = { lastState: undefined, disconnected: undefined, doing: null }
+  const doing = { name: 'Bash', about: 'npm test' }
+  try {
+    await be('working')
+    assert.deepEqual(await said(), { ...nothing, state: 'working', doing, composer: { kind: 'own' } })
+    await be('waiting')
+    assert.deepEqual(await said(), { ...nothing, state: 'waiting', doing, composer: { kind: 'none', why: 'waiting' } })
+  } finally {
+    stop.abort()
+  }
+  await until(async () => (await worker.request('session.get', { id }))?.lastState)
+  assert.deepEqual(await said(), { ...nothing, state: 'closed', lastState: 'waiting', composer: { kind: 'own' } })
+  await worker.request('computers.disconnect', { hostId: box })
+  assert.deepEqual(await said(), { ...nothing, state: 'closed', disconnected: true, composer: { kind: 'none', why: 'disconnected' } })
+})
+
+test('an Orca and a colleague who connects from another one do not share a system account', async () => {
+  const env = { HOME: ann.home, PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin` }
+  const connectAsBob = async () => {
+    const { code } = await bob.call('POST', '/api/host-codes')
+    return new Promise<string>((resolve) => execFile('sh', ['-c', connectCommand(server, code, 'ssh:desk')], { env }, (_error, output, errors) => resolve(output + errors)))
+  }
+  const bobsHosts = () => bob.call('GET', '/api/hosts')
+  const { code } = await worker.request('team.invite', { self: true })
+  assert.match(await connectAsBob(), /没有连上。这个系统账号正由 安 使用，.*先请 安 在这台电脑的 Orca 里退出团队。/)
+  await worker.deactivate()
+  assert.match(await connectAsBob(), /正由 安 使用/, 'it is still hers while Orca is closed')
+  assert.deepEqual(await bobsHosts(), [])
+
+  worker = await mountPlain(main, { host })
+  await until(async () => (await worker.request('team.status')).online && (await here()).online)
+  await worker.request('team.leave')
+  assert.match(await connectAsBob(), /已经连上/)
+  await worker.request('team.join', { server, name: '', code })
+  const { me, problem } = await until(async () => {
+    const status = await worker.request('team.status')
+    return status.problem ? status : null
+  })
+  assert.equal(me?.name, '安', 'the team’s sessions can be read all the same')
+  assert.match(problem, /^这个系统账号正由 博 使用，.*先请 博 在“设置和成员 → 我的电脑”里断开这台电脑。处理好以后，重新打开 Orca 会再连一次$/)
+  assert.equal((await here()).online, false)
+  assert.deepEqual((await bobsHosts()).map(({ online }: { online: boolean }) => online), [true])
+
+  await worker.deactivate()
+  await bob.call('DELETE', `/api/hosts/${(await bobsHosts())[0].id}`)
+  await until(() => !existsSync(path.join(ann.home, '.orca-team-sessions', 'login.json')))
+  worker = await mountPlain(main, { host })
+  await until(async () => (await worker.request('team.status')).online && (await here()).online)
+  assert.equal((await worker.request('team.status')).problem, '')
+})
+
+test('who joins without connecting this computer sees what colleagues share, brings nothing, and connects it later', async () => {
+  const { id, bring } = await bobsSession()
+  await bring(1)
+  const myId = (await worker.request('team.status')).me!.id
+  const { code } = await worker.request('team.invite', { self: true })
+  await worker.request('team.leave')
+  const known = store.hostsOf(myId).length
+  assert.equal((await worker.request('team.join', { server, name: '', code, connect: false })).connects, false)
+  await until(async () => (await worker.request('team.status')).online)
+  assert.deepEqual((await worker.request('sessions.list', {})).map((session) => session.id), [id])
+  await new Promise((resolve) => setTimeout(resolve, 600)) // long enough for a computer to say that it is there
+  const local = () => worker.request('computers.list').then(([first]) => ({ place: first.place, hostId: first.hostId, online: first.online }))
+  assert.deepEqual(await local(), { place: 'local', hostId: null, online: false })
+  assert.equal(store.hostsOf(myId).length, known, 'the server did not hear of this computer again')
+  const keptAs = () => ['login', 'unconnected'].filter((key) => key in host.data().storage)
+  assert.deepEqual(keptAs(), ['unconnected'], 'not where the released plugin looks: put back, it connects the computer of every login it finds')
+
+  await worker.deactivate()
+  worker = await mountPlain(main, { host })
+  await until(async () => (await worker.request('team.status')).online)
+  assert.equal((await worker.request('team.status')).connects, false, 'nor after Orca is opened again')
+  assert.deepEqual(await local(), { place: 'local', hostId: null, online: false })
+
+  await worker.request('computers.connect', { place: 'local' })
+  assert.equal((await worker.request('team.status')).connects, true)
+  assert.deepEqual(keptAs(), ['login'])
+  assert.equal((await here()).online, true)
+  assert.deepEqual((await worker.request('computers.sessions', { hostId: (await here()).hostId! })).map(({ title }) => title), ['修登录'])
+  await worker.request('team.leave')
+  assert.deepEqual(host.data().storage, {})
+})
+
+/** What takes long and is still going on or not yet read, as the panel is told. */
+const jobs = () => worker.request('jobs.list')
+const ended = (id: string) => until(async () => (await jobs()).find((job) => job.id === id && job.state !== 'running'))
+const kept = () => (host.data().storage.jobs ?? []) as Job[]
+
+test('sharing goes on as a job while the panel does other things, and what became of it is kept until it was read', async () => {
+  const { hostId } = await here()
+  const work = { kind: 'share' as const, title: '修登录', hostId: hostId!, sessionId: SESSION, access: { visibility: 'team' as const, role: 'view' as const, grants: [] } }
+  const [first, second] = await Promise.all([worker.request('jobs.start', work), worker.request('jobs.start', work)])
+  assert.deepEqual([first.state, first.about, second.id], ['running', `${hostId}/${SESSION}`, first.id], 'asked for twice at once, it is one job')
+  assert.equal((await worker.request('team.people')).length, 2, 'other requests are answered meanwhile')
+  const done = await ended(first.id)
+  assert.deepEqual([done.state, typeof (done.result as { id: string }).id, done.failure], ['done', 'string', undefined])
+  assert.equal((await bob.call('GET', '/api/sessions')).length, 1, 'and it was shared once')
+  await until(() => worker.posts.some(({ payload }) => (payload as { what: string }).what === 'jobs'))
+
+  await worker.deactivate()
+  worker = await mountPlain(main, { host })
+  await until(async () => (await worker.request('team.status')).online)
+  assert.deepEqual((await jobs()).map(({ id, state }) => [id, state]), [[first.id, 'done']], 'Orca was closed and opened: what became of it is still there to read')
+  await worker.request('jobs.dismiss', { id: first.id })
+  assert.deepEqual(await jobs(), [])
+  await until(() => !('jobs' in host.data().storage))
+})
+
+test('a job that fails says what kind of trouble it was, and a new try takes its place', async () => {
+  const work = { kind: 'connect' as const, title: 'SSH 电脑', place: 'ssh:nowhere' }
+  const failed = await ended((await worker.request('jobs.start', work)).id)
+  assert.deepEqual([failed.state, failed.failure], ['failed', { ok: false, kind: 'failed', text: '在你的 Orca 里，要连接的那台电脑没有打开的工作区。先打开它的一个工作区，再试一次' }])
+  const again = await ended((await worker.request('jobs.start', work)).id)
+  assert.deepEqual((await jobs()).map(({ id }) => id), [again.id], 'one line about one computer')
+  await worker.request('team.leave')
+  assert.deepEqual(host.data().storage, {}, 'with the login, what it was doing goes')
+})
+
+test('a message is kept with its id and its words before it is sent, and the same words again are the same message', async () => {
+  const { id, hostId, bring } = await bobsSession()
+  await bring(1)
+  const heard: { text: string; messageId: string; kept: string[] }[] = []
+  const stop = new AbortController()
+  await new Promise<void>((resolve) => {
+    // 博's computer types what it is asked to, and says so.
+    void bob.listen(`/api/hosts/${hostId}/events`, ({ type, data }) => {
+      if (type === 'connected') resolve()
+      if (type !== 'call' || data.method !== 'say') return
+      heard.push({ text: data.params.text, messageId: data.params.messageId, kept: kept().map(({ work }) => (work.kind === 'say' ? `${work.messageId} ${work.text}` : '')) })
+      void bob.call('POST', `/api/calls/${data.callId}`, { value: null })
+    }, stop.signal)
+  })
+  const note = store.noteVisit
+  store.noteVisit = () => {
+    throw Object.assign(new Error('database or disk is full'), { code: 'ERR_SQLITE_ERROR' })
+  }
+  const say = (text: string) => worker.request('jobs.start', { kind: 'say', title: '博的', id, text })
+  const messageOf = (job: Job) => (job.work.kind === 'say' ? job.work.messageId : undefined)
+  try {
+    const first = await say('在吗')
+    const unsure = await ended(first.id)
+    assert.deepEqual([unsure.state, unsure.failure, unsure.result], ['failed', { ok: false, kind: 'unsure', text: '服务器内部出错了' }, { outcome: 'unsure', why: '服务器内部出错了' }])
+    assert.deepEqual(heard[0].kept, [`${messageOf(first)} 在吗`], 'it was written down by the time his computer heard of it')
+
+    await worker.deactivate()
+    worker = await mountPlain(main, { host })
+    await until(async () => (await worker.request('team.status')).online)
+    assert.deepEqual((await jobs()).map((job) => [messageOf(job), job.state]), [[messageOf(first), 'failed']], 'after Orca was closed, too')
+    await worker.request('jobs.dismiss', { id: first.id })
+    assert.deepEqual((await jobs()).map((job) => [messageOf(job), job.read]), [[messageOf(first), true]], 'and after its author has read that it may not have arrived: its id is still needed')
+    store.noteVisit = note
+    const again = await say('在吗')
+    assert.equal(messageOf(again), messageOf(first))
+    assert.equal((await ended(again.id)).state, 'done')
+    assert.deepEqual(heard.map(({ text, messageId }) => [text, messageId.endsWith(` ${messageOf(first)}`)]), [['在吗', true], ['在吗', true]], 'his computer can tell that it is the same one')
+    assert.deepEqual((await jobs()).map(({ id }) => id), [again.id])
+
+    const other = await say('还在吗')
+    assert.notEqual(messageOf(other), messageOf(first))
+    await ended(other.id)
+    assert.deepEqual((await jobs()).map(({ id }) => id), [other.id], 'what became of the message before it is not kept beside it')
+
+    store.noteVisit = () => { throw Object.assign(new Error('database or disk is full'), { code: 'ERR_SQLITE_ERROR' }) }
+    const lost = await say('继续')
+    await ended(lost.id)
+    const next = await say('下一句')
+    await ended(next.id)
+    assert.deepEqual((await jobs()).map(({ id }) => id), [lost.id, next.id], 'one that its author has not decided about stays beside the next')
+    await worker.request('jobs.dismiss', { id: lost.id, forget: true })
+    const anew = await say('继续')
+    assert.notEqual(messageOf(anew), messageOf(lost), 'its author saw it there, and says the same once more')
+    await ended(anew.id)
+  } finally {
+    stop.abort()
+    store.noteVisit = note
+  }
+})
+
+test('the same words again are the same message also after their author has read that they may not have arrived', async () => {
+  const { id, hostId, bring } = await bobsSession()
+  await bring(1)
+  const heard: string[] = []
+  const stop = new AbortController()
+  await new Promise<void>((resolve) => {
+    // 博's computer types what it is asked to, and says so.
+    void bob.listen(`/api/hosts/${hostId}/events`, ({ type, data }) => {
+      if (type === 'connected') resolve()
+      if (type !== 'call' || data.method !== 'say') return
+      heard.push(data.params.messageId)
+      void bob.call('POST', `/api/calls/${data.callId}`, { value: null })
+    }, stop.signal)
+  })
+  const note = store.noteVisit
+  store.noteVisit = () => {
+    throw Object.assign(new Error('database or disk is full'), { code: 'ERR_SQLITE_ERROR' })
+  }
+  const say = () => worker.request('jobs.start', { kind: 'say', title: '博的', id, text: '在吗' })
+  try {
+    const first = await say()
+    assert.equal((await ended(first.id)).failure?.kind, 'unsure')
+    // “知道了” on what the panel tells of it: this is all that the panel asks then.
+    await worker.request('jobs.dismiss', { id: first.id })
+    store.noteVisit = note
+    await ended((await say()).id)
+    assert.equal(heard.length, 2)
+    assert.equal(heard[1], heard[0], 'his computer has to be able to tell that it is the same one, or it types the words twice')
+  } finally {
+    stop.abort()
+    store.noteVisit = note
+  }
+})
+
+test('what was going on when Orca was closed has no known end', async () => {
+  const { id, hostId, bring } = await bobsSession()
+  await bring(1)
+  const stop = new AbortController()
+  // 博's computer hears the message and never says how it went.
+  await new Promise<void>((resolve) => void bob.listen(`/api/hosts/${hostId}/events`, ({ type }) => type === 'connected' && resolve(), stop.signal))
+  try {
+    const going = await worker.request('jobs.start', { kind: 'say', title: '博的', id, text: '在吗' })
+    await until(() => kept().length === 1)
+    await worker.deactivate()
+    worker = await mountPlain(main, { host })
+    await until(async () => (await worker.request('team.status')).online)
+    const [job] = await jobs()
+    assert.deepEqual([job.id, job.state, job.failure?.kind, job.failure?.text], [going.id, 'failed', 'unsure', 'Orca 在中途关掉了，不知道这件事做完没有'])
+  } finally {
+    stop.abort()
+  }
+})
+
+test('a worker that is stopped while it still reads its login does not connect after that', async () => {
+  const elsewhere = await annElsewhere()
+  const connected = async () => (await elsewhere.call('GET', '/api/hosts')).filter(({ online }: { online: boolean }) => online).length
+  await worker.deactivate()
+  await until(async () => (await connected()) === 0)
+  worker = await mountPlain(main, { host })
+  await worker.deactivate()
+  await new Promise((resolve) => setTimeout(resolve, 700)) // long enough for a computer to say that it is there
+  assert.equal(await connected(), 0)
+})
+
+test('opening the panel is one answer: who one is, the list, who is in the team, and what goes on', async () => {
+  const { id, hostId, bring } = await bobsSession()
+  await bring(1)
+  await bob.call('PUT', `/api/sessions/${id}/state`, { hostId, state: 'working' })
+  const { id: own } = await share('view')
+  const before = host.calls.length
+  const answer = await worker.answer('panel.open', { filter: { limit: 40 } })
+  assert.ok(answer.ok && answer.value.team?.ok)
+  const { status, jobs: going, team } = answer.value
+  assert.deepEqual([status.me?.name, status.online, going], ['安', true, []])
+  assert.deepEqual(team.value.sessions.map((session) => session.id).sort(), [id, own].sort())
+  assert.deepEqual(team.value.active.map((session) => [session.id, session.state]), [[id, 'working']])
+  const numbers = (people: typeof team.value.people) => Object.fromEntries(people.map(({ name, id: _, ...counted }) => [name, counted]))
+  assert.deepEqual(numbers(team.value.people), {
+    安: { isAdmin: true, online: true, sessions: 1, running: 0, waiting: 0 }, 博: { isAdmin: false, online: false, sessions: 1, running: 1, waiting: 0 }
+  })
+  assert.deepEqual(team.value.people.map((person) => person.id).sort(), [status.me!.id, (await bob.call('GET', '/api/me')).id].sort())
+  assert.deepEqual(team.value.projects, ['web'])
+  assert.equal(host.calls.length, before, 'and Orca was not asked for anything on the way')
+
+  const narrowed = await worker.answer('panel.open', { filter: { ownerId: status.me!.id, limit: 40 } })
+  assert.ok(narrowed.ok && narrowed.value.team?.ok)
+  assert.deepEqual([narrowed.value.team.value.sessions.map((session) => session.id), narrowed.value.team.value.active], [[own], []])
+  assert.deepEqual(numbers(narrowed.value.team.value.people), numbers(team.value.people), 'the members’ numbers do not go by the filter')
+
+  await worker.request('team.leave')
+  assert.deepEqual(await worker.answer('panel.open', { filter: {} }), { ok: true, value: { status: { me: null, server: '', online: false, problem: '', connects: true }, jobs: [], team: null } })
+})
+
+test('what opening the panel says about the jobs is as they are when it answers, though the server took long over the list', async () => {
+  const proxy = await startProxy(server)
+  let letConnect = () => {}
+  let letList = () => {}
+  try {
+    await rejoinThrough(proxy)
+    await until(async () => (await worker.request('team.status')).online)
+    // A computer is being connected, and Orca takes its time to say which workspaces are open there.
+    const mayConnect = new Promise<void>((resolve) => {
+      letConnect = resolve
+    })
+    host.respond('workspace.list', async () => {
+      await mayConnect
+      return openWorkspaces()
+    })
+    const job = await worker.request('jobs.start', { kind: 'connect', title: 'SSH 电脑', place: 'ssh:nowhere' })
+    assert.equal(job.state, 'running')
+    // The panel reads the list anew, and the server takes long over it.
+    const mayList = new Promise<null>((resolve) => {
+      letList = () => resolve(null)
+    })
+    let asked = 0
+    proxy.treat = (url: string) => {
+      if (!url.startsWith('/api/sessions?')) return null
+      asked++
+      return mayList
+    }
+    const opening = worker.answer('panel.open', { filter: { limit: 40 } })
+    await until(() => asked > 0)
+    // Meanwhile the connecting fails. The panel hears of it and asks what goes on: that answer says so.
+    letConnect()
+    assert.equal((await ended(job.id)).state, 'failed')
+    // Then the list arrives, and the panel takes what comes with it about the jobs for what is so now.
+    letList()
+    const answer = await opening
+    assert.ok(answer.ok && answer.value.team?.ok)
+    assert.deepEqual(answer.value.jobs.map(({ id, state }) => [id, state]), [[job.id, 'failed']], 'not as they were before the server was asked')
+  } finally {
+    letConnect()
+    letList()
+    await worker.deactivate()
+    proxy.end()
+  }
+})
+
+test('a member counts of a colleague only what they may open, and learns nothing else about the rest', async () => {
+  const { id, hostId, bring } = await bobsSession()
+  await bring(1)
+  await bob.call('PUT', `/api/sessions/${id}/state`, { hostId, state: 'working' })
+  await worker.request('team.setRules', { repositories: ['git.example.com/acme'], visibility: 'private', keepDays: 0 })
+  for (const name of ['一', '二', '三']) {
+    // Stored by itself, for 博 alone; and it runs.
+    const { id: hidden } = await bob.call('POST', '/api/sessions', { hostId, sourceId: name, title: `不给看的${name}`, project: 'secret-project', remote: 'git.example.com/acme/secret' })
+    await bob.call('PUT', `/api/sessions/${hidden}/items`, { hostId, currentFrom: 0, items: [{ id: 'i', kind: 'user', at: new Date().toISOString(), blocks: [{ t: 'text', text: '悄悄话' }] }] })
+    await bob.call('PUT', `/api/sessions/${hidden}/state`, { hostId, state: 'working' })
+  }
+  // 丹 joins in this Orca as an ordinary member.
+  const { code } = await worker.request('team.invite', { self: false })
+  await worker.request('team.leave')
+  await worker.request('team.join', { server, name: '丹', code, connect: false })
+  await until(async () => (await worker.request('team.status')).online)
+
+  const answer = await worker.answer('panel.open', { filter: { everyones: true, limit: 40 } })
+  assert.ok(answer.ok && answer.value.team?.ok)
+  assert.equal(answer.value.status.me?.isAdmin, false)
+  assert.deepEqual(answer.value.team.value.people.find(({ name }) => name === '博'), { id: (await bob.call('GET', '/api/me')).id, name: '博', isAdmin: false, online: false, sessions: 1, running: 1, waiting: 0 })
+  assert.equal(/不给看的|secret-project|悄悄话/.test(JSON.stringify(answer)), false, 'neither titles nor projects nor words of what is not shared with them')
+  assert.deepEqual(answer.value.team.value.sessions.map((session) => session.title), ['博的'])
+})
+
+test('opening the panel says who one is also when the server cannot be asked for the rest', async () => {
+  const proxy = await startProxy(server)
+  try {
+    await rejoinThrough(proxy)
+    await until(async () => (await worker.request('team.status')).online)
+    proxy.treat = (url: string) => (url.startsWith('/api/sessions') ? 502 : null)
+    const answer = await worker.answer('panel.open', { filter: {} })
+    assert.ok(answer.ok)
+    assert.deepEqual([answer.value.status.me?.name, answer.value.team?.ok, answer.value.team?.ok === false && answer.value.team.kind], ['安', false, 'unreachable'])
+  } finally {
+    await worker.deactivate()
+    proxy.end()
+  }
+})

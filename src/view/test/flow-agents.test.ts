@@ -1,0 +1,134 @@
+/** 我的 with the sessions of every agent that Orca lists, from Orca's answer to the row on screen: the real worker and program are between them. */
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { afterEach, assert, beforeEach, hostError, test } from 'orca/testing'
+import { orcaIn } from '../../../test/stand-ins.mjs'
+import type { Computer } from '../../protocol'
+import { orcaLists } from '../../worker/testing'
+import { openFlow, SESSION, until, type Flow } from './flow'
+import { wordsIn } from './kit'
+import { entriesIn, rightClick } from './pointing'
+
+let flow: Flow
+const resources = process.env.ORCA_APP_RESOURCES_PATH
+beforeEach(async () => {
+  flow = await openFlow()
+  await flow.page.type('#join-server', flow.server)
+  await flow.page.type('#join-name', '安')
+  await flow.page.type('#join-code', await flow.invite())
+  await flow.page.click('加入')
+  await until(() => flow.page.root.querySelector('[role=tab]'), flow.page)
+})
+afterEach(async () => {
+  if (resources === undefined) delete process.env.ORCA_APP_RESOURCES_PATH
+  else process.env.ORCA_APP_RESOURCES_PATH = resources
+  assert.deepEqual(flow.page.errors, [])
+  await flow.close()
+})
+
+const rows = () => [...flow.page.root.querySelectorAll<HTMLElement>('[data-key]')]
+const ask = async <T>(name: string, input?: unknown) => (await (flow.worker.request as (name: string, input?: unknown) => Promise<{ value: T }>)(name, input)).value
+/** Opens 我的 once this computer is connected. */
+async function openMine(): Promise<void> {
+  await until(async () => (await ask<Computer[]>('computers.list'))[0].online)
+  await flow.page.click('我的')
+}
+
+test('on a computer without a session of Claude’s and with five of Codex’s in Orca, there are five rows that each say Codex, and none has 共享', async () => {
+  rmSync(path.join(process.env.HOME!, '.claude', 'projects'), { recursive: true })
+  orcaLists(flow.host, Array.from({ length: 5 }, () => ({})))
+  await openMine()
+  await until(() => rows().length > 0, flow.page)
+  assert.deepEqual(rows().map((row) => row.querySelector('.t')?.textContent), ['第 1 个', '第 2 个', '第 3 个', '第 4 个', '第 5 个'])
+  assert.ok(rows().every((row) => wordsIn(row).includes('Codex · ') && !wordsIn(row).includes('共享')), flow.page.text())
+  assert.ok(flow.page.shows('Codex 的会话点开以后在 Orca 里看，还不能共享给同事。'), flow.page.text())
+  assert.equal(flow.page.shows('没有会话'), false)
+  assert.deepEqual(flow.host.refusals, [], 'the manifest asks for all that this needs')
+  assert.deepEqual(await flow.boss.call('GET', '/api/sessions?everyones=1'), [], 'nothing of them is on the server')
+  const [{ hostId }] = await ask<Computer[]>('computers.list')
+  assert.deepEqual(await ask('computers.sessions', { hostId }), [], 'the panel of before is told of Claude’s alone, as it would offer to share these')
+})
+
+test('a press on a session of Codex’s in no workspace goes on with it in its own folder: from what Codex wrote down to what the terminal runs; one whose folder is gone says so in its row', async () => {
+  const home = process.env.HOME!
+  const [folder, gone, bin, ran] = ['别处 的项目', 'gone', 'bin', 'ran'].map((name) => path.join(home, name))
+  const [here, lost] = ['019f0000-1111-7222-8333-444444444444', '019f0000-2222-7222-8333-555555555555']
+  const day = path.join(home, '.codex', 'sessions', '2026', '12', '20')
+  for (const made of [folder, bin, day]) mkdirSync(made, { recursive: true })
+  for (const [id, cwd] of [[here, folder], [lost, gone]]) writeFileSync(path.join(day, `rollout-2026-12-20T09-15-48-${id}.jsonl`), `${JSON.stringify({ type: 'session_meta', payload: { id, cwd } })}\n`)
+  writeFileSync(path.join(bin, 'codex'), `#!/bin/sh\nprintf '%s\\n' "$PWD" "$@" > '${ran}'\n`, { mode: 0o755 })
+  await orcaIn(process.env.ORCA_APP_RESOURCES_PATH!, { ok: false, error: { code: 'agent_unknown', message: 'No agent of that name on this Orca.' } })
+  orcaLists(flow.host, [{ sessionId: here, title: '改文件名' }, { sessionId: lost, title: '丢了的' }])
+  flow.host.respond('workspace.readContext', null)
+  flow.host.respond('terminal.focus', { focused: true })
+  flow.host.respond('terminal.create', ({ command }: { command: string }) => {
+    execFileSync('sh', ['-c', command], { env: { PATH: `${bin}:/usr/bin:/bin` } })
+    return { terminalId: 't1' }
+  })
+  await openMine()
+  const row = (id: string) => rows().find((one) => one.dataset.key?.endsWith(`codex:${id}`))
+  const press = (id: string) => flow.page.click(`[data-key$="codex:${id}"] .btn`)
+  await until(() => row(here), flow.page)
+  await press(here)
+  await until(() => flow.host.callsOf('terminal.focus').length > 0, flow.page)
+  assert.deepEqual(readFileSync(ran, 'utf8').trim().split('\n'), [folder, '-c', 'tui.resume_cwd=current', 'resume', here])
+  await press(lost)
+  await until(() => wordsIn(row(lost)!).includes(`没有打开：找不到它原来的文件夹 ${gone}，`), flow.page)
+  assert.deepEqual([flow.host.callsOf('terminal.create').length, existsSync(gone)], [1, false])
+  assert.deepEqual(flow.host.refusals, [], 'the manifest asks for all that this needs')
+})
+
+test('a session of Claude’s that Orca lists as well is one row, and is shared from there', async () => {
+  orcaLists(flow.host, [{ sessionId: SESSION, agent: 'claude', title: '修登录' }, { title: '修支付' }])
+  await openMine()
+  await until(() => rows().length > 0, flow.page)
+  assert.deepEqual(rows().map((row) => [row.querySelector('.t')?.textContent, row.querySelector('.btn')?.textContent]).sort(), [['修支付', '打开'], ['修登录', '共享']].sort())
+  await flow.page.click('共享')
+  assert.ok(flow.page.root.querySelector('[role=dialog]'), flow.page.text())
+})
+
+test('a session of Claude’s that is shared with nobody is opened in Orca from its menu, in its own folder', async () => {
+  orcaLists(flow.host, [])
+  flow.host.respond('workspace.readContext', null)
+  flow.host.respond('terminal.create', { terminalId: 't1' })
+  flow.host.respond('terminal.focus', { focused: true })
+  await openMine()
+  await until(() => rows().length > 0, flow.page)
+  await rightClick(flow.page, rows()[0])
+  assert.deepEqual(entriesIn(flow.page), ['在 Orca 里打开', '在终端里打开', '共享…', '复制会话…', '复制标题', '复制会话 ID'])
+  await flow.page.click('在 Orca 里打开')
+  await until(() => flow.host.callsOf('terminal.focus').length > 0, flow.page)
+  const [{ workspaceId, command }] = flow.host.callsOf('terminal.create') as { workspaceId: string; command: string }[]
+  assert.equal(workspaceId, 'here', 'that workspace is open; the session began in none')
+  assert.match(command, new RegExp(`^cd .+ && claude --resume ${SESSION}$`))
+  assert.equal(flow.page.root.querySelector('.toast.danger'), null)
+  await until(() => rows()[0].querySelector('.note'), flow.page)
+  assert.equal(wordsIn(rows()[0].querySelector('.note')!), '插件没能和 Orca 说上话，所以开在了终端里。点那个终端上方的“在聊天中继续”，就能换成聊天', 'there is no Orca here to ask for a chat')
+})
+
+test('a session that runs in Orca shows what it is at, and follows when that changes', async () => {
+  const at = async (state: 'working' | 'waiting' | 'done') => {
+    orcaLists(flow.host, [{ sessionId: 'x', running: true }], { at: { x: state } })
+    await flow.worker.emit('agent.status.changed', { workspaceId: 'here', paneKey: 'p', state, receivedAt: Date.now(), sessionId: 'x' })
+  }
+  await at('working')
+  await openMine()
+  const row = () => rows().find((one) => one.dataset.key?.endsWith('codex:x'))
+  await until(() => row()?.querySelector('[aria-label="正在运行"]'), flow.page)
+  await at('waiting')
+  await until(() => row() && wordsIn(row()!).includes('在等你'), flow.page)
+  await at('done')
+  await until(() => row() && wordsIn(row()!).includes('在 Orca 里开着'), flow.page)
+})
+
+test('Orca that is too old, does not allow it or fails says so, each in its own words, and Claude’s session is there and can be shared', async () => {
+  const says: [code: string, words: string][] = [['unknown_method', '你的 Orca 版本太旧'], ['capability_denied', 'Orca 没有允许这个插件看'], ['action_failed', '没能从 Orca 拿到其他 AI 工具（比如 Codex）的会话（the scan stopped）']]
+  await openMine()
+  for (const [code, words] of says) {
+    flow.host.respond('agent.listSessions', () => { throw hostError(code, 'the scan stopped') })
+    await flow.page.click('我的')
+    await until(() => flow.page.shows(words), flow.page)
+    assert.deepEqual(rows().map((row) => [row.querySelector('.t')?.textContent, row.querySelector('button')?.textContent]), [['修登录', '共享']])
+  }
+})

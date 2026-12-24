@@ -1,0 +1,121 @@
+/**
+ * Starts a session, or a copy of one, in a terminal: Orca resumes it in its workspace, or its agent is started in the
+ * folder that it is about, in a terminal of a workspace that is there. Which terminal is in front is not decided here.
+ */
+import { stat } from 'node:fs/promises'
+import type { HostResult } from 'orca/host'
+import type { OrcaWorkerApi } from 'orca/worker'
+import { agentOf, goesOnByName, IN_HISTORY, isTraced, type Traced } from './agents'
+import { worktreeOf, type askOrca } from './orca-command'
+import { folderOf, isOnWindows, placeOf, wayInto } from './places'
+import { runsWith } from './processes'
+import type { InOrca } from './protocol'
+import { asCopy, isCopied, traceOf } from './session-files'
+import { isPlainId, lineForPowerShell, lineForSh, type Going } from './session-line'
+
+export type Workspace = HostResult<'workspace.list'>['workspaces'][number]
+/** A terminal in which an agent goes on. `at`: when that was started; 0 for one that was found running. */
+export type Started = { terminalId: string; at: number }
+export const NO_TRACE = '没找到它的记录，不知道它原来在哪个文件夹'
+
+/** The words are for the one who pressed: why it was not opened, and what they can do. What Orca said is in the log. `terminalId`: what they have to do is in there. */
+export class NotOpenedError extends Error {
+  readonly terminalId?: string
+
+  constructor(message: string, terminalId?: string) {
+    super(message)
+    this.terminalId = terminalId
+  }
+}
+
+/** What is asked of the computer itself and not through Orca's plugin interface. */
+export const COMPUTER = {
+  traceOf, runsWith,
+  hasFolder: (folder: string) => stat(folder).then((it) => it.isDirectory(), () => false)
+}
+
+export class SessionStarter {
+  readonly #orca: OrcaWorkerApi
+  readonly #computer: typeof COMPUTER & { askOrca: typeof askOrca }
+
+  constructor(orca: OrcaWorkerApi, computer: typeof COMPUTER & { askOrca: typeof askOrca }) {
+    this.#orca = orca
+    this.#computer = computer
+  }
+
+  /** Whether the agent is there that has this in its command line. Where that cannot be told, it is taken to be, as two would write into one session. */
+  runs(sought: string): Promise<boolean> {
+    return this.#computer.runsWith(sought).catch((error: Error) => {
+      this.#orca.log(`没能看出命令行里有“${sought}”的程序还在不在：${error.message}`)
+      return true
+    })
+  }
+
+  /** Has Orca resume it in its workspace, or starts its agent where it was; never one that runs a second time. */
+  async begin({ workspaceId, agent, sessionId }: InOrca): Promise<Started> {
+    const { workspaces } = await this.#orca.host.call('workspace.list', { includeStatus: true })
+    const own = workspaces.find(({ id }) => id === workspaceId)
+    const going = isTraced(agent) && isPlainId(sessionId) ? await this.trace(agent, sessionId) : null
+    // Orca resumes it in the folder of the workspace. Where it cannot be known whether the session was further in, that is the nearest there is.
+    if (workspaceId && goesOnByName(agent) && (!going || (own && wayInto(folderOf(own), going.folder) === ''))) {
+      const { terminalId, started } = await this.#orca.host.call('agent.resume', { workspaceId, agent: agent as 'codex', sessionId })
+      if (started || await this.runs(sessionId)) return { terminalId, at: started ? Date.now() : 0 }
+      // Orca gives the terminal that it resumed the session in before for as long as that is open, though the agent in it has ended.
+      if (!going) throw new NotOpenedError(`它上次用的终端还开着，但里面的 ${agentOf(agent).name} 已经退出了。先关掉那个终端，再点一次`, terminalId)
+    }
+    if (!going) throw new NotOpenedError(`${NO_TRACE}。先在 Orca 里打开那个文件夹，再点一次；或者${IN_HISTORY}`)
+    return this.#startIn(own, workspaces, going)
+  }
+
+  /** `own`: the workspace that the session belongs to, if there is one. */
+  async #startIn(own: Workspace | undefined, workspaces: Workspace[], going: Going): Promise<Started> {
+    if (!await this.#computer.hasFolder(going.folder)) throw new NotOpenedError(`找不到它原来的文件夹 ${going.folder}，可能删掉、改名或者挪走了。把它放回原处，再点一次`)
+    const workspace = own ?? await this.#anyHere(workspaces)
+    if (!workspace) throw new NotOpenedError('Orca 里没有打开这台电脑上的工作区，没有地方开终端。先在 Orca 里打开随便一个文件夹，再点一次')
+    return { terminalId: await this.#start(workspace.id, going), at: Date.now() }
+  }
+
+  /** What its agent wrote down of a session: where it is, and what goes on with it there. */
+  trace(agent: Traced, sessionId: string): Promise<Going | null> {
+    return this.#computer.traceOf(agent, sessionId).catch((error: Error) => {
+      this.#orca.log(`没能读 ${agent} 会话 ${sessionId} 的记录：${error.message}`)
+      return null
+    })
+  }
+
+  /** The workspace in front, if it is on this computer; else one here in which something is open, else any here. */
+  async #anyHere(workspaces: Workspace[]): Promise<Workspace | undefined> {
+    const inFront = await this.#orca.host.call('workspace.readContext')
+    const here = workspaces.filter((one) => placeOf(one) === 'local')
+    return here.find(({ id }) => id === inFront?.workspaceId) ?? here.find(({ status }) => status && status.state !== 'inactive') ?? here[0]
+  }
+
+  /**
+   * Starts the agent in a terminal that goes to the folder first. On Windows somebody chose the shell of Orca's terminals,
+   * and each has quotes of its own: so it is named, which only Orca's command can do. Elsewhere Orca has no such choice.
+   */
+  async #start(workspaceId: string, going: Going): Promise<string> {
+    const isWindows = isOnWindows(going.folder)
+    const command = isWindows ? lineForPowerShell(going) : lineForSh(going)
+    if (!command) throw new NotOpenedError(`它原来的文件夹名字里有特殊字符，开终端不安全。${IN_HISTORY}`)
+    if (!isWindows) return (await this.#orca.host.call('terminal.create', { workspaceId, command })).terminalId
+    const { terminal } = await this.#computer.askOrca<{ terminal: { handle: string } }>('terminal', 'create', '--worktree', worktreeOf(workspaceId), '--shell', 'powershell.exe', '--command', command)
+    return terminal.handle
+  }
+
+  /** Goes on with a copy of it, where the session itself belongs. `sought`: what is in the command line of the copy's agent and of no other. */
+  async beginCopy({ workspaceId, agent, sessionId }: InOrca): Promise<Started & { sought: string }> {
+    const going = isCopied(agent) && isPlainId(sessionId) ? await this.trace(agent, sessionId).then((traced) => traced && asCopy(agent, traced)) : null
+    if (!going) throw new NotOpenedError(`${NO_TRACE}，没法复制。${IN_HISTORY}`)
+    const { workspaces } = await this.#orca.host.call('workspace.list', { includeStatus: true })
+    const now = await this.#startIn(workspaces.find(({ id }) => id === workspaceId), workspaces, going)
+    // The agent that has the chat may be called with the name of the session, too: the two last words are what makes it a copy.
+    return { ...now, sought: going.words.slice(-2).join(' ') }
+  }
+
+  /** The workspace of a session, or if Orca has none for it, the one in front. */
+  async placeFor({ workspaceId }: Pick<InOrca, 'workspaceId'>): Promise<Workspace | undefined> {
+    const { workspaces } = await this.#orca.host.call('workspace.list', { includeStatus: true })
+    return workspaces.find(({ id }) => id === workspaceId) ?? this.#anyHere(workspaces)
+  }
+}

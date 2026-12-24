@@ -1,0 +1,300 @@
+/**
+ * For tests of the panel: a page that is not drawn (happy-dom), a stand-in for Orca in it whose worker answers what the
+ * test says, a clock that the test moves, and hands to press things with. The steps are the ones the prototype was
+ * tried with: click, type, enter, tick.
+ */
+import { Window } from '../../../node_modules/happy-dom/lib/index.js'
+import type { OrcaFrameApi } from 'orca/frame'
+import { CLAUDE } from '../../agents'
+import type { Answer, Change, Colleague, Computer, Failure, InstalledAgent, Job, ListedSession, Opening, OwnList, Session, Status, TeamView, Trouble } from '../../protocol'
+import type { Clock } from '../clock'
+import { start, type Panel } from '../main'
+
+/** Orca lets a panel ask this often in this long; beyond that it refuses. */
+const [ASKS, IN] = [120, 10_000]
+
+export const fail = (kind: Trouble, text: string): Failure => ({ ok: false, kind, text })
+
+/** What the worker answers to a request: a value, a failure, or a function of what was asked that gives either; it may be a promise. */
+export type Answers = Record<string, unknown>
+
+export type TestClock = Clock & {
+  /** Moves the time on, and does what was to be done by then, in its order. */
+  tick(ms: number): Promise<void>
+}
+
+/** What the tests take for now: noon on this computer, so that today and yesterday are the same days in every time zone. */
+export const NOON = new Date(2026, 11, 23, 12, 0, 0).getTime()
+
+export function testClock(from = NOON): TestClock {
+  let now = from
+  let waiting: { at: number; work: () => void }[] = []
+  const later = (ms: number, work: () => void) => {
+    const entry = { at: now + ms, work }
+    waiting.push(entry)
+    return () => { waiting = waiting.filter((one) => one !== entry) }
+  }
+  return {
+    now: () => now,
+    later,
+    wait: (ms) => new Promise((resolve) => later(ms, resolve)),
+    async tick(ms) {
+      const end = now + ms
+      for (;;) {
+        const next = waiting.filter(({ at }) => at <= end).sort((a, b) => a.at - b.at)[0]
+        if (!next) break
+        waiting = waiting.filter((one) => one !== next)
+        now = Math.max(now, next.at)
+        next.work()
+        await settle()
+      }
+      now = end
+      await settle()
+    }
+  }
+}
+
+/** Lets everything that is ready go on: answers that have arrived, and what is drawn from them. */
+export const settle = async (): Promise<void> => {
+  for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
+export type Step = { click: string } | { type: [what: string, text: string] } | { enter: string } | { key: [what: string, key: string] } | { tick: number }
+
+export type Page = {
+  panel: Panel
+  root: HTMLElement
+  clock: TestClock
+  /** Every request to the worker, in order. */
+  asked: [name: string, input: unknown][]
+  answers: Answers
+  /** What the plugin's storage holds. */
+  storage: Record<string, unknown>
+  /** What went wrong in the page: an error thrown while drawing or in a handler. */
+  errors: string[]
+  /** How often Orca refused a request because the panel asked too often. */
+  refused: number
+  /** The addresses Orca was asked to open outside. */
+  links: string[]
+  last(name: string): unknown
+  count(name: string): number
+  /** The words on screen, with one space where elements meet. */
+  text(): string
+  shows(words: string | RegExp): boolean
+  /** By a CSS selector (starting with #, . or [), else the thing to press whose words are these, else whose words contain them. */
+  find(what: string): HTMLElement | null
+  click(what: string): Promise<void>
+  type(what: string, text: string): Promise<void>
+  /** A key in a field or on a row; Enter by default. */
+  key(what: string, key?: string, how?: { ctrlKey?: boolean }): Promise<void>
+  choose(what: string, value: string): Promise<void>
+  /** The worker tells that something changed. */
+  post(change: Change): Promise<void>
+  tick(ms: number): Promise<void>
+  run(steps: Step[]): Promise<void>
+  close(): void
+}
+
+/** What can be pressed: buttons, and rows that open something. */
+export const PRESSABLE = 'button, [role=button], select'
+
+const wordsOf = (element: Element) => (element.textContent ?? '').replace(/\s+/g, ' ').trim()
+
+function read(node: Node): string {
+  let words = ''
+  for (const child of node.childNodes) words += child.nodeType === 3 ? child.textContent : child.nodeType === 1 ? ` ${read(child)} ` : ''
+  return words
+}
+
+/** The words under a node as a person reads them: what one element says stays together, and elements are a space apart. */
+export const wordsIn = (node: Node) => read(node).replace(/\s+/g, ' ').trim()
+
+/** What an element is and what it says, in a few words. */
+export const nameOf = (element: HTMLElement): string => (
+  `${element.tagName.toLowerCase()} “${(element.getAttribute('aria-label') ?? wordsIn(element)).slice(0, 40)}”${element.dataset.key ? ` ${element.dataset.key}` : ''}`
+)
+
+/**
+ * '' while the focus is on `wanted`, otherwise what has it. No test compares elements themselves: where two differ, the
+ * whole page that hangs on them is written down, and the test runs out of memory before it says what is wrong.
+ */
+export function focusElsewhere({ root }: Page, wanted: Element | null): string {
+  const now = root.ownerDocument.activeElement as HTMLElement | null
+  return now === wanted ? '' : `the focus is on ${now ? nameOf(now) : 'nothing'}`
+}
+
+/** `worker`: a real worker to ask in the place of `answers`; it gets what the panel asks, and its answer goes to the panel as it is. */
+export type Options = { answers?: Answers; storage?: Record<string, unknown>; clock?: TestClock; worker?: (name: string, input: unknown) => Promise<unknown> }
+
+/** Opens the panel in a new page. `answers` are the worker's; see `sample` for ones to start from. */
+export async function open({ answers = {}, storage = {}, clock = testClock(), worker }: Options = {}): Promise<Page> {
+  const window = new Window({ url: 'https://panel.test/' })
+  const document = window.document as unknown as Document
+  const globals = globalThis as { document?: Document; window?: unknown }
+  globals.document = document
+  document.body.innerHTML = '<div id="root"></div>'
+  const root = document.getElementById('root')!
+  const asked: Page['asked'] = []
+  const errors: string[] = []
+  const links: string[] = []
+  const listeners = new Set<(change: Change) => void>()
+  const times: number[] = []
+  let refused = 0
+  /** Counts as Orca does: every request and every use of the storage. */
+  const admit = () => {
+    const now = clock.now()
+    while (times.length > 0 && times[0] <= now - IN) times.shift()
+    if (times.length >= ASKS) {
+      refused++
+      throw Object.assign(new Error('rate limited'), { code: 'rate_limited', retryAfterMs: times[0] + IN - now })
+    }
+    times.push(now)
+  }
+  const request = async (name: string, input?: unknown) => {
+    admit()
+    asked.push([name, input])
+    if (worker) return worker(name, input)
+    const saidAs = name === 'computers.allSessions' && !(name in page.answers) ? 'computers.sessions' : name
+    if (!(saidAs in page.answers)) throw Object.assign(new Error(`no handler for ${name}`), { code: 'unknown_method' })
+    const answer = page.answers[saidAs]
+    let value = await (typeof answer === 'function' ? answer(input) : answer)
+    // A test that is not about other agents says which sessions Claude has there, and Orca has found no more.
+    if (saidAs !== name && Array.isArray(value)) value = ownList(value.map((one) => ({ ...one, hostId: (input as { hostId: string }).hostId })))
+    return value && typeof value === 'object' && typeof (value as { ok?: unknown }).ok === 'boolean' ? value : { ok: true, value }
+  }
+  const fake = {
+    plugin: {
+      request,
+      on: (_: string, listener: (change: Change) => void) => {
+        listeners.add(listener)
+        return { dispose: () => listeners.delete(listener) }
+      }
+    },
+    storage: {
+      get: async (key: string) => { admit(); return key in page.storage ? structuredClone(page.storage[key]) : null },
+      set: async (key: string, value: unknown) => { admit(); page.storage[key] = structuredClone(value) },
+      delete: async (key: string) => { admit(); delete page.storage[key] }
+    },
+    shell: { openExternal: async (address: string) => { links.push(address); return { opened: true } } }
+  } as unknown as OrcaFrameApi
+  const trap = (event: { error?: Error; reason?: Error; message?: string }) => errors.push(String(event.error?.stack ?? event.reason?.stack ?? event.message))
+  window.addEventListener('error', trap as never)
+  const onRejection = (reason: unknown) => errors.push(`unhandled: ${(reason as Error)?.stack ?? reason}`)
+  process.on('unhandledRejection', onRejection)
+
+  const find = (what: string): HTMLElement | null => {
+    if (/^[#.[]/.test(what)) return root.querySelector<HTMLElement>(what)
+    const all = [...root.querySelectorAll<HTMLElement>(`${PRESSABLE}, [role=tab], [role=radio], input, textarea`)]
+    const named = (element: HTMLElement) => element.getAttribute('aria-label') ?? ''
+    return all.find((element) => wordsOf(element) === what || named(element) === what)
+      ?? all.filter((element) => wordsOf(element).includes(what)).sort((a, b) => wordsOf(a).length - wordsOf(b).length)[0] ?? null
+  }
+  const need = (what: string) => {
+    const element = find(what)
+    if (!element) throw new Error(`Nothing to press or fill in for “${what}”. On screen: ${page.text().slice(0, 600)}`)
+    return element
+  }
+  const page: Page = {
+    panel: undefined as unknown as Panel, root, clock, asked, answers, storage, errors, links,
+    get refused() { return refused },
+    last: (name) => asked.findLast(([one]) => one === name)?.[1],
+    count: (name) => asked.filter(([one]) => one === name).length,
+    text: () => wordsIn(root),
+    shows: (words) => (typeof words === 'string' ? page.text().includes(words) : words.test(page.text())),
+    find,
+    async click(what) {
+      const element = need(what)
+      if ((element as HTMLButtonElement).disabled) throw new Error(`“${what}” cannot be pressed now`)
+      element.click()
+      await settle()
+    },
+    async type(what, text) {
+      const element = need(what) as HTMLInputElement
+      element.value = text
+      element.dispatchEvent(new window.Event('input', { bubbles: true }) as unknown as Event)
+      await settle()
+    },
+    async key(what, key = 'Enter', how = {}) {
+      need(what).dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...how }) as unknown as Event)
+      await settle()
+    },
+    async choose(what, value) {
+      const element = need(what) as HTMLSelectElement
+      element.value = value
+      element.dispatchEvent(new window.Event('change', { bubbles: true }) as unknown as Event)
+      await settle()
+    },
+    async post(change) {
+      for (const listener of [...listeners]) listener(change)
+      await settle()
+    },
+    tick: (ms) => clock.tick(ms),
+    async run(steps) {
+      for (const step of steps) {
+        if ('click' in step) await page.click(step.click)
+        else if ('type' in step) await page.type(...step.type)
+        else if ('enter' in step) await page.key(step.enter)
+        else if ('key' in step) await page.key(...step.key)
+        else await page.tick(step.tick)
+      }
+    },
+    close() {
+      page.panel.stop()
+      process.off('unhandledRejection', onRejection)
+      void window.happyDOM.close()
+    }
+  }
+  page.panel = start(root, fake, clock)
+  await page.panel.started
+  await settle()
+  return page
+}
+
+// ----- answers to start from -----
+
+export const ann = { id: 'ann', name: '安' }
+export const bob = { id: 'bob', name: '博' }
+export const cat = { id: 'cat', name: '陈' }
+export const nobody: Status = { me: null, server: '', online: false, problem: '', connects: true }
+export const joined: Status = { me: { ...ann, isAdmin: false }, server: 'https://team.example.com', online: true, problem: '', connects: true }
+export const admin: Status = { ...joined, me: { ...ann, isAdmin: true } }
+
+/** A session of 博's that the team may write into; `about` says what differs. */
+export function session(about: Partial<Session> = {}): Session {
+  return {
+    id: 's1', title: '修登录', owner: '博', ownerId: 'bob', project: 'web', remote: 'git.example.com/web', branch: 'main', state: 'idle', updatedAt: NOON - 3_600_000,
+    visibility: 'team', role: 'edit', mine: false, canOpen: true, canEdit: true, preview: { from: 'agent', text: '通过了' }, messages: 12, composer: { kind: 'direct' }, ...about
+  }
+}
+
+export const colleague = (person: { id: string; name: string }, about: Partial<Colleague> = {}): Colleague => ({ ...person, sessions: 0, running: 0, waiting: 0, ...about })
+
+export function teamView(about: Partial<TeamView> = {}): TeamView {
+  return { people: [colleague(ann), colleague(bob, { sessions: 1 }), colleague(cat)], projects: ['web'], sessions: [session()], active: [], ...about }
+}
+
+/** What opening the panel answers; `team` may also be a failure, or a function of the filter that was asked for. */
+export const opening = (status: Status = joined, team: Answer<TeamView> | TeamView | null = teamView(), jobs: Job[] = []): Opening => ({
+  status, jobs, team: team === null || 'ok' in team ? team as Answer<TeamView> | null : { ok: true, value: team }
+})
+
+/** One of Claude's that the program on this computer has read. */
+export const own = (about: Partial<ListedSession> = {}): ListedSession => ({ id: 'own', agent: CLAUDE, hostId: 'h1', title: '我的会话', state: 'idle', updatedAt: NOON - 2 * 3_600_000, sharedId: null, visibility: 'private', project: 'web', composer: { kind: 'own' }, ...about })
+/** One that Orca alone lists. */
+export const listed = (about: Partial<ListedSession> = {}): ListedSession => {
+  const { project: _, composer: __, ...session } = own({ id: 'codex', agent: { kind: 'codex', name: 'Codex' }, hostId: null, title: '修支付', messages: 8, state: 'closed', ...about })
+  return session
+}
+/** What the worker answers about a computer's sessions; Orca has listed those of every agent unless `about` says otherwise. */
+export const ownList = (sessions: ListedSession[], about: Partial<OwnList> = {}): OwnList => ({ sessions, read: sessions.filter(({ hostId }) => hostId).length, orca: { kind: 'listed', more: false }, ...about })
+export const thisComputer: Computer = { place: 'local', hostId: 'h1', name: '笔记本（这台）', online: true }
+
+export const installed: InstalledAgent[] = [{ kind: 'codex', name: 'Codex', isDefault: false }, { kind: 'claude', name: 'Claude', isDefault: true }]
+
+/** The worker's answers for someone who has joined and sees one session of a colleague's. */
+export function sample(special: Answers = {}): Answers {
+  return {
+    'panel.open': opening(), 'team.status': joined, 'jobs.list': [], 'jobs.dismiss': null,
+    'computers.list': [thisComputer], 'computers.sessions': [own()], 'session.page': { turns: [], before: null }, 'workspaces.agents': installed, ...special
+  }
+}

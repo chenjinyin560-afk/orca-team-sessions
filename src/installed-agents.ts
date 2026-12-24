@@ -1,0 +1,18 @@
+/** Which agents Orca can start in a workspace. Its plugin interface does not tell; its command does. */
+import { askOrca, worktreeOf, type OrcaCommandError } from './orca-command'
+import type { InstalledAgent } from './protocol'
+
+/** What a person can do something about; whatever else Orca says is for the log. */
+const REASONS: Record<string, string> = { cut_off: 'Orca 没有及时回答', runtime_unavailable: 'Orca 的命令行连不上正在运行的 Orca', ssh_host_not_served: 'Orca 现在连不上这台 SSH 电脑上它自己的服务，先在 Orca 里重新连接这台电脑' }
+
+/**
+ * Looks where that workspace runs its agents, by the ids and names that Orca has for them. One that its owner turned off
+ * in Orca's settings is not among them.
+ */
+export async function installedAgents(workspaceId: string, log: (line: string) => void): Promise<InstalledAgent[]> {
+  const { agents } = await askOrca<{ agents: { id: string; name: string; default: boolean }[] }>('agent', 'installed', '--worktree', worktreeOf(workspaceId)).catch((error: OrcaCommandError) => {
+    log(`没能问 Orca 工作区 ${workspaceId} 里有哪些 AI 工具：${error.code}：${error.message}`)
+    throw new Error(REASONS[error.code] ?? 'Orca 没有答上来')
+  })
+  return agents.map(({ id, name, default: isDefault }) => ({ kind: id, name, isDefault }))
+}

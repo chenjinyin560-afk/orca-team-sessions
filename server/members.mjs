@@ -1,0 +1,133 @@
+/** Who is in the team: joining, signing in again, and leaving. */
+import { Refusal, text } from './http.mjs'
+import { nameFrom } from './names.mjs'
+
+const INVITE_LIFETIME = 7 * 86_400_000
+/** Whoever has this code becomes that person, and ends their other logins: it is passed on and used right away. */
+const RELOGIN_LIFETIME = 3_600_000
+
+/**
+ * A code for someone the team knows: to sign in again when their login is lost, or to come back when they have left.
+ * Whoever gives it out decides that it goes to that person; having the same name is not enough.
+ * @param {{ id: string, leftAt: number | null } | undefined} person
+ */
+export function codeForKnown(store, person) {
+  if (!person) throw new Refusal(400, 'bad_input', '没有找到这位同事')
+  return { code: store.addCode('relogin', person.id, RELOGIN_LIFETIME), hasLeft: person.leftAt !== null }
+}
+
+/** Of sessions that go to `whom`: how many of them nobody will open, as they are not shared. */
+const closedWords = (count, whom) => (count > 0 ? `。没有共享的 ${count} 个，谁都打不开，${whom}和管理员也不行` : '')
+
+/** @param {{ store: import('./store.mjs').Store, live: import('./live.mjs').Live, setupCode: string | null, tell: Function, noteDeed: Function, giveUp: (hostId: string) => void }} server */
+export function createMembers({ store, live, setupCode, tell, noteDeed, giveUp }) {
+  return { join, invite, remove, handOver, promote, relogin }
+
+  /** Only someone new needs a name; whoever signs in again keeps theirs. */
+  function join({ code: typed, name }) {
+    const code = text(typed, 'code')
+    if (setupCode && !store.hasUsers() && code === setupCode) return { token: store.addToken(store.addUser(nameFrom(name), true), 'app') }
+    const again = store.useCode('relogin', code)
+    if (again) return { token: signInAgain(store.findUser(again.userId)) }
+    const invitation = store.findCode('invite', code)
+    if (!invitation) throw new Refusal(403, 'bad_code', '邀请码不对或已过期，请再要一个')
+    const chosen = invitation.userId ? null : nameFrom(name)
+    const namesake = chosen && store.findUserByName(chosen)
+    if (namesake) {
+      throw new Refusal(409, 'name_taken', namesake.leftAt
+        ? '这个名字以前有人用过，那位同事已经离开团队。如果就是你，请管理员在“成员”里点“让他回来”；不是的话换一个名字'
+        : '这个名字已经有人用了。如果就是你，请管理员在“成员”里给你“重新登录码”；不是的话换一个名字')
+    }
+    store.useCode('invite', code)
+    if (invitation.userId) return { token: store.addToken(invitation.userId, 'app') }
+    const token = store.addToken(store.addUser(chosen, false), 'app')
+    teamChanged()
+    return { token }
+  }
+
+  /** Nothing from before works any more, also what someone had when they left. */
+  function signInAgain({ id, name, leftAt }) {
+    store.signOutEverywhere(id)
+    disconnect(id)
+    if (leftAt) {
+      const keepers = store.comeBack(id)
+      store.note(id, '回到了团队')
+      tell(keepers, 'notice', { text: `${name} 回到了团队，之前交给你的会话现在由 ${name} 自己负责，共享过的你仍然能看` })
+      teamChanged()
+    }
+    return store.addToken(id, 'app')
+  }
+
+  /** For a new colleague, or with `self` for this person's Orca on another computer. */
+  function invite(user, { self }) {
+    if (!self && !user.isAdmin) throw new Refusal(403, 'forbidden', '只有管理员能邀请新同事')
+    return { code: store.addCode('invite', self ? user.id : null, INVITE_LIFETIME) }
+  }
+
+  function remove(admin, userId, successorId) {
+    const [leaver, successor] = [member(userId), member(successorId)]
+    if (leaver.id === admin.id || leaver.id === successor.id) throw new Refusal(400, 'bad_input', '要选另一位同事')
+    const { own, kept, unshared, keptUnshared } = store.countInCare(leaver.id)
+    store.removeUser(leaver.id, successor.id)
+    // Whoever is told that they got sessions looks for them.
+    const [toLeaver, toSuccessor] = own + kept > 0
+      ? [
+        `，你在服务器上的会话交给了 ${successor.name}${closedWords(unshared, `${successor.name} `)}`,
+        `，${leaver.name} 在服务器上的会话交给了你${kept > 0 ? `，包括 ${leaver.name} 以前接手的 ${kept} 个` : ''}${closedWords(unshared + keptUnshared, '你')}`
+      ]
+      : ['', `。${leaver.name} 在服务器上没有会话，没有要你接手的`]
+    noteDeed(admin, `移除了 ${leaver.name}，会话交给 ${successor.name}`, [
+      { to: [leaver.id], text: `把你移出了团队${toLeaver}` },
+      { to: [successor.id], text: `移除了 ${leaver.name}${toSuccessor}` }
+    ])
+    disconnect(leaver.id)
+    teamChanged()
+  }
+
+  /** The sessions of someone who left go to somebody else than before, or to somebody at last. */
+  function handOver(admin, userId, successorId) {
+    const [leaver, successor] = [store.findUser(userId), member(successorId)]
+    if (!leaver?.leftAt) throw new Refusal(400, 'bad_input', '要选一位已经离开的同事')
+    const before = store.handOver(leaver.id, successor.id).filter((id) => id !== successor.id)
+    noteDeed(admin, `把 ${leaver.name} 留下的会话交给 ${successor.name}`, [
+      { to: before, text: `把 ${leaver.name} 留下的会话从你这里转给了 ${successor.name}` },
+      { to: [successor.id], text: `把 ${leaver.name} 留下的会话交给了你${closedWords(store.countInCare(leaver.id).unshared, '你')}` }
+    ])
+    teamChanged()
+  }
+
+  function promote(admin, userId) {
+    const { id, name } = member(userId)
+    store.makeAdmin(id)
+    noteDeed(admin, `把 ${name} 设为管理员`, [{ to: [id], text: '把你设为管理员' }])
+    live.close(`user:${id}`) // it asks who it is when it comes back
+    teamChanged()
+  }
+
+  /** Using the code ends that person's other sign-ins, so it cannot be done behind their back. */
+  function relogin(admin, userId) {
+    const person = store.findUser(userId)
+    const { code, hasLeft } = codeForKnown(store, person)
+    noteDeed(admin, hasLeft ? `让 ${person.name} 回来，生成了登录码` : `给 ${person.name} 生成了重新登录的邀请码`, hasLeft ? [] : [
+      { to: [person.id], text: `给你生成了重新登录的邀请码。用了它，你现在的登录都会失效；如果你没有要过，请问一下 ${admin.name}` }
+    ])
+    return { code }
+  }
+
+  /** Everybody may have the members on screen, or the people to share with, and some have other sessions now. */
+  function teamChanged() {
+    tell(store.listUsers().map(({ id }) => id), 'sessions')
+  }
+
+  function member(id) {
+    const found = store.listUsers().find((person) => person.id === id)
+    if (!found) throw new Refusal(400, 'bad_input', '要选一位还在团队里的同事')
+    return found
+  }
+
+  /** Their Orcas and their computers. */
+  function disconnect(userId) {
+    live.close(`user:${userId}`)
+    for (const { id } of store.hostsOf(userId)) giveUp(id)
+  }
+}

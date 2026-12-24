@@ -1,0 +1,168 @@
+/** Stand-ins for programs that tests cannot have for real. */
+import { spawn } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { createServer, request as forward } from 'node:http'
+import { connect, createServer as createListener } from 'node:net'
+import path from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+const RULE = '─'.repeat(40)
+
+/**
+ * A running Claude Code, as far as the host program can tell: a process in front in a terminal of its
+ * own, with a state file, and an `orca` command that shows its screen and writes down what it is asked.
+ */
+export async function startClaude({ root, home, sessionId, env, startedByOrca = false }) {
+  const file = (name) => path.join(root, name)
+  for (const name of ['pid', 'refuses']) await rm(file(name), { force: true })
+  /** What Orca says of the agent's own name of a session: which chat has it, or that none does. */
+  const isInChat = (chat) => writeFile(file('show'), JSON.stringify({ ok: false, error: chat
+    ? { code: 'agent_provider_id', message: `${sessionId} is the agent's own conversation id, not its Orca session ID. Address it as orca_session_id:${chat}.` }
+    : { code: 'agent_unknown', message: `No agent ${sessionId} on this Orca.` } }))
+  await isInChat(env?.ORCA_AGENT_SESSION_ID)
+  await writeFile(file('orca'), `#!/bin/sh
+key=$(printf '\\177')
+printf '%s\\n' "$2 $6" >> "${file('commands')}"
+if [ -f "${file('refuses')}" ] && [ "$(head -n 1 "${file('refuses')}")" = "$1" ]; then tail -n +2 "${file('refuses')}" >&2; exit 1; fi
+case "$2 $6" in
+  "show "*) cat "${file('show')}"; exit 1 ;;
+  "read "*) if [ -f "${file('touched')}" ]; then cat "${file('screen-touched')}"; else cat "${file('screen')}"; fi ;;
+  "send  ") touch "${file('touched')}" ;;
+  "send $key") rm -f "${file('touched')}" ;;
+  *) printf '%s\\n' "\${ORCA_AGENT_SESSION_ID-nobody}" "$@" > "${file('heard')}" ;;
+esac
+`, { mode: 0o755 })
+  await writeFile(file('claude.mjs'), `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(file('pid'))}, String(process.pid)); setInterval(() => {}, 1000)`)
+  // Chats are started by a program of Orca's.
+  await writeFile(file('orca-exec'), `#!/bin/sh\n"${process.execPath}" "${file('claude.mjs')}"\n`, { mode: 0o755 })
+  const terminal = spawn('script', ['-qfc', startedByOrca ? file('orca-exec') : `exec "${process.execPath}" "${file('claude.mjs')}"`, '/dev/null'], {
+    env: { HOME: home, PATH: process.env.PATH, ORCA_CLI_COMMAND: file('orca'), ...env }, stdio: 'ignore'
+  })
+  let pid = 0
+  while (!pid) {
+    await sleep(20)
+    pid = Number(await readFile(file('pid'), 'utf8').catch(() => ''))
+  }
+  const procStart = (await readFile(`/proc/${pid}/stat`, 'utf8')).split(') ')[1].split(' ')[19]
+  const claude = {
+    /** At once, so that a test can let it happen between two steps of a program that it watches. */
+    become: async (status, start = procStart, id = sessionId) => writeFileSync(path.join(home, '.claude', 'sessions', `${pid}.json`), JSON.stringify({ pid, sessionId: id, status, procStart: start, entrypoint: env?.CLAUDE_CODE_ENTRYPOINT ?? 'cli' })),
+    /** Its screen, with this in the input box; without a box for null. A suggestion goes away with the first key. */
+    show: async (input, { isSuggestion = false } = {}) => {
+      const tail = input === null ? ['~', ':wq'] : ['● 好的。', RULE, '❯', RULE, '  ⏵⏵ auto']
+      const screen = (draft) => JSON.stringify({ result: { terminal: { source: 'screen', tail, ...(draft && { draft }) } } })
+      await writeFile(file('screen'), screen(input))
+      await writeFile(file('screen-touched'), screen(isSuggestion ? '' : input))
+    },
+    isInChat,
+    stop: (signal) => process.kill(pid, signal),
+    /** From now on, `orca <command> …` fails and says these words, as Orca does when it refuses; without a command, all of them work again. */
+    refuse: (command, words = '') => (command ? writeFile(file('refuses'), `${command}\n${words}\n`) : rm(file('refuses'), { force: true })),
+    heard: async () => (await readFile(file('heard'), 'utf8').catch(() => '')).trim().split('\n'),
+    /** Every `orca` command since the last time: `read --json`, `send <what was typed>`. With `keep`, this was not that time: they are there for the next one, too. */
+    commands: async ({ keep = false } = {}) => {
+      const all = (await readFile(file('commands'), 'utf8').catch(() => '')).split('\n').slice(0, -1)
+      if (!keep) await rm(file('commands'), { force: true })
+      return all
+    },
+    end: () => {
+      for (const one of [pid, terminal.pid]) {
+        try {
+          process.kill(one, 'SIGKILL')
+        } catch {
+          // It has ended already.
+        }
+      }
+    }
+  }
+  await claude.show('')
+  await claude.commands()
+  return claude
+}
+
+/**
+ * The command that is part of Orca, in a folder that stands in for the one Orca is installed in (`ORCA_APP_RESOURCES_PATH`
+ * says where that is). It gives this answer to whatever it is asked, as Orca writes them: `{ ok, result }`, or
+ * `{ ok, error }`, and ends with 1; words in its place are said as they are. `heard()`: the words of each call so far.
+ */
+export async function orcaIn(folder, answer) {
+  const [bin, heard, said] = ['bin', 'heard', 'said'].map((name) => path.join(folder, name))
+  await mkdir(bin, { recursive: true })
+  await writeFile(said, typeof answer === 'string' ? answer : JSON.stringify(answer))
+  await writeFile(path.join(bin, 'orca-ide'), `#!/bin/sh\nprintf '%s\\0' "$@" >> '${heard}'\necho >> '${heard}'\ncat '${said}'\n! grep -q '"error"' '${said}'\n`, { mode: 0o755 })
+  return { heard: async () => (await readFile(heard, 'utf8').catch(() => '')).split('\0\n').slice(0, -1).map((call) => call.split('\0')) }
+}
+
+/**
+ * What can stand between a computer and the team server. `proxy.treat(path)` says what happens to a
+ * request: nothing to pass it on, a number to refuse it with that status, 'hang' to never answer, 'lose'
+ * to pass it on and break the connection instead of bringing the answer; a promise of any of these to wait. `target` can be another server later.
+ */
+export async function startProxy(server) {
+  /** @type {{ target: string, treat: (path: string) => number | 'hang' | 'lose' | null | undefined | Promise<null> }} */
+  const proxy = { target: server, treat: () => null }
+  const listener = createServer(async (request, response) => {
+    const treatment = await proxy.treat(request.url)
+    if (treatment === 'hang') return
+    if (treatment && treatment !== 'lose') return response.writeHead(treatment).end('Bad Gateway')
+    const passedOn = forward(proxy.target + request.url, { method: request.method, headers: request.headers }, (answer) => {
+      if (treatment === 'lose') return response.destroy()
+      response.writeHead(answer.statusCode, answer.headers)
+      answer.on('error', () => response.destroy()) // the server ended in the middle of it
+      answer.pipe(response)
+    })
+    passedOn.on('error', () => response.destroy())
+    response.on('close', () => passedOn.destroy())
+    request.pipe(passedOn)
+  })
+  await new Promise((resolve) => listener.listen(0, '127.0.0.1', resolve))
+  return Object.assign(proxy, {
+    server: `http://127.0.0.1:${listener.address().port}`,
+    end: () => {
+      listener.close()
+      listener.closeAllConnections()
+    }
+  })
+}
+
+/**
+ * The line between a computer and the team server. `cut()` makes it like one to a computer that sleeps: nothing
+ * gets through, and nobody notices. What was on its way arrives after `restore()`. `target` can be another server later.
+ */
+export async function startLine(target) {
+  let waiting = null
+  const pass = (work) => (waiting ? waiting.push(work) : work())
+  const sockets = new Set()
+  const line = {
+    target,
+    cut: () => {
+      waiting = []
+    },
+    restore: () => {
+      const all = waiting ?? []
+      waiting = null
+      for (const work of all) work()
+    }
+  }
+  const listener = createListener((near) => pass(() => {
+    const far = connect(Number(new URL(line.target).port), '127.0.0.1')
+    for (const [from, to] of [[near, far], [far, near]]) {
+      sockets.add(from)
+      from.on('data', (data) => pass(() => to.write(data)))
+      from.on('error', () => {})
+      from.on('close', () => {
+        sockets.delete(from)
+        pass(() => to.end())
+      })
+    }
+  }))
+  await new Promise((resolve) => listener.listen(0, '127.0.0.1', resolve))
+  return Object.assign(line, {
+    server: `http://127.0.0.1:${listener.address().port}`,
+    end: () => {
+      listener.close()
+      for (const socket of sockets) socket.destroy()
+    }
+  })
+}
