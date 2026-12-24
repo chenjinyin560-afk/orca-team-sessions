@@ -14,7 +14,7 @@ export function createNotices({ store, live, log, changed }) {
    */
   function noteVisit(user, session, kind, text, more) {
     if (session.ownerId === user.id || !store.getSession(session.id)) return
-    store.noteVisit(session, user.id, kind, more)
+    if (store.findUser(user.id)) store.noteVisit(session, user.id, kind, more) // whoever writes from Feishu need not be in the team: then nobody came
     tellOf(session, [session.ownerId])
     tell([session.ownerId], 'notice', { text })
   }

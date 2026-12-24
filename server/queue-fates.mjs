@@ -9,10 +9,13 @@ export function createFates({ tell, onEnded = () => {} }) {
   const ended = new Map()
   /** The name that a message has in Orca's queue -> the one that its author has for it, as it waited on the server before. */
   const before = new Map()
-  return { settle, expect, takeBack, goesOnAs, nameInOrca, isKnown, isIn, forAuthor }
+  /** Message -> why it is being taken out right now. Until Orca has said that it is out, the agent can still be faster. */
+  const expected = new Map()
+  return { settle, expect, expectNoMore, whyExpected, goesOnAs, nameInOrca, isKnown, isIn, forAuthor }
 
   /** @param {'in' | 'withdrawn' | 'unknown'} fate @param {string} [why] for one that did not go in; '' when its author knows, having done it */
   function settle(session, id, userId, fate, why = '') {
+    expected.delete(id)
     ended.set(id, { userId, fate, why })
     if (ended.size > REMEMBERED) ended.delete(ended.keys().next().value)
     onEnded(id)
@@ -34,13 +37,17 @@ export function createFates({ tell, onEnded = () => {} }) {
   }
 
   /** It is about to be taken out for this reason: nobody else is to say meanwhile that the owner deleted it. */
-  function expect(id, userId, why) {
-    ended.set(id, { userId, fate: 'withdrawn', why })
+  function expect(id, why) {
+    expected.set(id, why)
   }
 
   /** That did not work out. */
-  function takeBack(id) {
-    ended.delete(id)
+  function expectNoMore(id) {
+    expected.delete(id)
+  }
+
+  function whyExpected(id) {
+    return expected.get(id)
   }
 
   function isKnown(id) {

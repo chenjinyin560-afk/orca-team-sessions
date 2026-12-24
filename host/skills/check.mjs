@@ -8,8 +8,8 @@ import path from 'node:path'
 import { setImmediate } from 'node:timers/promises'
 import { cleanTextAgain } from '../clean.mjs'
 import { isEnvFileName } from '../vendor/claude-handoff/envSecrets.js'
-import { headOf } from './front-matter.mjs'
-import { isSkillName, textOf } from './package.mjs'
+import { headIn, headOf, isPlainHead, mayRunAtOnce } from './front-matter.mjs'
+import { isReadOnly, isSkillName, markOf, textOf } from './package.mjs'
 
 /**
  * `stop`: it cannot be shared like this. `ask`: its owner says whether it is what it looks like. `note`: nothing is in the
@@ -33,8 +33,8 @@ const UNSEEN = /[\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069
 const INSIDE_ONLY = /(?<![\d.])(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}(?![\d.])|\b[\w-]+\.(?:internal|intranet|corp|lan)\b/i
 const OF_A_PERSON = /(?:\/home\/|\/Users\/|[A-Za-z]:\\+Users\\+)(?!(?:you|user|username|me|name|xxx?|runner|node|app)\b)[^\s/\\"'`<>$){]+/
 const NEXT_TO_IT = /\.\.\/([A-Za-z0-9][\w.-]*)\/(?:SKILL\.md|scripts\/|references\/|[\w./-]+\.\w+)/g
-/** No more is said of a file than anybody reads. */
-const MOST_OF_ONE = 5
+/** Of so many lines somebody can say one by one that they are examples. */
+const MOST_ASKED = 30
 
 export const markOfLine = (file, line) => createHash('sha256').update(`${file}\n${line.trim()}`).digest('hex').slice(0, 24)
 
@@ -44,28 +44,37 @@ function around(line) {
   return `${at > 0 ? '…' : ''}${line.slice(at, at + 200).trim()}${line.length > at + 200 ? '…' : ''}`
 }
 
-/** What one text has in it that looks like a key or a password. @returns {Finding[]} */
+/**
+ * What one text has in it that looks like a key or a password: all of it, however much that is. One that is known by its
+ * shape stops it; of any other line its owner says whether it is an example, each by itself.
+ * @returns {Finding[]}
+ */
 function secretsIn(file, text) {
-  const cleaned = cleanTextAgain(text)
   const lines = text.split(/\r?\n/)
   const key = lines.findIndex((line) => PRIVATE_KEY.test(line))
   const found = key === -1 ? [] : [{ kind: /** @type {const} */ ('stop'), what: 'private-key', text: '里面有一把私钥，不能共享', file, line: key + 1, shown: `${lines[key].trim().slice(0, 60)}  ••••••••` }]
-  if (cleaned === text) return found
-  for (let at = 0; at < lines.length && found.length < MOST_OF_ONE; at++) {
-    const line = lines[at]
-    const clean = line.length > 20_000 ? line : cleanTextAgain(line)
-    if (clean === line || at === key) continue
-    const kinds = [...clean.matchAll(MARKER)].map(([, kind]) => kind)
-    const known = kinds.find((kind) => kind in KNOWN_KEYS)
-    const shown = around(clean.replace(MARKER, '••••••••'))
-    if (known && !AN_EXAMPLE.test(line)) found.push({ kind: 'stop', what: known, text: `里面有${KNOWN_KEYS[known]}，不能共享`, file, line: at + 1, shown })
-    else found.push({ kind: 'ask', what: 'password', text: `第 ${at + 1} 行像密码`, file, line: at + 1, shown, mark: markOfLine(file, line) })
+  const cleaned = lines.map((line, at) => (at === key ? line : cleanTextAgain(line)))
+  for (const [at, clean] of cleaned.entries()) if (clean !== lines[at]) found.push(findingIn(file, lines[at], clean, at, markOfLine(file, lines[at])))
+  // What goes over several lines, as `password:` and what it is under it, is only seen in all of them together.
+  const together = cleaned.join('\n')
+  const again = cleanTextAgain(together)
+  if (again !== together && key === -1) {
+    const other = again.split('\n')
+    const at = Math.max(0, cleaned.findIndex((line, nth) => line !== other[nth]))
+    // The mark is that of the whole text: which of its lines are meant by it, no line says.
+    found.push(findingIn(file, cleaned[at], other[at] ?? '', at, markOfLine(file, text)))
   }
-  if (found.length > 0) return found
-  // It goes over two lines: `password:` and what it is under it.
-  const other = cleaned.split(/\r?\n/)
-  const at = lines.findIndex((line, nth) => line !== other[nth])
-  return [{ kind: 'ask', what: 'password', text: `第 ${at + 1} 行像密码`, file, line: at + 1, shown: around((other[at] ?? '').replace(MARKER, '••••••••')), mark: markOfLine(file, lines[at] ?? '') }]
+  const asks = found.filter(({ kind }) => kind === 'ask')
+  if (asks.length <= MOST_ASKED) return found
+  return [...found.filter(({ kind }) => kind === 'stop'), { kind: 'stop', what: 'password', text: `有 ${asks.length} 行像密码，太多了，不能一处一处地认。把它们拿掉再送`, file, line: asks[0].line, shown: asks[0].shown }]
+}
+
+/** @param {string} clean the line without what looks like a secret, and a mark in its place that says which kind it was */
+function findingIn(file, line, clean, at, mark) {
+  const known = [...clean.matchAll(MARKER)].map(([, kind]) => kind).find((kind) => kind in KNOWN_KEYS)
+  const shown = around(clean.replace(MARKER, '••••••••'))
+  if (known && !AN_EXAMPLE.test(line)) return { kind: /** @type {const} */ ('stop'), what: known, text: `里面有${KNOWN_KEYS[known]}，不能共享`, file, line: at + 1, shown }
+  return { kind: /** @type {const} */ ('ask'), what: 'password', text: `第 ${at + 1} 行像密码`, file, line: at + 1, shown, mark }
 }
 
 /** What works on one computer only, or in one office. @returns {Finding[]} */
@@ -166,6 +175,29 @@ export function tiesToProject(files, { name, folder }, exists) {
       if (used) return [{ kind: /** @type {const} */ ('note'), what: 'project', text: `${file} 第 ${at + 1} 行用到了 ${name} 项目里的${used === folder ? '文件夹' : ` ${used}`}，没拉代码的同事没有`, file, line: at + 1 }]
     }
     return []
+  })
+}
+
+/**
+ * What in a skill is more than words and pictures, so that somebody has to look at it before it is on their computer. What
+ * is not known counts as that, too. `what`: a program; a file of any other kind; the head of SKILL.md; or something in it
+ * that may run as soon as an agent opens it.
+ * @param {import('./package.mjs').PackageFile[]} files
+ * @param {import('./package.mjs').PackageFile[]} [before] what is here already, and was looked at: of that only what is different counts
+ * @returns {{ path: string, what: 'program' | 'file' | 'head' | 'body' }[]}
+ */
+export function notWords(files, before = []) {
+  const known = new Map(before.map((file) => [file.path, file]))
+  return files.flatMap((file) => {
+    const was = known.get(file.path)
+    if (was && was.mayRun === file.mayRun && markOf(was.data) === markOf(file.data)) return []
+    if (!isReadOnly(file)) return [{ path: file.path, what: /** @type {const} */ (file.runs ? 'program' : 'file') }]
+    if (file.path !== 'SKILL.md') return []
+    const [text, old] = [file, was].map((one) => (one && textOf(one.data)) || '')
+    const isSameHead = headIn(old) !== null && headIn(old) === headIn(text)
+    return [
+      ...(isPlainHead(text) || isSameHead ? [] : [{ path: file.path, what: /** @type {const} */ ('head') }]), ...(mayRunAtOnce(text) ? [{ path: file.path, what: /** @type {const} */ ('body') }] : [])
+    ]
   })
 }
 

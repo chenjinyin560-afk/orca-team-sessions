@@ -7,6 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { sourceIdOf } from '../../agents'
 import { newId } from '../../new-id'
 import type { Access } from '../../protocol'
+import { BegunError } from '../../worker/begun'
 import type { Parts } from '../../worker/parts'
 
 /** What was begun has a name once its agent has read the first words; what was said in it is there a moment later. */
@@ -27,19 +28,21 @@ export class Beginning {
     })
   }
 
-  /** @returns what the server calls the session. A failure has words for whoever asked in Feishu: 主人 is the one whose Orca this is */
-  async begin({ title, text }: { title: string; text: string }): Promise<{ sharedId: string }> {
+  /** @param claim see `WorkerPage.calls` @returns what the server calls the session. A failure has words for whoever asked in Feishu: 主人 is the one whose Orca this is */
+  async begin({ title, text }: { title: string; text: string }, claim: () => Promise<unknown>): Promise<{ sharedId: string }> {
     const { hands } = this.#parts
     const about = `feishu question ${newId()}`
     const named = new Promise<Named>((resolve) => this.#waiting.set(about, resolve))
     try {
+      await claim()
       const ready = await hands.hand({ about, title, words: text, into: 'new', send: true })
       if (ready.state !== 'sent' && ready.state !== 'unsure') {
         await hands.drop(ready.id) // it is not for this person to send it later: whoever asked is told now that it did not work
         throw new Error(`主人的 Orca 没有开成新会话：${ready.why ?? '没有说原因'}`)
       }
+      // An agent is at the question by now.
       const found = await Promise.race([named, sleep(NAMED_WITHIN, null, { ref: false })])
-      if (!found) throw new Error('主人的 Orca 开了新会话，但没认出是哪一个，这一句的回答到不了飞书')
+      if (!found) throw new BegunError('主人的 Orca 开了新会话，但没认出是哪一个，这一句的回答到不了飞书')
       return { sharedId: await this.#share(found) }
     } finally {
       this.#waiting.delete(about)
@@ -55,8 +58,8 @@ export class Beginning {
         return { sharedId: undefined }
       }) as { sharedId?: string | null }
       if (sharedId) return sharedId
-      if (sharedId === null) throw new Error('新会话所在的项目里，密码可能去不干净，所以没有传上来。请主人自己共享它')
+      if (sharedId === null) throw new BegunError('新会话所在的项目里，密码可能去不干净，所以没有传上来。请主人自己共享它')
     }
-    throw new Error(`新会话开了，但没能传到团队服务器：${why}`)
+    throw new BegunError(`新会话开了，但没能传到团队服务器：${why}`)
   }
 }

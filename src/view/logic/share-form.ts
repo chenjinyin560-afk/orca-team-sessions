@@ -93,6 +93,12 @@ export function accessIn({ edits }: ShareForm, now: Access): Access {
   return { visibility: edits.visibility ?? now.visibility, role: edits.role ?? now.role, grants: [...others, ...mine] }
 }
 
+/** For the whole team, whoever was let write by name may go on, until their owner takes that back: it is not taken from anybody without a word. */
+function asSent(access: Access): Access {
+  const writers = access.grants.filter(({ role }) => role === 'edit').map(({ userId }) => userId)
+  return access.visibility === 'team' && writers.length > 0 ? { ...access, writers } : access
+}
+
 /**
  * `why`: what is missing as long as the button cannot be pressed. `uploading`: said while a session that is not on the
  * server yet goes there. `problem`: why the last try to put it there came to nothing, or may have.
@@ -101,6 +107,8 @@ export type FormShown = {
   title: string
   access: Access
   colleagues: { id: string; name: string; role: Role | null }[]
+  /** Those who may write into it all the same, though the whole team may only read it. */
+  stillWrite: { id: string; name: string }[]
   envWarning: { title: string; text: string } | null
   button: { text: string; disabled: boolean }
   why: string
@@ -127,7 +135,7 @@ export function formShown(form: ShareForm, target: Target, people: Person[], me:
   const why = whyNot(access, colleagues)
   return {
     title: `${isShared ? '共享设置' : '共享'}：${target.title}`,
-    access, colleagues, why,
+    access, colleagues, why, stillWrite: stillWriting(access, colleagues),
     envWarning: hasWarning ? whyAsked(job?.result) : null,
     button: { text: isUploading ? '正在上传…' : saving ? '正在保存…' : hasWarning ? '仍然共享' : isShared ? '保存' : '共享', disabled: isUploading || saving || why !== '' },
     uploading: isUploading ? '正在上传，长的会话要等一会儿。可以先去做别的，传完会告诉你。' : '',
@@ -140,6 +148,8 @@ export function formShown(form: ShareForm, target: Target, people: Person[], me:
 
 /** On the server for its owner alone. The team stored it by itself, if it does not do so any more either: the rules can have changed since. */
 export const isStored = ({ access, sharedId }: Pick<Target, 'access' | 'sharedId'>): boolean => sharedId !== null && access.visibility === 'private'
+
+const stillWriting = ({ visibility, role }: Access, colleagues: FormShown['colleagues']) => (visibility === 'team' && role === 'view' ? colleagues.filter((one) => one.role === 'edit') : [])
 
 function whyNot({ visibility }: Access, colleagues: { role: Role | null }[]): string {
   if (visibility === 'private') return '还没选给谁看。'
@@ -178,7 +188,7 @@ export type ShareRequest =
  * with the warning on screen that the last try led to.
  */
 export function requestOf(form: ShareForm, { title, sharedId, hostId, sessionId, access: now }: Target, job: Sharing | undefined): ShareRequest {
-  const access = accessIn(form, now)
+  const access = asSent(accessIn(form, now))
   if (sharedId) return { kind: 'setAccess', id: sharedId, access }
   return { kind: 'share', title, hostId, sessionId, access, ...(wasAsked(job) && { confirmed: true }) }
 }

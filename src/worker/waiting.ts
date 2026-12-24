@@ -18,6 +18,8 @@ const ASK_OWN_AGAIN = 30_000
 /** After so long, nobody waits for it any more: the owner's Orca was never seen again. */
 const TOO_OLD = 7 * 24 * 3_600_000
 const HEARD = 200
+/** What Orca did not write down where it came back to is tried again. */
+const TRY_AGAIN = 60_000
 
 export type Said = Extract<Work, { kind: 'say' }>
 type Waiting = { id: string; work: Said; at: number }
@@ -27,7 +29,8 @@ export type FateSaid = { fate: 'waits' | 'in' | 'withdrawn' | 'unknown'; why: st
 export class WaitingMessages {
   readonly #orca: Pick<OrcaWorkerApi, 'storage' | 'log'>
   readonly #team: Pick<Team, 'link'>
-  readonly #cameBack: (work: Said, failure: Failure) => Promise<void>
+  readonly #cameBack: (work: Said, failure: Failure, id: string) => Promise<boolean>
+  readonly #trying = new Set<ReturnType<typeof setTimeout>>()
   readonly #ofOwn: (own: Unshared, ids: string[]) => Promise<Record<string, FateSaid>>
   #waiting: Waiting[] = []
   /** What was heard of messages that nobody here knew yet: the answer that names one can come after the news of it, and so can what was kept of it. */
@@ -39,10 +42,10 @@ export class WaitingMessages {
   readonly ready: Promise<void>
 
   /**
-   * `cameBack` puts a message that did not go in before its author again, and is done once it is written down there.
+   * `cameBack` puts a message that did not go in before its author again, once under each name that it had here, and says whether it is written down there.
    * `ofOwn`: what became of those in a session that is on no server, see `fatesInOwn`.
    */
-  constructor(orca: Pick<OrcaWorkerApi, 'storage' | 'log'>, team: Pick<Team, 'link'>, cameBack: (work: Said, failure: Failure) => Promise<void>, ofOwn: (own: Unshared, ids: string[]) => Promise<Record<string, FateSaid>> = async () => ({})) {
+  constructor(orca: Pick<OrcaWorkerApi, 'storage' | 'log'>, team: Pick<Team, 'link'>, cameBack: (work: Said, failure: Failure, id: string) => Promise<boolean>, ofOwn: (own: Unshared, ids: string[]) => Promise<Record<string, FateSaid>> = async () => ({})) {
     this.#orca = orca
     this.#team = team
     this.#cameBack = cameBack
@@ -95,8 +98,20 @@ export class WaitingMessages {
     this.#waiting = this.#waiting.filter((waiting) => waiting !== one)
     const isDone = fate === 'in' || (fate === 'withdrawn' && why === '')
     const failure: Failure = fate === 'withdrawn' ? { ok: false, kind: 'refused', text: `它在排队时，${why}，所以没有送进去` } : { ok: false, kind: 'unsure', text: why || '它排过队，后来怎么样了查不到，不确定送到没有' }
-    // Its words are written down where they come back to before they go from here.
-    void (isDone ? Promise.resolve() : this.#cameBack(one.work, failure)).then(() => this.#forget(one.id))
+    void (isDone ? this.#forget(one.id) : this.#bringBack(one, failure))
+  }
+
+  /** Its words are written down where they come back to before they go from here. As long as they are not, an Orca that starts anew finds them here, and asks once more what became of them. */
+  async #bringBack(one: Waiting, failure: Failure): Promise<void> {
+    const ended = this.#ended
+    const isKept = await this.#cameBack(one.work, failure, one.id)
+    if (ended !== this.#ended || this.#isOver) return
+    if (isKept) return this.#forget(one.id)
+    const again = setTimeout(() => {
+      this.#trying.delete(again)
+      void this.#bringBack(one, failure)
+    }, TRY_AGAIN)
+    this.#trying.add(again)
   }
 
   #forget(id: string): Promise<void> {
@@ -132,6 +147,7 @@ export class WaitingMessages {
     this.#ended++
     this.#waiting = []
     this.#heard.clear()
+    this.#tryNoMore()
     this.#askLater()
     await this.ready
     for (const key of await this.#keys()) await this.#orca.storage.delete(key)
@@ -139,6 +155,12 @@ export class WaitingMessages {
 
   stop(): void {
     this.#isOver = true
+    this.#tryNoMore()
     clearTimeout(this.#timer ?? undefined)
+  }
+
+  #tryNoMore(): void {
+    for (const one of this.#trying) clearTimeout(one)
+    this.#trying.clear()
   }
 }

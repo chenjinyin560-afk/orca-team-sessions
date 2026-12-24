@@ -47,9 +47,9 @@ export type Gets = 'exact' | 'latest' | 'full'
  */
 export type Status = { me: (Person & { isAdmin: boolean }) | null; server: string; online: boolean; problem: string; connects: boolean; blocks?: string[]; before?: LastTeam; unsure?: UnsureLogin }
 /**
- * Whose login the code gave that somebody joined with, when that is not the name they gave: it can be a colleague's code
- * that was pasted here. Nothing is done with it before they have said whether it is theirs. `connect`: whether this
- * computer will be connected then.
+ * Whose login it is that the code gives with which somebody wants to join, when they have not said that it is theirs: it can
+ * be a colleague's code that was pasted here. Nothing is done with it before they have. `connect`: whether this computer
+ * will be connected then.
  */
 export type UnsureLogin = { name: string; server: string; connect: boolean }
 /**
@@ -173,6 +173,8 @@ export type QueueEntry = {
   id: string
   /** Only of one's own: what the panel that it was sent from calls it, see `messageId`. */
   sentAs?: string
+  /** Another one as soon as it says something else: whoever has it go now, means what stood there. A server from before says none. */
+  version?: string
   place: 'queue' | 'way' | 'opening' | 'in' | 'stopped'
   by: Person | null
   from?: 'agent' | 'automation'
@@ -202,7 +204,8 @@ export type Queue =
   | { kind: 'listed'; entries: QueueEntry[]; more?: number; outside?: true; paused: 'stopped' | 'failed' | 'restarted' | null; mayResume: boolean; wentFirst: { id: string; by: string; of: string | null }[]; away?: true; waitsForOwner?: true }
 /** `before`, `after`: the message it is to stand beside; neither: first of all. `seen`: what `hold` answered, for whoever changes the words after it. */
 export type QueueAsk = { id: string } & (
-  | { act: 'now' | 'delete'; entry: string }
+  | { act: 'now'; entry: string; version?: string }
+  | { act: 'delete'; entry: string }
   | { act: 'move'; entry: string; before?: string; after?: string }
   | { act: 'hold' | 'renew' | 'release'; entry: string; editId: string }
   | { act: 'edit'; entry: string; editId: string; seen: string; text: string }
@@ -222,8 +225,9 @@ export type Asking = { isOpen: boolean; mode: string; inChat?: boolean }
 /**
  * `note`, `pass`: only in what is asked for: what its owner says to those it is shared with, and that the work of it goes to
  * one of them, with what they are told. Both are done in the same step as the sharing. A server from before leaves them out.
+ * `writers`: as well only asked for, of a session that is for the whole team: who of them may write into it, whatever `role` says.
  */
-export type Access = { visibility: Visibility; role: Role; grants: Grant[]; note?: string; pass?: { userId: string; words: string; goes: string[] } }
+export type Access = { visibility: Visibility; role: Role; grants: Grant[]; writers?: string[]; note?: string; pass?: { userId: string; words: string; goes: string[] } }
 /** `agent`: a kind; a server from before does not go by it. */
 export type Filter = { search?: string; ownerId?: string; project?: string; agent?: string; running?: boolean; everyones?: boolean; limit?: number }
 
@@ -254,13 +258,14 @@ export type OwnSession = Gist & Pick<Session, 'lastState' | 'disconnected' | 'gr
  * shared, written into and opened there. null: that cannot be, as only Orca told of it, or nobody but a program had it. `here`: as of a
  * `Session`. `byBot`: one of Orca's bots ran it by itself, see `isBotRun`. `inChat`: only of one that runs in Orca now, as
  * far as that says: in one of its chats, or in a terminal. `ownId`: only of one that a computer's program has read and gives
- * to its owner: what to ask for it by where it is not on the server, see `unshared.ts`. `awayOn`: only of one that is not on
- * the server and on another computer than this one, that computer: another one can have one of the same name. `isAt`: only of one that waits for its
+ * to its owner: what to ask for it by where it is not on the server, see `unshared.ts`. `onlyOn`: only of one that a
+ * program has read and that is not the one on the server, its computer: another one can have one of the same name. `hasTwin`:
+ * the server has one of this name from another computer, and this is a copy that went on by itself. `isAt`: only of one that waits for its
  * owner: where Orca has it open, if that is the way there; null where another one is. `workspace`: the one that it is in, of the Orca
  * that has its computer; null when it is in none, and not there when nobody says. `waitsFrom`: only of one that waits, as
  * `sessions.waiting` has it: since when.
  */
-export type ListedSession = OwnSession & { agent: Agent; hostId: string | null; workspaceId?: string | null; here?: boolean; ownId?: string; awayOn?: string; isAt?: OpenAt | null; waitsFrom?: number; byBot?: true; inChat?: boolean; workspace?: InWorkspace | null }
+export type ListedSession = OwnSession & { agent: Agent; hostId: string | null; workspaceId?: string | null; here?: boolean; ownId?: string; onlyOn?: string; hasTwin?: true; isAt?: OpenAt | null; waitsFrom?: number; byBot?: true; inChat?: boolean; workspace?: InWorkspace | null }
 /** A workspace of Orca's, as people know it. */
 export type InWorkspace = { name: string; project: string; branch: string }
 /** `unsaid`: the workspaces of which Orca did not say what waits there; null: it said it of none. */
@@ -447,10 +452,10 @@ declare module 'orca' {
 
     'team.status': { output: Answer<Status> }
     /** `connect`: false to join without connecting this computer; the work `connect` with the place `local` does that later. */
-    'team.join': { input: { server: string; name: string; code: string; connect?: boolean }; output: Answer<Status> }
-    /** See `whoseCode` in team.ts. */
-    'team.checkCode': { input: { server: string; code: string }; output: Answer<string | null> }
-    /** What they say to `Status.unsure`. If it is not theirs, that login ends. */
+    'team.join': { input: { server: string; name: string; code: string; as?: string; connect?: boolean }; output: Answer<Status> }
+    /** Whose login a code gives; null: it is for somebody new, or nobody can tell. The `id` is what `team.join` gets as `as` once they have said that it is theirs. */
+    'team.checkCode': { input: { server: string; code: string }; output: Answer<{ id: string; name: string } | null> }
+    /** What they say to `Status.unsure`. If it is not theirs, nothing is done with it. */
     'team.settle': { input: { isMine: boolean }; output: Answer<Status> }
     'team.leave': { output: Answer<Status> }
     'team.people': { output: Answer<Person[]> }

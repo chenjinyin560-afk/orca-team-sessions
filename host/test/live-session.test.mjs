@@ -57,7 +57,7 @@ test('a message gets to Claude in the terminal that Orca names, and nothing else
     await send()
     assert.deepEqual(t1(), { ...NOTHING, sent: ['【博】先别跑 ; dir'] }, JSON.stringify([status, about]))
   }
-  assert.equal(claimed, 4, 'each is claimed once')
+  assert.equal(claimed, 8, 'each is claimed before it is pasted, and once more right before Enter')
 })
 
 test('while Claude is at work and may ask its owner something, no message is typed; one that asks nobody takes it at once', async () => {

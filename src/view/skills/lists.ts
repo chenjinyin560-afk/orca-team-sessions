@@ -16,7 +16,7 @@ import { Switch } from '../shell/switch'
 import type { SkillsActs } from './acts'
 import { isAdminIn, isServer, kindOf, localOf, teamOf, waitingOf, type Local, type Shared, type SkillsState } from './state'
 import { SplitButton, Where } from './where'
-import { canRemove, factsOf, hereMark, howWords, markOf, people, suggestedWhat, whose, wordFor } from './words'
+import { canRemove, factsOf, hereMark, howWords, markOf, people, suggestedWhat, whose, wordIn } from './words'
 
 type Mine = Own<SkillsState, SkillsActs>
 type Given = { app: App; own: Mine; half: string }
@@ -53,6 +53,7 @@ export function Head({ own: { state, acts }, half }: Given) {
   const { side, find, picking, picked, said } = state
   const can = (side === 'local' ? localOf(state, kind) : teamOf(state, kind)).filter((one) => canPick(one) && matches(find)(one)).map(idOf)
   return html`
+    ${kind === 'mcp' && html`<div class="tiny muted inset mt4">让 AI 连上别的系统用的工具</div>`}
     ${picking ? html`
       <div class="row gap6 mt8 skills-picking">
         <button class="icon" title="退出选择" aria-label="退出选择" onClick=${acts.stopPicking}><${Cross} /></button>
@@ -61,12 +62,12 @@ export function Head({ own: { state, acts }, half }: Given) {
         <button class="link small" disabled=${picked.length === 0} onClick=${() => acts.pickAll([])}>清除</button>
       </div>` : html`
       <div class="row gap6 mt8">
-        <${SearchBox} name=${`搜${wordFor(kind)}`} hint=${`搜${wordFor(kind)}`} words=${find} isSearching=${false} onType=${(words: string) => acts.find(words)} onEnter=${() => {}} />
+        <${SearchBox} name=${`搜${wordIn(kind)}`} hint=${`搜${wordIn(kind)}`} words=${find} isSearching=${false} onType=${(words: string) => acts.find(words)} onEnter=${() => {}} />
         ${can.length > 0 && html`<button class="btn" onClick=${acts.startPicking}>选择</button>`}
       </div>`}
     ${said && html`
       <div class="note info skills-said" role="status"><span class="grow">${said.text}</span>
-        ${said.name && html`<button class="link" onClick=${() => { acts.unsay(); said.act?.() }}>${said.name}</button>`}</div>`}`
+        ${said.ways.map(({ name, act }) => html`<button key=${name} class="link" onClick=${() => { acts.unsay(); act() }}>${name}</button>`)}</div>`}`
 }
 
 const matches = (find: string) => (one: { name: string; title?: string; about: string; owner?: string; by?: Local['by'] | Shared['by'] }) => {
@@ -85,7 +86,7 @@ export function Body({ app, own, half }: Given) {
   }, [half])
   const isMcp = kind === 'mcp'
   return html`
-    <${Reading} read=${isMcp ? state.servers : state.skills} what=${`这台电脑上的${wordFor(kind)}`} retry=${isMcp ? acts.readServers : acts.readSkills}>${() => (
+    <${Reading} read=${isMcp ? state.servers : state.skills} what=${`这台电脑上的${wordIn(kind)}`} retry=${isMcp ? acts.readServers : acts.readSkills}>${() => (
       state.side === 'local' ? html`<${LocalList} app=${app} own=${own} kind=${kind} />` : html`<${TeamList} app=${app} own=${own} kind=${kind} />`
     )}<//>
     ${state.picking && html`<${PickBar} own=${own} kind=${kind} />`}`
@@ -101,7 +102,7 @@ function LocalList({ app, own, kind }: { app: App; own: Mine; kind: Kind }) {
   const updates = all.filter((one) => one.state === 'update')
   if (all.length === 0) {
     return html`
-      <${Empty} title=${`这台电脑上还没有${wordFor(kind)}`}>团队的在“团队”里，装一个就能用。<div class="mt12"><button class="btn sm" onClick=${() => acts.show('team')}>看团队的</button></div><//>
+      <${Empty} title=${`这台电脑上还没有${wordIn(kind)}`}>团队的在“团队”里，装一个就能用。<div class="mt12"><button class="btn sm" onClick=${() => acts.show('team')}>看团队的</button></div><//>
       <${RestLine} own=${own} rest=${rest} kind=${kind} />`
   }
   if (found.length === 0) return html`<${Nothing} own=${own} />`
@@ -166,7 +167,7 @@ function TeamList({ app, own, kind }: { app: App; own: Mine; kind: Kind }) {
   const waiting = waitingOf(state, kind).filter(matchesSuggested(state.find))
   const found = all.filter(matches(state.find))
   if (all.length + waiting.length === 0 && !state.find) {
-    return html`<${Empty} title=${`团队里还没有${wordFor(kind)}`}>${isAdmin ? '在“本机”里选一个你自己的，按“发布”，全团队就都能装。' : '在“本机”里选一个你自己的，提给管理员。他发布以后，全团队就都能装。'}<div class="mt12"><button class="btn sm" onClick=${() => acts.show('local')}>看本机的</button></div><//>`
+    return html`<${Empty} title=${`团队里还没有${wordIn(kind)}`}>${isAdmin ? '在“本机”里选一个你自己的，按“发布”，全团队就都能装。' : '在“本机”里选一个你自己的，提给管理员。他发布以后，全团队就都能装。'}<div class="mt12"><button class="btn sm" onClick=${() => acts.show('local')}>看本机的</button></div><//>`
   }
   if (found.length + waiting.length === 0) return html`<${Nothing} own=${own} />`
   const isFolded = (id: string) => state.folded.includes(id)

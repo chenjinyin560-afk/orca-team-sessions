@@ -58,7 +58,7 @@ export function Join({ app }: { app: App }) {
           onInput=${(event: Event) => acts.takeLink((event.target as HTMLInputElement).value)} />
         <div id="join-link-from" class="small muted mt4">
           ${isGuessed ? html`这一串里没有服务器地址，会用在你以前在的 <b>${placeOf(server)}</b>。点“加入”才发过去；不是那里的码，就点“分开填”写上地址。`
-            : isUnderstood ? html`<span style="color:var(--p-ok)">✓ ${placeOf(server)}</span>${whose && html`<div class="note plain mt8"><b>这是 ${whose} 的登录。</b>你是 ${whose} 就接着点下面，名字沿用原来的。不是的话先别点：码贴错了，请告诉发给你的人。</div>`}`
+            : isUnderstood ? html`<span style="color:var(--p-ok)">✓ ${placeOf(server)}</span>${whose && html`<div class="note plain mt8"><b>这是 ${whose.name} 的登录。</b>你是 ${whose.name} 就接着点下面，名字沿用原来的。不是的话先别点：码贴错了，请告诉发给你的人。</div>`}`
             : pasted.trim() ? html`<span class="warnfg">没看懂这一串。要整段复制：是一个带 /join# 的链接，或者写着“${SERVER_FIELD}”和“邀请码”的几行字。</span>`
               : before ? '' : '第一次加入，向管理员要。以前加入过的，在你另一台登录着的电脑上点“设置 → 我的电脑 → 添加电脑”，或者向管理员要“重新登录码”。'}
           ${(!isUnderstood || isGuessed) && html` <button class="link" onClick=${() => acts.fillApart(true)}>分开填</button>`}
@@ -82,7 +82,7 @@ export function Join({ app }: { app: App }) {
           <div class="small">连接以后，这台电脑上的一个后台程序会：</div>
           <div class="kv mt8">
             <span>会读</span><span>这台电脑上你和各种 AI 工具（Claude、Codex、Gemini 等，Orca 认得的都算）的会话，和 Orca 说的它们是在运行、在等你，还是只是开着；还有这些工具记着的账号和密钥，只用来在上传前把它们去掉。都只给你自己看。</span>
-            <span>会传</span><span><b>你点了“共享”的会话</b>，和管理员指定的仓库里的 Claude 会话（加入后在设置里看得到有没有指定）。上传前先去掉密钥和密码。没共享的会话，在这台电脑上看，一个字也不传；看你别的电脑上的（SSH、WSL 和另外装了 Orca 的），标题经过团队服务器转给你自己的面板，你点开哪一个才转哪一个的内容，都不保存。</span>
+            <span>会传</span><span><b>你点了“共享”的会话</b>，和管理员指定的仓库里的 Claude 会话（加入后在设置里看得到有没有指定）。上传前先去掉密钥和密码。没共享的会话，在这台电脑上看，一个字也不传；看你别的电脑上的（SSH、WSL 和另外装了 Orca 的），标题会经过团队服务器转一下，不保存；内容点开才转。</span>
             <span>会做</span><span>你选了“还能往里发话”的同事发来的话，会直接进那个会话，它的 AI 工具就在这台电脑上动手；是 Claude 的、又没开着，会先在这台电脑上打开它。</span>
           </div>
         </div>`}
@@ -90,7 +90,7 @@ export function Join({ app }: { app: App }) {
     <div class="foot"><div style="max-width:460px;margin:0 auto">
       ${failure && html`<div class="note danger" role="alert">没有加入：${failure.text}</div>`}
       <div class="row mt4">
-        <button class="btn pri" disabled=${lacking.length > 0 || busy} onClick=${() => acts.join()}>${busy ? '正在加入…' : whose ? `我是 ${whose}，登录` : '加入'}</button>
+        <button class="btn pri" disabled=${lacking.length > 0 || busy} onClick=${() => acts.join()}>${busy ? '正在加入…' : whose ? `我是 ${whose.name}，登录` : '加入'}</button>
         ${lacking.length > 0 && html`<span class="small muted">还没填：${lacking.map((one) => one.label).join('、')}</span>`}
       </div>
     </div></div></div>`

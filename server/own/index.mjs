@@ -5,6 +5,7 @@
  * nothing that was still on its way is given to them. What a block is made of, `blocks.mjs` says.
  */
 import { randomUUID } from 'node:crypto'
+import { whyNotPrivately } from '../../host/seen-by.mjs'
 import { Refusal, text } from '../http.mjs'
 import { listFrom } from '../shares.mjs'
 
@@ -16,7 +17,7 @@ const MAX_MESSAGE = 20_000
 const MOST_ASKED = 200
 
 /** @type {import('../blocks.mjs').Block} */
-export const own = { name: 'own', ownerCalls: ['own.items', 'own.about', 'own.handOut', 'own.copy'], create }
+export const own = { name: 'own', ownerCalls: ['own.items', 'own.about', 'own.handOut', 'own.copy'], claimed: ['own.copy'], create }
 
 /** @param {import('../blocks.mjs').Needs} needs */
 function create({ store, live }) {
@@ -43,10 +44,14 @@ function create({ store, live }) {
     const id = `${user.id} ${messageId ? text(messageId, 'messageId') : randomUUID()}`
     // Nobody else writes there, so that it need not say who did.
     const message = { sessionId, from: '', text: text(typed, 'text', MAX_MESSAGE), messageId: id, own: true, isUnshared: true, mustClaim: true }
-    const say = () => live.call(`host:${hostId}`, 'say', message, { mayStart: () => requireStillIn(user), words: WORDS })
+    const mayStart = () => {
+      requireStillIn(user)
+      requireStillPrivate(user, hostId, sessionId)
+    }
+    const say = () => live.call(`host:${hostId}`, 'say', message, { mayStart, words: WORDS })
     const answer = await say().catch(async (error) => {
       if (error.code !== 'closed' || !live.isOpen(`user:${user.id}`)) throw error
-      requireStillIn(user)
+      mayStart()
       await open(user, hostId, sessionId)
       return say()
     })
@@ -71,6 +76,17 @@ function create({ store, live }) {
       .finally(() => openings.delete(key))
     openings.set(key, opening)
     return opening
+  }
+
+  /**
+   * It can have been shared since its owner wrote this, which was for nobody else: that is said, and nothing goes in. So it is
+   * where another copy of the same session is shared: the team sees whichever of the two something was said in last.
+   */
+  function requireStillPrivate(user, hostId, sessionId) {
+    const session = store.findSession(user.id, sessionId)
+    if (!session) return
+    const why = whyNotPrivately({ visibility: session.visibility, grants: store.grantsOf(session.id) }, { isThisOne: session.hostId === hostId, others: store.listUsers().length - 1 })
+    if (why) throw new Refusal(409, 'shared_meanwhile', why)
   }
 
   /** The login can have ended between sending the message and typing it, or before the session is opened for that. */

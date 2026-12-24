@@ -1,48 +1,49 @@
 /**
- * Questions that wait behind others. Only a few from Feishu are in a session at once; the next one is kept here until it is
- * its turn, where whoever asked can still take it to a session of their own.
+ * Questions that wait behind others. A session has one question from Feishu at a time: of two, the agent would say one
+ * thing, and whoever asked in a group would read what somebody else asked in private. The next one is kept here until it is
+ * its turn, where whoever asked can still take it to a session of their own. Where a new session is to answer, the first
+ * question begins it, and the others wait for that: they go into the same one.
  */
 import { now } from '../../clock.mjs'
 import { Refusal } from '../../http.mjs'
-import { NEW } from './answerers.mjs'
+import { isNew, NEW } from './answerers.mjs'
 import { button } from './cards.mjs'
 import { SAYS } from './words.mjs'
 
-const MOST_AT_ONCE = 2
+/** From so many before them on, somebody is asked whether they want one of their own. */
+const MANY = 2
+/** Those that go one after the other: all that are for one session, or for the one that is begun in this place. */
+const laneOf = ({ sessionId, placeId }) => (isNew(sessionId) ? `${sessionId} ${placeId}` : sessionId)
 
 /**
- * @param {{ records: ReturnType<typeof import('./records.mjs').createRecords>, rules: ReturnType<typeof import('./rules.mjs').createRules>, answerers: ReturnType<typeof import('./answerers.mjs').createAnswerers>,
+ * @param {{ records: ReturnType<typeof import('./records.mjs').createRecords>, answerers: ReturnType<typeof import('./answerers.mjs').createAnswerers>,
  *   people: ReturnType<typeof import('./people.mjs').createPeople>, answers: ReturnType<typeof import('./answers.mjs').createAnswers>, isReachable: (answerer: object) => boolean, bring: Function, isTooOld: (ask: object) => void }} server
  *   `bring`, `isTooOld`: of bringing.mjs
  */
-export function createLine({ records, rules, answerers, people, answers, isReachable, bring, isTooOld }) {
-  /** Those in line that the owner has said yes to for this once. */
-  const allowedOnce = new Set()
+export function createLine({ records, answerers, people, answers, isReachable, bring, isTooOld }) {
   return { aheadOf, stand, look, bringApart }
 
-  /** @returns {number} how many are before a question that is to go into this session; 0 when it can go at once */
-  function aheadOf(key, askId) {
-    const [there, waiting] = [inSession(key, askId), records.asksThat('line').filter(({ id, sessionId }) => id !== askId && sessionId === key).length]
-    return there >= MOST_AT_ONCE || waiting > 0 ? there + waiting : 0
+  /** @param {{ id: string, sessionId: string, placeId: string }} ask with the session that it is to go into @returns {number} how many are before it; 0 when it can go at once */
+  function aheadOf(ask) {
+    return atIt(laneOf(ask), ask.id) + records.asksThat('line').filter((one) => one.id !== ask.id && laneOf(one) === laneOf(ask)).length
   }
 
   /** How many questions from Feishu are in a session now and have no answer yet. */
-  function inSession(key, exceptId = '') {
-    return records.asksThat('sending', 'going').filter(({ id, sessionId, way }) => id !== exceptId && sessionId === key && way === 'session').length
+  function atIt(lane, exceptId = '') {
+    return records.asksThat('sending', 'going').filter((one) => one.id !== exceptId && one.way === 'session' && laneOf(one) === lane).length
   }
 
-  /** Whoever is in the team can have a session of their own answer at once instead. */
-  function stand(ask, owner, count, person, isAllowed) {
-    if (isAllowed) allowedOnce.add(ask.id)
-    void answers.sayTo(ask, SAYS.inLine(owner, count), ...(person.user ? [button('另开一个会话马上问', { do: 'apart', ask: ask.id })] : []))
+  /** @param {boolean} mayGoApart whether a session of their own may answer it there: whoever is in the team has one, but it can do more than answer */
+  function stand(ask, count, mayGoApart) {
+    void answers.sayTo(ask, SAYS.inLine(ask.toName, count), ...(mayGoApart && count >= MANY ? [button('另开一个会话马上问', { do: 'apart', ask: ask.id })] : []))
   }
 
-  /** From time to time: the oldest in line of each session, once there is room for it. */
+  /** From time to time: the oldest in line of each session, once there is room for it. Whether it may still go there, `bring` asks. */
   function look() {
-    for (const [key, asks] of Map.groupBy(records.asksThat('line'), ({ sessionId }) => sessionId)) {
+    for (const [lane, asks] of Map.groupBy(records.asksThat('line'), laneOf)) {
       const first = asks.reduce((one, other) => (other.at < one.at ? other : one))
       if (first.until < now()) isTooOld(first)
-      else if (inSession(key) < MOST_AT_ONCE) void itsTurn(records.changeAsk(first.id, { how: 'sending' })).catch(({ message }) => {
+      else if (atIt(lane) === 0) void itsTurn(records.changeAsk(first.id, { how: 'sending' })).catch(({ message }) => {
         records.changeAsk(first.id, { how: 'failed', why: message })
         void answers.giveUp(first, SAYS.notBrought(message))
       })
@@ -50,20 +51,19 @@ export function createLine({ records, rules, answerers, people, answers, isReach
   }
 
   async function itsTurn(ask) {
-    const [place, answerer, isAllowed] = [records.place(ask.placeId), answerers.find(ask.sessionId), allowedOnce.delete(ask.id)]
+    const [place, answerer] = [records.placeIn(ask.placeId, ask.threadId), answerers.find(ask.sessionId, { title: ask.sessionTitle, ownerId: ask.ownerId })]
     if (!place || !answerer) throw new Error('原来答它的会话不在了')
-    const person = await people.whoIs(ask.botId, ask.openId, ask.chatId)
-    if (!isAllowed && !rules.mayWrite(person, answerer)) throw new Error('他不能往这个会话里发话了')
-    await bring(ask, place, answerer, person, { isAllowed, isItsTurn: true })
+    // It keeps the tie by which it was asked: that of now can be another one, with the same session.
+    await bring(ask, { ...place, sessionId: ask.sessionId, tieId: ask.tieId }, answerer, await people.whoIs(ask.botId, ask.openId, ask.chatId), { isAllowed: ask.isAllowed, isItsTurn: true })
   }
 
   /** Somebody does not want to wait: a new session on their own computer answers this one question. @param {{ id: string }} member who asked */
   async function bringApart(ask, member) {
     if (ask.how !== 'line') throw new Refusal(409, 'settled', '已经轮到这一句了，不用另开')
-    const [place, answerer] = [records.place(ask.placeId), answerers.find(NEW, { ownerId: member.id })]
+    const [place, answerer] = [records.placeIn(ask.placeId, ask.threadId), answerers.find(NEW, { ownerId: member.id })]
     if (!place || !answerer) throw new Refusal(409, 'gone', '机器人已经不在那里了')
+    if (place.kind === 'group' && !place.hands) throw new Refusal(409, 'only_answers', SAYS.newCanAct)
     if (!isReachable(answerer)) throw new Refusal(409, 'offline', '你的 Orca 没有开着，开不了新会话。它还在排着')
-    allowedOnce.delete(ask.id)
     records.changeAsk(ask.id, { how: 'sending' })
     await bring(ask, place, answerer, await people.whoIs(ask.botId, ask.openId, ask.chatId), { isAllowed: true, isApart: true })
   }

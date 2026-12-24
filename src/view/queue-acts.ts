@@ -18,11 +18,12 @@ const STILL_EDITING = 45_000
 
 type Needs = {
   store: Store; asker: Asker; clock: Clock; tell(tone: Notice['tone'], text: string): void
+  isInSight(): boolean
   /** Puts words into the box of a session, behind what is there, and writes that down. */
   giveBack(id: string, words: string): void
 }
 
-export function createQueueActs({ store, asker, clock, tell, giveBack }: Needs) {
+export function createQueueActs({ store, asker, clock, tell, isInSight, giveBack }: Needs) {
   const { get, set } = store
   /** What the server calls the session whose queue is on screen, and what is done later for it. */
   let looking: { id: string; again: () => void } | null = null
@@ -55,6 +56,8 @@ export function createQueueActs({ store, asker, clock, tell, giveBack }: Needs) 
     const now = looking
     if (!now) return
     now.again()
+    // While somebody looks, its owner's Orca reads it each second. Out of sight nobody does.
+    if (!isInSight()) return
     now.again = clock.later(STILL_LOOKING, () => void read())
     const mine = ++newest
     const answer = await asker.ask('session.queue', { id: now.id })
@@ -64,6 +67,11 @@ export function createQueueActs({ store, asker, clock, tell, giveBack }: Needs) 
     change({ value: answer.value })
     const { editing } = get().queue
     if (editing && !editing.saving && !isStillThere(answer.value, editing)) loseEdit(editing, 'gone')
+  }
+
+  /** The panel is in sight again, or put away. */
+  function sightChanged(): void {
+    if (looking) void read()
   }
 
   function hear(heard: Change): void {
@@ -95,8 +103,10 @@ export function createQueueActs({ store, asker, clock, tell, giveBack }: Needs) 
     else if (answer.value.done === 'next') tell('ok', '智能体这会儿收不了插进来的话。这条排到了最前，它一能收就送。')
   }
 
+  /** What stands there now is what is meant: if it says something else by the time that this gets to the server, it does not go, and the list is read anew. */
   function sendNow(entry: string): void {
-    if (looking) void simply({ id: looking.id, act: 'now', entry }, 'now', entry)
+    const version = entriesOf(get().queue.value).find(({ id }) => id === entry)?.version
+    if (looking) void simply({ id: looking.id, act: 'now', entry, ...(version && { version }) }, 'now', entry)
   }
   /** For the key that Orca has for it, while nothing is typed. */
   function sendFirstNow(): void {
@@ -189,7 +199,7 @@ export function createQueueActs({ store, asker, clock, tell, giveBack }: Needs) 
 
   store.watch(follow)
   return {
-    hear,
+    hear, sightChanged,
     acts: { sendNow, sendFirstNow, remove, move, resume, edit, typeEdit, saveEdit, stopEditing, fold: (folded: boolean) => change({ folded }) }
   }
 }

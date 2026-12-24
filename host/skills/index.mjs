@@ -22,7 +22,9 @@ function create({ link, place, folder, log }) {
   /** One after the other: two at once would take the same thing away twice. */
   const settle = () => (going = going.then(async () => {
     const { computer: own } = await computer.about()
-    await computer.settle(link.server, (ids) => link.call('POST', '/api/skills/states', { ids }), (id, version, state) => link.call('POST', `/api/skills/${id}/installed`, { computer: own, name: hostname(), version, state }))
+    await computer.settle(link.server, (ids) => link.call('POST', '/api/skills/states', { ids }), (id, version, state) => link.call('POST', `/api/skills/${id}/installed`, { computer: own, name: hostname(), version, state }), async ({ standing, others }) => {
+      if (others.length > 0) log(`技能：收回 ${standing.name} 时，${others.join('、')} 的配置里那一条已经不是当初装的了，没有动`)
+    })
   }).catch((error) => {
     if (error.code !== 'no_route') log(`技能：${error.message}`) // a server from before this block, or with it turned off
   }))
@@ -39,9 +41,13 @@ function create({ link, place, folder, log }) {
       'skills.leave': (what) => computer.leave(what),
       'skills.lock': () => computer.lock(),
       'skills.installServer': (what) => computer.installServer(what),
-      'skills.takeAwayServer': async (which) => ({ names: (await computer.takeAwayServer(which)).map(({ name }) => name) })
+      'skills.compareServer': (what) => computer.compareServer(what),
+      'skills.renoteServer': (what) => computer.renoteServer(what),
+      'skills.takeAwayServer': async (which) => ({ others: (await computer.takeAwayServer(which)).others })
     },
     async run(signal) {
+      // What was begun when this program ended is not left half done.
+      await computer.installer.recover().catch((error) => log(`技能：上次没装完的没能还原：${error.message}`))
       while (!signal.aborted) {
         await settle()
         await sleep(EVERY, undefined, { signal }).catch(() => {})

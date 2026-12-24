@@ -1,7 +1,8 @@
 /**
  * What this person writes into a session of their own that is on no server. On this very computer it goes straight in, and
  * the server hears nothing of it; to another computer of theirs the server passes it on, and keeps none of it. One that has
- * to wait in a chat there is asked after in the same way: whichever Orca has the chat knows what became of it.
+ * to wait in a chat there is asked after in the same way: whichever Orca has the chat knows what became of it. Whether the
+ * session was shared meanwhile is asked right before the words go in, as they were for nobody else: here, and by the server.
  */
 import { ServerError } from '../../host/link.mjs'
 import type { Computers } from '../computers'
@@ -15,9 +16,11 @@ type Words = Pick<Extract<Work, { kind: 'say' }>, 'text' | 'messageId'>
 /** `queued`: it waits in a chat of Orca's, under that name. */
 type Said = { repeated: boolean; queued?: { id: string } }
 
-export async function sayInOwn(team: Pick<Team, 'link' | 'hostId' | 'sayHere'>, computers: Pick<Computers, 'open'>, { hostId, sourceId }: Unshared, words: Words, timeout: number): Promise<Said> {
+export async function sayInOwn(team: Pick<Team, 'link' | 'hostId' | 'sayHere'>, computers: Pick<Computers, 'open' | 'whyNotPrivately'>, { hostId, sourceId }: Unshared, words: Words, timeout: number): Promise<Said> {
   if (hostId !== null) return team.link.call('POST', '/api/own/messages', { hostId, sourceId, ...words }, { timeout })
   const say = async () => {
+    const why = await computers.whyNotPrivately(sourceId)
+    if (why) throw new ServerError(409, 'shared_meanwhile', why)
     const { repeated = false, queued = null } = await team.sayHere(sourceId, words) ?? {}
     return { repeated, ...(queued && { queued: { id: queued } }) }
   }
@@ -40,7 +43,10 @@ type Keeper = { act(asked: Asked): Promise<Done> }
 export async function fatesInOwn(team: Pick<Team, 'link' | 'hostId'>, queues: Keeper, own: Unshared, ids: string[]): Promise<Record<string, FateSaid>> {
   const { hostId, sourceId } = own
   const { fates = {} } = hostId === null
-    ? await queues.act({ hostId: team.hostId!, sessionId: sourceId, sharedId: unsharedId(own), act: 'fates', ids })
+    ? await queues.act({ hostId: team.hostId!, sessionId: sourceId, sharedId: unsharedId(own), act: 'fates', ids }).catch((error): Done => {
+      if (codeOf(error) !== 'no_chat') throw error
+      return { fates: Object.fromEntries(ids.map((id) => [id, 'missing'])) } // no other Orca has a chat of this computer's
+    })
     : await team.link.call('POST', '/api/own/fates', { hostId, sourceId, ids }) as Done
   return Object.fromEntries(Object.entries(fates).map(([id, fate]): [string, FateSaid] => [id, fate === 'withdrawn' ? { fate, why: '在 Orca 里被删掉了' } : { fate: fate === 'in' || fate === 'waits' ? fate : 'unknown', why: '' }]))
 }

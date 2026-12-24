@@ -2,7 +2,7 @@
  * What goes on around the session that is open: its conversation is read and kept up to date, and older pages are asked
  * for. These are the acts for it; `acts.ts` makes them part of all the panel does. What is written into it: sending.ts.
  */
-import type { Change, Shortened, TextPlace } from '../protocol'
+import type { Change, Failure, Shortened, TextPlace } from '../protocol'
 import type { Asker } from './ask'
 import { everySecond, onceQuiet, paced, type Clock } from './clock'
 import * as conversation from './logic/conversation'
@@ -98,8 +98,9 @@ export function createReader({ store, asker, clock, tell, giveUp }: Needs) {
    * A colleague's session that no list has told of yet, as after the panel was closed, is asked for by its key, which
    * is what the server calls it. One of this person's own is known by the name it has in their files; what the server
    * calls it, only a list tells. One that was open before is as it was left: whoever read back in it is there again,
-   * and hears whether more was said since; at its end, a line stands over what is new. The one that is open already
-   * stays as it is; only what it was searched for may be another word by now.
+   * and hears whether more was said since; at its end, a line stands over what is new. Not a colleague's before the server
+   * has said that this person may still see it: its owner can have taken that back, and what is kept here is theirs. The
+   * one that is open already stays as it is; only what it was searched for may be another word by now.
    */
   function openSession(asked: string): void {
     const { opened: now, records, drafts, marks } = get()
@@ -116,14 +117,21 @@ export function createReader({ store, asker, clock, tell, giveUp }: Needs) {
     const anew = justOpened(key, soughtFor(key), Boolean(draft))
     const { sought, fromBefore, older } = anew
     const asLeft = before && { ...before, sought, fromBefore, older, conversation: { ...before.conversation, reading: !before.place, failure: null } }
-    set({ open: key, opened: { ...asLeft ?? anew, line: mark?.seen ?? null } })
+    const isTheirs = records[key] ? !records[key].mine : !key.includes('/')
+    const waits = isTheirs && asLeft ? { ...anew, conversation: { ...anew.conversation, reading: true } } : null
+    set({ open: key, opened: { ...waits ?? asLeft ?? anew, line: mark?.seen ?? null } })
     void read()
 
     async function read(): Promise<void> {
       const record = id ? readRecord(id) : undefined
-      if (!records[key]?.id) await record // under what name to ask for its conversation
+      if (waits || !records[key]?.id) { // under what name to ask for its conversation; or whether at all
+        const failure = await record
+        if (during === visit && waits) change(failure ? { conversation: { value: null, reading: false, failure } } : { ...asLeft, line: mark?.seen ?? null })
+        if (failure && waits) return
+      }
       if (during !== visit) return
       if (before?.place) {
+        if (!recOf()?.id) lookAgain.ask() // nobody tells of what is said there
         await record
         return tellWhatChanged(before.asOf)
       }
@@ -185,23 +193,28 @@ export function createReader({ store, asker, clock, tell, giveUp }: Needs) {
   /**
    * What the session is at, who may write into it and the rest of its record. One that the server has no longer for
    * this person is closed, and it is said why. Nothing is offered for it from then on: not the dialog about continuing
-   * it, nor its row, which the list holds until it is read anew.
+   * it, nor its row, which the list holds until it is read anew. @returns why it could not be read, which the lists say
    */
-  async function readRecord(id = recOf()?.id): Promise<void> {
+  async function readRecord(id = recOf()?.id): Promise<Failure | null> {
     const [key, during] = [get().opened?.key, visit]
-    if (!id || !key) return
+    if (!id || !key) return null
     const answer = await asker.ask('session.get', { id })
-    if (during !== visit || !answer.ok) return // the lists say what could not be read
+    if (!answer.ok) return answer
+    if (during !== visit) return null
     const rec = recOf()
-    if (rec && rec.id !== id) return // stopped being shared meanwhile, or shared anew: that is another one there
+    if (rec && rec.id !== id) return null // stopped being shared meanwhile, or shared anew: that is another one there
     const { value } = answer
     // Who came by is told of one's own session alone, and only here.
-    if (value) return set(({ records }) => ({ records: withRecords(records, [{ ...fromServer(value), ...(value.mine && { visits: value.visits, grants: value.grants }) }]) }))
+    if (value) {
+      set(({ records }) => ({ records: withRecords(records, [{ ...fromServer(value), ...(value.mine && { visits: value.visits, grants: value.grants }) }]) }))
+      return null
+    }
     const [words, lost] = [goneWords(recOf()), giveUp(id)]
     closeSession()
     left.drop(key)
     set(({ records, dialog }) => ({ records: withoutServer(records, key), dialog: dialog?.kind === 'takeOver' && dialog.key === key ? null : dialog }))
     tell('warn', `${words}${lost.length > 0 ? `你没送到的话：${lost.map((text) => `“${text}”`).join('、')}` : ''}`)
+    return null
   }
 
   /** Somebody asked for the page before; near the top it is read by itself. */
@@ -232,11 +245,29 @@ export function createReader({ store, asker, clock, tell, giveUp }: Needs) {
     await readNewest()
   }
 
-  /** All of a text of which the page has the beginning; asked for once, and again when that failed. Its reader stays where it begins. */
+  /** All of a text of which the page has the beginning, for whoever wants to read it: they stay where it begins. */
   async function readWhole(of: TextPlace): Promise<void> {
+    const { opened } = get()
+    if (!opened || opened.wholes[conversation.nameOf(of)]?.reading) return
+    change({ following: follow(opened.following, { kind: 'more' }).next })
+    await askWhole(of)
+  }
+
+  /** The same for whoever wants the words themselves. @returns null when all of them cannot be had, or are on their way already */
+  async function wholeOf(of: TextPlace): Promise<string | null> {
+    const [name, during] = [conversation.nameOf(of), visit]
+    if (!get().opened?.wholes[name]?.value) await askWhole(of)
+    const all = during === visit ? get().opened?.wholes[name] : undefined
+    if (!all || all.reading) return null
+    if (all.value && !all.value.cut) return all.value.text
+    tell('warn', all.failure ? `这条很长，没读到全文：${all.failure.text}。再按一次试试。` : '这条太长，拿不到全文，没有放进输入框。')
+    return null
+  }
+
+  /** Asked for once, and again when that failed. */
+  async function askWhole(of: TextPlace): Promise<void> {
     const [id, opened, during, name] = [nameToRead(), get().opened, visit, conversation.nameOf(of)]
     if (!id || !opened || opened.wholes[name]?.reading) return
-    change({ following: follow(opened.following, { kind: 'more' }).next })
     const take = (now: Read<Shortened>) => change({ wholes: { ...get().opened!.wholes, [name]: now } })
     take({ value: null, reading: true, failure: null })
     const answer = await asker.ask('session.whole', { id, of })
@@ -268,7 +299,8 @@ export function createReader({ store, asker, clock, tell, giveUp }: Needs) {
     if (!opened) return
     const { next, read } = follow(opened.following, how)
     if (next.atNewest !== opened.following.atNewest || next.news !== opened.following.news) change({ following: next })
-    if (!read) return
+    const isUnheard = !recOf()?.id && next.atNewest && !opened.following.atNewest
+    if (!read && !isUnheard) return
     if (opened.conversation.value) change({ line: left.newestOf(opened.conversation.value) })
     void readNewest()
   }
@@ -278,7 +310,7 @@ export function createReader({ store, asker, clock, tell, giveUp }: Needs) {
     /** The record of the open session, and a change to what is known of it besides. */
     recOf, change,
     acts: {
-      openSession, closeSession, readConversation: readNewest, showOlderPage: showOlder, readOlderPage: readOlder, readWhole, moved, readAt: left.readAt, lookedAway: left.lookedAway, goTo, seek,
+      openSession, closeSession, readConversation: readNewest, showOlderPage: showOlder, readOlderPage: readOlder, readWhole, wholeOf, moved, readAt: left.readAt, lookedAway: left.lookedAway, goTo, seek,
       folded: (name: string, isOpen: boolean) => change({ folds: { ...get().opened?.folds, [name]: isOpen } }),
       find: (words = get().opened?.find.words ?? '') => change({ find: { isOpen: true, words } }),
       /** `open`: what stays open of all that was unfolded because something in it was looked for. */

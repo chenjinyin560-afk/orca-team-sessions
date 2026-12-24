@@ -25,7 +25,7 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS circle_passes (
     id TEXT PRIMARY KEY, session_id TEXT NOT NULL UNIQUE REFERENCES sessions ON DELETE CASCADE, from_id TEXT NOT NULL REFERENCES users, to_id TEXT NOT NULL REFERENCES users,
     title TEXT NOT NULL, words TEXT NOT NULL, goes TEXT NOT NULL, state TEXT NOT NULL, at INTEGER NOT NULL, poked_at INTEGER, reminded INTEGER NOT NULL DEFAULT 0,
-    gave TEXT NOT NULL, decision INTEGER NOT NULL, copy_id TEXT, permit TEXT, permitted_at INTEGER, is_begun INTEGER NOT NULL DEFAULT 0, line TEXT NOT NULL DEFAULT '', branch TEXT NOT NULL DEFAULT '');`
+    gave TEXT NOT NULL, decision INTEGER NOT NULL, copy_id TEXT, permit TEXT, permitted_at INTEGER, permitted_to TEXT, is_begun INTEGER NOT NULL DEFAULT 0, line TEXT NOT NULL DEFAULT '', branch TEXT NOT NULL DEFAULT '');`
 /** Who has the session `s` in their care: its owner, or whoever got it once they had left. What comes of its work is theirs. */
 const KEEPER = 'coalesce(s.keeper_id, s.owner_id)'
 /**
@@ -33,7 +33,7 @@ const KEEPER = 'coalesce(s.keeper_id, s.owner_id)'
  * `decision`: which of its owner's decisions about who may open the session it was given with, and `decisionNow` which one holds.
  */
 const FIELDS = `p.id, p.session_id AS sessionId, s.title, p.title AS titleThen, p.from_id AS fromId, f.name AS fromName, p.to_id AS toId, t.name AS toName, ${KEEPER} AS keeperId, p.words, p.goes, p.state, p.at,
-  p.poked_at AS pokedAt, p.reminded, p.gave, p.decision, s.decision AS decisionNow, p.copy_id AS copyId, p.permit, p.permitted_at AS permittedAt, p.is_begun AS isBegun, p.line, p.branch
+  p.poked_at AS pokedAt, p.reminded, p.gave, p.decision, s.decision AS decisionNow, p.copy_id AS copyId, p.permit, p.permitted_at AS permittedAt, p.permitted_to AS permittedTo, p.is_begun AS isBegun, p.line, p.branch
   FROM circle_passes p JOIN sessions s ON s.id = p.session_id JOIN users f ON f.id = p.from_id JOIN users t ON t.id = p.to_id`
 
 /**
@@ -109,16 +109,18 @@ export function createPasses({ store, inbox, tellOf, setSharing, isOn, log }) {
 
   /**
    * The colleague goes on with it from now on, in one copy, whichever of their computers they press at.
+   * @param {{ computer?: string }} [at] where they press: the same one can begin again at once, as when it could not say what became of its first try
    * @returns the hand-over; with a `permit`, that computer is the one to make the copy, and says with it which one that is. Without, there is one already
    */
-  function take(user, id) {
+  function take(user, id, { computer } = {}) {
     const found = mine(user, id, 'toId', ['sent', 'taken'], '这件事已经不用你接了')
     if (found.copyId) return shown(found, user)
     if (!store.roleOf(user.id, { id: found.sessionId })) throw new Refusal(409, 'closed', '主人已经不再把这个会话共享给你，接不了了')
     if (found.isBegun) throw new Refusal(409, 'begun', '已经在接着做了，在你点过“接着做”的那台电脑上，还没查到是哪个会话。做完了在“待办”里点“交回”；那边没有开起来的话，用“复制会话”再开一份')
-    if (found.permit && now() - found.permittedAt < COPYING) throw new Refusal(409, 'copying', '已经在复制了，可能是你的另一台电脑在做。等一会儿再点，好了就直接打开那一份')
-    const permit = randomUUID()
-    table.run('UPDATE circle_passes SET permit = ?, permitted_at = ? WHERE id = ?', permit, now(), id)
+    const isSame = Boolean(computer) && found.permittedTo === computer
+    if (found.permit && !isSame && now() - found.permittedAt < COPYING) throw new Refusal(409, 'copying', '已经在复制了，可能是你的另一台电脑在做。等一会儿再点，好了就直接打开那一份')
+    const permit = (isSame && found.permit) || randomUUID()
+    table.run('UPDATE circle_passes SET permit = ?, permitted_at = ?, permitted_to = ? WHERE id = ?', permit, now(), computer ? text(computer, 'computer') : null, id)
     if (found.state === 'sent') {
       table.run(`UPDATE circle_passes SET state = 'taken', at = ?, poked_at = NULL, reminded = 0 WHERE id = ?`, now(), id)
       notes.settled(found)

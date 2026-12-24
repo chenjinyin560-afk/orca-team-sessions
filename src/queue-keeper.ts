@@ -14,13 +14,19 @@ import { NotJoinedError, type Team } from './team'
 
 /** How often a queue is read that is told of; again after so long, when that did not work, and so many times when it is Orca that does not answer: then whoever looks has to ask anew. */
 const [EVERY, AFTER_TROUBLE, TRIES] = [1_000, 5_000, 3]
+/** What still has to be taken out of a chat that has another session is tried again and again, after so many times this often. Orca holds a message for two minutes. */
+const [OFTEN, SELDOM] = [12, 60_000]
 /** So many times it is tried to have a message stand first, while what stands there changes. */
 const MOVES = 3
 /** Who is in the team, and which chat has a session, is asked for again after so long. */
 const KEPT = 60_000
-/** What an answer says when the session is on none of the computers that this Orca reaches: another Orca of this person's may be asked. */
+/** What an answer says when the session is on none of the computers that this Orca reaches, or in none of its chats when that is what is asked for: another Orca of this person's may be asked. */
 export class NotHereError extends Error {
-  readonly code = 'not_here'
+  readonly code: string = 'not_here'
+}
+/** Its computer is reached, and none of the chats of this Orca has the session. */
+export class NoChatError extends NotHereError {
+  override readonly code = 'no_chat'
 }
 
 /** Which session the server means: on which computer, its name in the files there, and what the server calls it. */
@@ -42,9 +48,9 @@ export type Done = { done?: string; refused?: string; seen?: string; text?: stri
  * `asked`: when Orca said last that this chat has the session, though it names another one in it, or none.
  * `isUntold`: the server may not have heard of `told`, as it began anew or was away. `left`: the last that there is to tell,
  * once the chat has another session: what was taken out then cannot be taken out twice, so it is told in these words until
- * the server has heard them.
+ * the server has heard them. `outs`: what became of each so far, from when that began until it is known of all.
  */
-type Followed = Which & { chatId: string; asked: { has: string | null; at: number } | null; until: number; told: Telling; isUntold: boolean; left: Promise<Telling> | null; failures: number; timer: ReturnType<typeof setTimeout> | null }
+type Followed = Which & { chatId: string; asked: { has: string | null; at: number } | null; until: number; told: Telling; isUntold: boolean; left: Promise<Telling> | null; outs: Map<string, Gone> | null; failures: number; timer: ReturnType<typeof setTimeout> | null }
 
 /** What this needs to know of the computers that this Orca reaches. */
 export type Reach = { reached(): Promise<Set<string>>; ask(hostId: string, method: string, params: object): Promise<{ state: Session['state'] }> }
@@ -85,7 +91,7 @@ export class QueueKeeper {
   }
 
   #begin({ hostId, sessionId, sharedId, chatId }: Which & { chatId: string }, how: Pick<Followed, 'asked' | 'until' | 'told'>): Followed {
-    const one: Followed = { hostId, sessionId, sharedId, chatId, ...how, isUntold: false, left: null, failures: 0, timer: null }
+    const one: Followed = { hostId, sessionId, sharedId, chatId, ...how, isUntold: false, left: null, outs: null, failures: 0, timer: null }
     this.#stopOne(sharedId)
     this.#followed.set(sharedId, one)
     this.#lookSoon(one, EVERY)
@@ -99,6 +105,7 @@ export class QueueKeeper {
    */
   async act(asked: Asked, claim: (card?: Told) => Promise<unknown> = async () => {}): Promise<Done> {
     const chatId = await this.#chatOf(asked)
+    if (!chatId && asked.act === 'fates') throw new NoChatError('这个 Orca 的聊天里没有这个会话')
     if (!chatId) return { refused: 'elsewhere' }
     try {
       const done = await this.#carryOut(chatId, asked, claim)
@@ -245,11 +252,13 @@ export class QueueKeeper {
       if ((one.isUntold || !isSame(queue, one.told)) && !await this.#tell(one, queue)) wait = AFTER_TROUBLE
     } catch (error) {
       wait = AFTER_TROUBLE
-      if (this.#followed.get(one.sharedId) === one && ++one.failures === TRIES) this.#stopOne(one.sharedId)
-      this.#log(`没能读到会话 ${one.sessionId} 的排队：${(error as Error).message}`)
+      one.failures++
+      if (one.outs) wait = one.failures > OFTEN ? SELDOM : AFTER_TROUBLE
+      else if (this.#followed.get(one.sharedId) === one && one.failures === TRIES) this.#stopOne(one.sharedId)
+      if (one.failures <= TRIES) this.#log(`没能读到会话 ${one.sessionId} 的排队：${(error as Error).message}`)
     }
     if (this.#followed.get(one.sharedId) !== one) return
-    if (one.until > Date.now() || one.told.cards.some(({ by }) => by)) this.#lookSoon(one, wait)
+    if (one.outs || one.until > Date.now() || one.told.cards.some(({ by }) => by)) this.#lookSoon(one, wait)
     else this.#stopOne(one.sharedId)
   }
 
@@ -260,8 +269,7 @@ export class QueueKeeper {
       Object.assign(one, { told: queue, isUntold: false })
       return true
     } catch (error) {
-      const isRefused = error instanceof NotJoinedError || (error instanceof ServerError && error.status >= 400 && error.status < 500)
-      if (isRefused && this.#followed.get(one.sharedId) === one) this.#stopOne(one.sharedId)
+      if (isNo(error) && this.#followed.get(one.sharedId) === one) this.#stopOne(one.sharedId)
       this.#log(`没能报上会话 ${one.sessionId} 的排队：${(error as Error).message}`)
       return false
     }
@@ -312,29 +320,56 @@ export class QueueKeeper {
    * by the owner themselves, was for the session before: Orca holds it until its owner says something in the new one, and
    * would put it in there. It is taken out once, however many look at that moment, and whoever wrote it has their words back.
    * What the owner typed in the chat stays, as it does in Orca. From then on it is told by itself until the server has heard
-   * it, also of a session that nobody followed.
+   * it, also of a session that nobody followed. Fails while it is not known of all of them; then it is tried again.
    */
   #left(which: Which & { chatId: string }, cards: OrcaCard[], before: Telling): Promise<Telling> {
     const one = this.#knownAs(which) ?? this.#begin(which, { asked: null, until: 0, told: before })
-    one.left ??= this.#takeOut(which, cards, before).catch((error) => {
+    const outs = one.outs ??= new Map()
+    one.left ??= this.#takeOut({ ...one, outs }, cards, before).catch((error) => {
       one.left = null
       throw error
     })
     return one.left
   }
 
-  async #takeOut({ sharedId, chatId }: Which & { chatId: string }, cards: OrcaCard[], before: Telling): Promise<Telling> {
-    // What came since it was told of last is only taken out where the server knows that it was brought there: it can be for the new session.
-    const unseen = cards.filter(({ messageId }) => !before.cards.some(({ id }) => id === messageId)).map(({ messageId }) => messageId)
-    const brought: string[] = unseen.length === 0 ? [] : await this.#team.link.call('POST', `/api/sessions/${sharedId}/queue/brought`, { ids: unseen }).then(({ ids }: { ids: string[] }) => ids, () => [])
-    const gone = await Promise.all([...before.cards, ...brought.map((id) => ({ id, by: null }))].map(async ({ id, by }): Promise<Gone> => {
-      const isFromPanel = by !== null || brought.includes(id) // a name that is told of is one of the team's
-      const isOut = isFromPanel && cards.some(({ messageId }) => messageId === id) && await this.#queue.remove(chatId, id).then(() => true, () => false)
-      if (isOut) return { id, fate: 'withdrawn', why: 'cleared' }
-      const fate = await this.#queue.fateOf(chatId, id).catch(() => 'missing' as const)
-      return { id, fate: fate === 'waits' ? 'missing' : fate }
-    }))
-    return { cards: [], paused: null, gone, cleared: true }
+  async #takeOut({ outs, ...one }: Followed & { outs: Map<string, Gone> }, cards: OrcaCard[], before: Telling): Promise<Telling> {
+    const isNew = ({ messageId }: OrcaCard) => !before.cards.some(({ id }) => id === messageId) && !outs.has(messageId)
+    const takeOut = (id: string, isFromPanel: boolean) => this.#takeOutOne({ ...one, outs }, id, isFromPanel && cards.some(({ messageId }) => messageId === id))
+    await Promise.all(before.cards.map(({ id, by }) => takeOut(id, by !== null))) // a name that is told of is one of the team's
+    // What came since it was told of last can be for the new session: the server knows what it has brought there itself.
+    const brought = await this.#broughtOf(one, cards.filter(isNew))
+    await Promise.all(brought.map((id) => takeOut(id, true)))
+    return { cards: [], paused: null, gone: [...outs.values()], cleared: true }
+  }
+
+  /** @param isToGo it stands there, and is from the panel */
+  async #takeOutOne({ chatId, sharedId, outs, failures }: Followed & { outs: Map<string, Gone> }, id: string, isToGo: boolean): Promise<void> {
+    if (outs.has(id)) return
+    const remove = () => this.#queue.remove(chatId, id)
+    const letGo = () => this.#queue.letGo(chatId, id, heldFor(sharedId)).catch(() => {})
+    const isOut = isToGo && await remove().catch(() => letGo().then(remove)).then(() => true, () => false)
+    if (isOut) return void outs.set(id, { id, fate: 'withdrawn', why: 'cleared' })
+    const fate = await this.#queue.fateOf(chatId, id).catch(() => 'missing' as const)
+    if (isToGo && fate === 'waits' && failures < TRIES) throw new Error(`排着的 ${id} 还没有撤下来`)
+    outs.set(id, { id, fate: fate === 'waits' ? 'missing' : fate })
+  }
+
+  /**
+   * Which of these the team has brought there. As long as the server cannot be asked, they are kept from going into the new
+   * session, as Orca keeps one that somebody is changing. Only what has a name in front can be the team's: whatever else
+   * waits there, its owner typed, and nothing holds it up.
+   */
+  async #broughtOf({ sharedId, chatId }: Pick<Followed, 'sharedId' | 'chatId'>, cards: OrcaCard[]): Promise<string[]> {
+    const maybe = cards.filter((card) => signatureOf(wordsOf(card)) !== null)
+    if (maybe.length === 0) return []
+    const brought: string[] = await this.#team.link.call('POST', `/api/sessions/${sharedId}/queue/brought`, { ids: maybe.map(({ messageId }) => messageId) }).then(({ ids }: { ids: string[] }) => ids, async (error: unknown) => {
+      if (isNo(error)) return [] // it does not have the session any more, or is one from before
+      await Promise.all(maybe.map((card) => this.#queue.hold(chatId, card, heldFor(sharedId)).catch(() => {})))
+      throw error
+    })
+    const others = maybe.filter(({ messageId }) => !brought.includes(messageId))
+    await Promise.all(others.map(({ messageId }) => this.#queue.letGo(chatId, messageId, heldFor(sharedId)).catch(() => {})))
+    return brought
   }
 
   /** Whether a name in front of a message is somebody's: whatever else stands there like one, its owner typed. */
@@ -370,6 +405,10 @@ export class QueueKeeper {
   }
 }
 
+/** The server has heard it, and does not want it: asking again changes nothing. */
+const isNo = (error: unknown): boolean => error instanceof NotJoinedError || (error instanceof ServerError && error.status >= 400 && error.status < 500)
+/** Under what this plugin holds a message in Orca's queue. */
+const heldFor = (sharedId: string) => `left-${sharedId}`
 const NOTHING_YET: Telling = { cards: [], paused: null, gone: [] }
 /** Whose name stands in front of a message, if it is somebody's in the team, and what follows; anything else in such brackets is a part of the words. */
 function signedBy(all: string, isInTeam: (name: string) => boolean): { name: string | null; words: string } {

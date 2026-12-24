@@ -3,6 +3,7 @@
  * the worker has answered. An answer that comes after a newer question was asked is dropped.
  */
 import type { Answer, Change, Failure, Job, Status, Way, Work } from '../protocol'
+import { isUnshared } from '../unshared'
 import { createAccountActs } from './accounts/acts'
 import type { SendsWith } from './logic/composer'
 import type { Asker } from './ask'
@@ -63,7 +64,7 @@ export function createActs(store: Store, asker: Asker, keeper: Keeper, unsent: U
   const reader = createReader({ store, asker, clock, tell, giveUp: (id) => sending.giveUp(id) })
   const sending = createSending({ store, asker, keeper: unsent, clock, reader, tell, begin, takeJob, readJobs, dismissJob })
   /** What waits to get into it. */
-  const queue = createQueueActs({ store, asker, clock, tell, giveBack: sending.giveBack })
+  const queue = createQueueActs({ store, asker, clock, tell, isInSight: sight.isInSight, giveBack: sending.giveBack })
 
   /** In the team. Who is not, sees neither list, whichever tab they were on: nothing of the team is on screen, and nothing is read anew. */
   const isIn = () => Boolean(get().status.value?.me)
@@ -166,10 +167,10 @@ export function createActs(store: Store, asker: Asker, keeper: Keeper, unsent: U
 
   async function join(): Promise<void> {
     const { server, name, whose, code, connect } = get().join
-    if (missing(get().join).length === 0) await enter(() => asker.ask('team.join', { server, name: whose || name, code, connect }))
+    if (missing(get().join).length === 0) await enter(() => asker.ask('team.join', { server, name: whose?.name ?? name, code, ...(whose && { as: whose.id }), connect }))
   }
 
-  /** Whether the login is theirs that turned out to be somebody's with another name than they gave: see `Status.unsure`. */
+  /** Whether the login is theirs that a code gives which is somebody's with another name than they gave: see `Status.unsure`. */
   const settleLogin = (isMine: boolean) => enter(() => asker.ask('team.settle', { isMine }))
 
   async function enter(ask: () => Promise<Answer<Status>>): Promise<void> {
@@ -177,7 +178,7 @@ export function createActs(store: Store, asker: Asker, keeper: Keeper, unsent: U
     set(({ join }) => ({ join: { ...join, busy: true, failure: null } }))
     const answer = await ask()
     if (stopped) return
-    set(({ join }) => ({ join: { ...join, busy: false, failure: answer.ok ? null : answer, ...(answer.ok && { code: '', pasted: '', whose: '' }) } }))
+    set(({ join }) => ({ join: { ...join, busy: false, failure: answer.ok ? null : answer, ...(answer.ok && { code: '', pasted: '', whose: null }) } }))
     if (!answer.ok) return
     takeStatus(answer.value)
     if (!answer.value.me) return
@@ -279,7 +280,11 @@ export function createActs(store: Store, asker: Asker, keeper: Keeper, unsent: U
 
   /** What it changed is read anew; what became of it is told on top, unless the place where it was begun is on screen and says so. */
   function ended(job: Job): void {
-    if (job.work.kind === 'say') return sending.saidEnded(job)
+    if (job.work.kind === 'say') {
+      // It can have been shared meanwhile: whoever tries again is to see with whom.
+      if (job.state === 'failed' && isUnshared(job.work.id)) void readMine()
+      return sending.saidEnded(job)
+    }
     if (job.work.kind === 'connect' && showsMine()) void readMine()
     if (job.work.kind === 'connect' && get().inSettings) void settings.readComputers()
     if (job.state === 'done') own.shared(job)
@@ -444,6 +449,7 @@ export function createActs(store: Store, asker: Asker, keeper: Keeper, unsent: U
   /** The panel is out of sight, or in sight again: then all of it is read, as nothing was meanwhile. */
   function sightChanged(): void {
     holdNotices()
+    queue.sightChanged()
     if (!sight.isInSight()) return reader.acts.lookedAway(true)
     set({ now: clock.now() })
     void readAll()

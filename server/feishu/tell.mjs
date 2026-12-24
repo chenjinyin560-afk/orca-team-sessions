@@ -35,9 +35,9 @@ class NotTold extends Error {
  *   wants it to be told. `about`: what stands over the lines, as the name of the iteration. `link`: where to see more
  * @typedef {{ text: string, link?: string }} Line plain words
  *
- * @param {{ records: ReturnType<typeof import('./bot/records.mjs').createRecords>, outbox: ReturnType<typeof import('./bot/outbox.mjs').createOutbox>, clientOf: (botId: string) => any }} server
+ * @param {{ records: ReturnType<typeof import('./bot/records.mjs').createRecords>, places: ReturnType<typeof import('./bot/places.mjs').createPlaces>, outbox: ReturnType<typeof import('./bot/outbox.mjs').createOutbox>, clientOf: (botId: string) => any }} server
  */
-export function createTell({ records, outbox, clientOf }) {
+export function createTell({ records, places, outbox, clientOf }) {
   /** Group and what it is about -> what waits to be said there, and when the last message about it went out. */
   const waiting = new Map()
   /** Group -> when messages went out within the last minute. */
@@ -48,7 +48,7 @@ export function createTell({ records, outbox, clientOf }) {
 
   /** The groups that something can be told in; of those, the one with this `chat`. @param {string} [chat] @returns {{ chat: string, name: string, people: number, bot: { id: string, name: string } }[]} */
   function groups(chat) {
-    return records.bots().filter(({ isOn }) => isOn).flatMap(({ id, name }) => records.placesOf(id).filter(({ kind, isExternal }) => kind === 'group' && !isExternal)
+    return records.bots().filter(({ isOn }) => isOn).flatMap(({ id, name }) => records.placesOf(id).filter(({ kind, isExternal }) => kind === 'group' && isExternal === false)
       .filter((place) => !chat || place.chatId === chat)
       .map((place) => ({ chat: place.chatId, name: place.name, people: place.people, bot: { id, name } })))
   }
@@ -97,14 +97,22 @@ export function createTell({ records, outbox, clientOf }) {
   async function sayOnce(user, chat, words, link, once) {
     try {
       const bot = speaker(chat)
-      const { name, isExternal } = records.group(bot.id, chat)
-      if (isExternal) throw new NotTold('external', '这个群里有公司外面的人，机器人不在那里说')
+      const { name } = await inside(bot, chat)
       const whole = `${user.name}：${words}`
       await outbox.say({ botId: bot.id, chatId: chat }, note(link ? `${whole}\n[打开链接](${link})` : whole), { once, text: whole }).catch(notSent)
       return { name }
     } catch (error) {
       throw error instanceof NotTold ? new Refusal(409, error.code, error.message) : error
     }
+  }
+
+  /** The group, as long as nobody of another company reads what is said there. */
+  async function inside(bot, chat) {
+    const place = await places.lookAgain(records.group(bot.id, chat))
+    if (!place) throw new NotTold('not_in_group', '机器人不在这个群里。在飞书里把它拉进去')
+    if (place.isExternal) throw new NotTold('external', '这个群里有公司外面的人，机器人不在那里说')
+    if (place.isExternal === null) throw new NotTold('not_sent', '没有发出去：现在问不到这个群里有没有公司外面的人，过一会儿再试')
+    return place
   }
 
   function notSent({ kind, message }) {
@@ -139,6 +147,7 @@ export function createTell({ records, outbox, clientOf }) {
 
   async function bring(target, lines) {
     const bot = speaker(target.chat)
+    await inside(bot, target.chat)
     const shown = lines.slice(0, MOST_LINES).map(({ text, link }) => (isAddress(link) ? `[${plainly(text)}](${link})` : plainly(text)))
     const left = lines.length - shown.length
     const words = [`**${plainly(target.about)} · ${clockWords(now(), now())}**`, ...shown, ...(left > 0 ? [`还有 ${left} 条`] : []), ...(isAddress(target.link) ? [`[在飞书项目里看](${target.link})`] : [])]

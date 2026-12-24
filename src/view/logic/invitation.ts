@@ -25,12 +25,12 @@ export function invitationIn(text: string): { server: string; code: string } | n
 /** A code without the address that it is for: nobody but whoever pasted it can say which that is. */
 export const codeAlone = (text: string): string | null => (CODE_ALONE.test(text.trim()) ? text.trim() : null)
 
-/** `isApart`: the address and the code are asked for each by itself. `whose`: the name of whose login the code gives, as the server says: they need to give none. */
-export type Filled = { server: string; name: string; code: string; whose?: string; isApart?: boolean }
+/** `isApart`: the address and the code are asked for each by itself. `whose`: whose login the code gives, as the server says: they need to give no name. */
+export type Filled = { server: string; name: string; code: string; whose?: { id: string; name: string } | null; isApart?: boolean }
 export type Field = 'link' | 'server' | 'name' | 'code'
 
 /** The fields that are empty still, in their order. */
-export function missing({ server, name, code, whose = '', isApart = true }: Filled): { key: Field; label: string }[] {
+export function missing({ server, name, code, whose = null, isApart = true }: Filled): { key: Field; label: string }[] {
   const [hasServer, hasCode] = [server.trim() !== '', code.trim() !== '']
   return [
     ...(isApart ? [!hasServer && { key: 'server', label: SERVER_FIELD }] : [!(hasServer && hasCode) && { key: 'link', label: LINK_FIELD }]),

@@ -19,10 +19,11 @@ import { extractAccountIdentity, identityRedactionPatterns } from './vendor/clau
  * 3: private keys without their last line and those of PGP; passwords in commands that go on in the next line;
  *    arguments of tools that are named like request headers, and passwords that are numbers; passwords said
  *    without a colon, after `sshpass -p` and `docker login -p`; keys of Amazon for some hours, OpenRouter and Stripe;
- *    folders right before Chinese punctuation, and the account's address where it was said before the file told it;
- *    all of a password in quotes, also with blanks or a quote in it, and in quotes that stand in a text in quotes.
+ *    folders right before Chinese punctuation, and the account's address where it was said before the file told it.
+ * 4: all of a password in quotes, also with blanks or a quote in it, and in quotes that stand in a text in quotes; and
+ *    the keys that Claude, Codex and every other agent keep in files of their own, wherever those are.
  */
-export const CLEANING = 3
+export const CLEANING = 4
 
 /** What people here paste that the borrowed rules do not know. A `$NAME` or `{…}` is a reference, not a value. */
 const REFERENCE = String.raw`[$({<\[]`

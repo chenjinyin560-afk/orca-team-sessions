@@ -51,7 +51,7 @@ export default function activate(given: OrcaWorkerApi): void {
   word = new OrcaWord(orcaSessions, here)
   const opener = new SessionOpener(orca, orcaSessions)
   const computers = new Computers(orca, here, orcaSessions, opener)
-  const waiting = new WaitingMessages(orca, here, (work, failure) => going.cameBack(work, failure), (own, ids) => fatesInOwn(here, queues, own, ids))
+  const waiting = new WaitingMessages(orca, here, (...one) => going.cameBack(...one), (own, ids) => fatesInOwn(here, queues, own, ids))
   const copies = noteCopies({ orca, team: here, finder: new SessionFinder({ orca, sessions: orcaSessions, chats }) }, () => here.tell({ what: 'page', page: 'session-circle', about: 'done' }))
   const going = jobs = new Jobs(orca, workOf(here, computers, waiting, { copies, hand: (what) => hands.hand(what) }), () => here.tell({ what: 'jobs' }))
   const queues = new QueueKeeper({

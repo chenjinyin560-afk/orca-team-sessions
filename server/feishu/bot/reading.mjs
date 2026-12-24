@@ -71,8 +71,8 @@ export function messageIn({ message, sender, tenant_key: company }) {
 }
 
 /** A press on a button of a card. `said`: what was written into the field beside it. */
-export function pressIn({ operator, action, context, open_message_id: messageId, open_chat_id: chatId }) {
+export function pressIn({ event_id: id, operator, action, context, open_message_id: messageId, open_chat_id: chatId }) {
   const value = typeof action?.value === 'string' ? parsed(action.value) : action?.value
   if (!operator?.open_id || !value?.do) return null
-  return { openId: operator.open_id, value, said: String(action.form_value?.said ?? '').trim(), messageId: context?.open_message_id ?? messageId ?? null, chatId: context?.open_chat_id ?? chatId ?? null }
+  return { id: String(id ?? ''), openId: operator.open_id, value, said: String(action.form_value?.said ?? '').trim(), messageId: context?.open_message_id ?? messageId ?? null, chatId: context?.open_chat_id ?? chatId ?? null }
 }

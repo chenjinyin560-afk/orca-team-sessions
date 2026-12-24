@@ -19,7 +19,7 @@ test('Ctrl+F, on a Mac Cmd+F, is to find something; PageUp and PageDown alone tu
 })
 
 test('up in the empty box goes back through what one said, down comes forward again, and typing ends that', () => {
-  const said = ['一', '二', '三']
+  const said = ['一', '二', '三'].map((text) => ({ text }))
   let [draft, now] = ['', null as Recalled | null]
   const press = (which: 'ArrowUp' | 'ArrowDown') => {
     const found = recall(said, draft, now, which)
@@ -43,6 +43,6 @@ test('in words of several lines an arrow key moves the caret first', () => {
 test('one’s own are what one sent from the panel, in one’s own session also what one typed there; the same twice in a row is one', () => {
   const turn = (text: string, by?: string, from: GivenTurn['from'] = 'person'): GivenTurn => ({ id: text, from, at: 1, text, steps: [], ...(by && { by: { id: by, name: by } }) })
   const turns = [turn('主人打的'), turn('自动的', undefined, 'program'), turn('别人发的', 'cat'), turn('我发的', 'ann'), turn('我发的', 'ann')]
-  assert.deepEqual(saidBy('ann', false, turns, ['路上的']), ['我发的', '路上的'])
-  assert.deepEqual(saidBy('ann', true, turns, []), ['主人打的', '我发的'])
+  const texts = (isOwner: boolean, outgoing: string[] = []) => saidBy('ann', isOwner, turns, outgoing).map(({ text }) => text)
+  assert.deepEqual([texts(false, ['路上的']), texts(true)], [['我发的', '路上的'], ['主人打的', '我发的']])
 })

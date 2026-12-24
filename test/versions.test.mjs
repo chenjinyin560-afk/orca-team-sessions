@@ -258,7 +258,7 @@ test('the released plugin is not told of a Codex session and its program is refu
   appendLines(file, w.starts(), w.says('u2', '丙'), w.ends())
   await sleep(6_500) // it looks around every five seconds
   assert.equal(await texts(ann, sharedId), '甲,乙')
-  assert.deepEqual(await ann.ask('sessions.list', { everyAgent: true }), { sessions: [], agents: ['claude'], others: { codex: { kind: 'old_server' } }, codex: { kind: 'old_server' } })
+  assert.deepEqual(await ann.ask('sessions.list', { everyAgent: true }), { sessions: [], agents: ['claude'], others: { codex: { kind: 'old_server' } }, codex: { kind: 'old_server' }, alsoHere: [] })
   await assert.rejects(share(), /团队服务器更新以后才能共享 Codex 的会话/)
 
   await server.run({ code: HERE, gives: HERE })
@@ -282,7 +282,7 @@ test('the newest released server says what it can do, and knows no other agent: 
   appendLines(file, w.starts(), w.says('u2', '丙'), w.ends())
   await sleep(6_500) // it looks around every five seconds
   assert.equal(await texts(ann, sharedId), '甲,乙')
-  assert.deepEqual(await ann.ask('sessions.list', { everyAgent: true }), { sessions: [], agents: ['claude'], others: { codex: { kind: 'old_server' } }, codex: { kind: 'old_server' } })
+  assert.deepEqual(await ann.ask('sessions.list', { everyAgent: true }), { sessions: [], agents: ['claude'], others: { codex: { kind: 'old_server' } }, codex: { kind: 'old_server' }, alsoHere: [] })
   await assert.rejects(share(), /团队服务器更新以后才能共享 Codex 的会话/)
 
   await server.run({ code: HERE, gives: HERE })

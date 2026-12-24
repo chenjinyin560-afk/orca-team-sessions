@@ -63,6 +63,8 @@ export type Rec = {
   /** Only as “我的” lists it: a bot of Orca's ran it, or another program, and no person. */
   byBot?: boolean
   byProgram?: boolean
+  /** See `ListedSession`. */
+  hasTwin?: boolean
 }
 
 export type Records = Record<string, Rec>
@@ -75,10 +77,10 @@ export const keysOf = (recs: Rec[]): string[] => recs.map(({ key }) => key)
 
 /**
  * No computer is in it: the server goes by one of its owner's computers at a time, and that one changes. `id` is the name
- * that the session has on the server, shared or not: its agent is in it, as two agents may use the same name. `awayOn`:
- * only of one that is on no server and on another computer than this, that computer: see own-keys.ts.
+ * that the session has on the server, shared or not: its agent is in it, as two agents may use the same name. `onlyOn`:
+ * only of one that is not the one on the server, its computer: see own-keys.ts.
  */
-export const keyOfOwn = (ownerId: string, id: string, awayOn: string | null = null) => `${ownerId}/${id}${awayOn === null ? '' : `${ON}${awayOn}`}`
+export const keyOfOwn = (ownerId: string, id: string, onlyOn: string | null = null) => `${ownerId}/${id}${onlyOn === null ? '' : `${ON}${onlyOn}`}`
 const ON = ' @'
 /** The key of one's own session without its computer, which is the one that it has on the server. */
 export const sharedKeyOf = (key: string) => key.split(ON)[0]
@@ -108,12 +110,12 @@ export function fromServer(session: Session): Rec {
  * that is not there any more, what was known of that is over.
  */
 export function fromOwn(session: ListedSession, me: { id: string; name: string }): Rec {
-  const { id, hostId, agent, title, state, lastState, disconnected = false, updatedAt, project = '', branch = '', sharedId, visibility, role, grants, envMissing = false, collected, preview, doing, messages, model, composer, workspaceId, workspace, here, byBot = false, byProgram, inChat, ownId, isAt, waitsFrom } = session
+  const { id, hostId, agent, title, state, lastState, disconnected = false, updatedAt, project = '', branch = '', sharedId, visibility, role, grants, envMissing = false, collected, preview, doing, messages, model, composer, workspaceId, workspace, here, byBot = false, byProgram, inChat, ownId, isAt, waitsFrom, hasTwin = false } = session
   // Of one that is on no server and waits, the list of 待办 alone knows for what: that 我的 does not say it, changes nothing.
   const step = doing ?? (sharedId === null && state === 'waiting' ? undefined : null)
   return {
-    key: keyOfOwn(me.id, id, session.awayOn), id: sharedId, ownId, own: hostId ? { hostId, id } : null, agent, title, owner: me.name, ownerId: me.id, mine: true, ownerLeft: false, project, branch,
-    state, lastState, disconnected, updatedAt, visibility, role, grants, canOpen: Boolean(sharedId ?? ownId), canEdit: Boolean(sharedId), preview, doing: step, messages, model, envMissing, collected, composer, workspaceId, workspace, here, byBot, byProgram, inChat: inChat ?? null, isAt, waitsFrom
+    key: keyOfOwn(me.id, id, session.onlyOn), id: sharedId, ownId, own: hostId ? { hostId, id } : null, agent, title, owner: me.name, ownerId: me.id, mine: true, ownerLeft: false, project, branch,
+    state, lastState, disconnected, updatedAt, visibility, role, grants, canOpen: Boolean(sharedId ?? ownId), canEdit: Boolean(sharedId), preview, doing: step, messages, model, envMissing, collected, composer, workspaceId, workspace, here, byBot, byProgram, inChat: inChat ?? null, isAt, waitsFrom, hasTwin
   }
 }
 

@@ -3,7 +3,8 @@
  * a file of its own in `bot/`; here they are put together. What it is given and gives, `blocks.mjs` says.
  *
  * The way of a question: `connection.mjs` hears it, `questions.mjs` says where it goes, `bringing.mjs` brings it there,
- * `turns.mjs` finds the answer in a session, `answers.mjs` brings that back, `outbox.mjs` is the last before Feishu.
+ * `turns.mjs` finds the answer in a session, `answers.mjs` brings that back, `outbox.mjs` is the last before Feishu. Whether
+ * it may still be answered there, `standing.mjs` says at each of these.
  */
 import path from 'node:path'
 import { every } from '../clock.mjs'
@@ -13,8 +14,9 @@ import { createAnswers } from './bot/answers.mjs'
 import { createApprovals } from './bot/approvals.mjs'
 import { createBots, greeting } from './bot/bots.mjs'
 import { createBringing } from './bot/bringing.mjs'
-import { createChoosing } from './bot/choosing.mjs'
 import { note } from './bot/cards.mjs'
+import { createChoosing } from './bot/choosing.mjs'
+import { askKey, createConsents } from './bot/consents.mjs'
 import { createCopies } from './bot/copies.mjs'
 import { createBotListing } from './bot/listing.mjs'
 import { createOutbox } from './bot/outbox.mjs'
@@ -27,6 +29,7 @@ import { createRecords } from './bot/records.mjs'
 import { botRoutes } from './bot/routes.mjs'
 import { createRules } from './bot/rules.mjs'
 import { createLock } from './bot/secrets.mjs'
+import { createStanding, createSweep } from './bot/standing.mjs'
 import { createTurns } from './bot/turns.mjs'
 import { SAYS } from './bot/words.mjs'
 import { createWrongs } from './bot/wrongs.mjs'
@@ -44,7 +47,7 @@ const TELLS = 1_500
  * @returns {import('../blocks.mjs').Begun & Pick<ReturnType<typeof createTell>, 'tell' | 'groups'>}
  */
 export function bot(needs) {
-  const { store, live, tell, send, noteDeed, log, isOn, inbox, tickets = createTickets(needs), api = createFeishuApi({ log }) } = needs
+  const { store, live, tell, send, fateOf, followQueue, noteDeed, log, isOn, inbox, tickets = createTickets(needs), api = createFeishuApi({ log }) } = needs
   const changed = soon(() => tell(store.listUsers().map(({ id }) => id), 'feishu.bot.changed'))
   const records = createRecords(store, changed)
   /** What waits for a member is kept until they are there; the rows for it in the panel come from the questions themselves (`listing.todo`). */
@@ -55,11 +58,14 @@ export function bot(needs) {
     hear: (one, type, event) => (isOn() ? hear(one, type, event) : undefined),
     onOnline(one) {
       bringing.sayUnsaid(one.id)
+      questions.takeLeft(one)
+      wrongs.bringLeft(one)
+      askMaker(one)
       people.findAll(one)
       void places.refresh(one).catch(({ message }) => log(`没能读到机器人在哪些群里：${message}`))
     },
     onMade(one) {
-      greet(one)
+      askMaker(one)
       people.findAll(one)
     }
   })
@@ -67,7 +73,8 @@ export function bot(needs) {
   const answerers = createAnswerers(store)
   const rules = createRules({ store, records })
   const people = createPeople({
-    store, records, clientOf, onKnown, notes, changed, log, sayTo: (botId, openId, message, once) => outbox.say({ botId, openId }, message, { once }),
+    store, records, clientOf, onKnown, onMaker: greet, notes, changed, log, sayTo: (botId, openId, message, once) => outbox.say({ botId, openId }, message, { once }),
+    sayInstead: (botId, { chatId, messageId }, message) => void outbox.quietly(() => outbox.change(botId, chatId, messageId, message)),
     /** What was chosen for their private chat is kept for when they are back; not where the chat was somebody else's. */
     onUnknown(botId, userId, isSomebodyElse) {
       const place = records.ownOfUser(botId, userId)
@@ -77,15 +84,18 @@ export function bot(needs) {
   const outbox = createOutbox({ records, clientOf, log, onGone: (botId, chatId) => places.removed(botId, chatId) })
   const sayIn = (place, words) => outbox.quietly(() => outbox.say({ botId: place.botId, chatId: place.chatId, openId: place.openId ?? (place.userId && people.linkedOpenId(place.botId, place.userId)) }, note(words), { text: words }))
   const places = createPlaces({ store, records, rules, answerers, tell, clientOf, say: sayIn, noteDeed, log })
-  const answers = createAnswers({ records, answerers, outbox, clientOf, log })
-  const bringing = createBringing({ live, send, records, rules, answerers, places, people, answers, copies: createCopies({ live, records }), ownersOrca: createOwnersOrca({ live, records }), log })
-  const wrongs = createWrongs({ records, answers, people, outbox, notes })
+  const standing = createStanding({ store, records, answerers, places })
+  const answers = createAnswers({ records, answerers, outbox, standing, clientOf, log })
+  const sweep = createSweep({ records, standing, answers, onEnded: (ask) => notes.done(askKey(ask)) })
+  const bringing = createBringing({ live, send, records, standing, rules, answerers, places, people, answers, copies: createCopies({ live, records }), ownersOrca: createOwnersOrca({ live, records }), log })
+  const wrongs = createWrongs({ records, answers, people, outbox, standing, log, notes })
   const choosing = createChoosing({ store, records, rules, answerers, places, people, bringing, tickets, outbox })
-  const questions = createQuestions({ store, records, rules, answerers, places, people, choosing, answers, bringing, wrongs, tickets, outbox, clientOf, notes, onHeard: bots.heardOne })
+  const consents = createConsents({ store, records, rules, answerers, places, standing, people, answers, bringing, outbox, notes })
+  const questions = createQuestions({ store, records, rules, answerers, places, people, choosing, consents, answers, bringing, wrongs, tickets, outbox, clientOf, onHeard: bots.heardOne, log })
   const approvals = createApprovals({ store, live, records, outbox, clientOf, log })
-  const presses = createPresses({ store, records, people, answers, questions, choosing, bringing, wrongs, approvals, log })
-  const turns = createTurns({ store, records, onProgress: answers.progress, onAnswer: answers.finish, onNone: bringing.noAnswer })
-  const telling = createTell({ records, outbox, clientOf })
+  const presses = createPresses({ store, records, people, answers, outbox, consents, choosing, bringing, wrongs, approvals, log })
+  const turns = createTurns({ store, records, onProgress: answers.progress, onAnswer: answers.finish, onNone: bringing.noAnswer, fateOf, followQueue })
+  const telling = createTell({ records, places, outbox, clientOf })
   const known = projectTables((schema) => store.tables(schema))
   const toldIn = () => known.subsOn().filter(({ kind }) => kind === 'group').map(({ chat, iteration }) => ({ chat, iteration }))
   const listing = createBotListing({ store, records, rules, answerers, people, choosing, bots, api, toldIn })
@@ -95,17 +105,18 @@ export function bot(needs) {
     every(LOOKS, resting('看有没有答案', () => {
       bots.keep(isOn())
       people.signIns.keep()
+      sweep()
       bringing.lookForLine()
       turns.look()
     })),
     every(MINDS, resting('看有没有等着的', () => {
-      for (const look of [places.watch, bringing.lookForLater, questions.lookForConsents, answers.bringUnsent, approvals.look, telling.bringWaiting]) look()
+      for (const look of [places.watch, bringing.lookForLater, consents.lookFor, answers.bringUnsent, approvals.look, telling.bringWaiting]) look()
     })),
     every(TIDIES, resting('清理旧的', records.forgetOld))
   ]
 
   return {
-    routes: botRoutes({ records, rules, answerers, places, people, bots, questions, bringing, wrongs, listing, telling, noteDeed, introduce: (place, words) => void sayIn(place, words) }),
+    routes: botRoutes({ records, rules, answerers, places, people, bots, consents, bringing, wrongs, listing, telling, noteDeed, introduce: (place, words) => void sayIn(place, words) }),
     left: records.forgetMember,
     stop() {
       for (const stop of stops) stop()
@@ -117,7 +128,7 @@ export function bot(needs) {
   /** What Feishu says that happened. What is answered at once is only a press on a card; the rest goes on by itself. */
   function hear(one, type, event) {
     if (type === 'card.action.trigger') return presses.press(one, event)
-    if (type === 'im.message.receive_v1') void questions.take(one, event).catch((error) => log(`飞书里的一句话没有处理成：${error.stack}`))
+    if (type === 'im.message.receive_v1') questions.take(one, event)
     if (type === 'im.chat.member.bot.added_v1' && event.chat_id) places.group(one, String(event.chat_id), String(event.name ?? ''))
     if (type === 'im.chat.member.bot.deleted_v1' && event.chat_id) places.removed(one.id, String(event.chat_id))
     return undefined
@@ -128,6 +139,10 @@ export function bot(needs) {
     places.claim(one.id, openId, user.id)
     const place = places.own({ botId: one.id, openId, user }, chatId)
     if (!places.answererAt(place)) choosing.askToChoose(place, SAYS.notYet)
+  }
+
+  function askMaker(one) {
+    void people.askMaker(one).catch(({ message }) => log(`没能弄清在飞书里点同意的是谁：${message}`))
   }
 
   /** To whoever has made a bot: whom it takes them for, and that they can choose who answers them there. */

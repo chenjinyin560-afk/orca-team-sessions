@@ -4,6 +4,7 @@
  * asked in the group. The computer that the session is on makes the copy, for one question each time, and throws it away
  * (`host/feishu/read-only.mjs`); how surely it cannot change anything depends on the agent, see `readOnlyWay` in rules.mjs.
  */
+import { quotable } from '../../../host/quotable.mjs'
 import { SAYS, whyFor } from './words.mjs'
 
 /** To read all of a long session and look something up takes a while. */
@@ -23,7 +24,7 @@ export function createCopies({ live, records }) {
    *   from before it could do this, and else with words for whoever asked
    */
   async function askCopy(ask, session, name, mayStart) {
-    const recent = records.lastAnswered(ask.placeId, session.id, ask.threadId, RECENT).map(({ name: who, words, answer }) => ({ who, words, answer: answer.slice(0, 1_500) }))
+    const recent = records.lastAnswered(ask.placeId, session.id, ask.threadId, RECENT).map(({ name: who, words, answer }) => ({ who: quotable(who), words: quotable(words), answer: quotable(answer.slice(0, 1_500)) }))
     try {
       const said = await live.call(`host:${session.hostId}`, 'feishu.answer', { sessionId: session.sourceId, from: name, text: ask.brought, recent }, { timeout: LIMIT, mayStart, words: WORDS })
       const text = String(said?.text ?? '').trim().slice(0, MOST_ANSWER)

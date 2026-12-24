@@ -19,11 +19,11 @@ export function createJoiningActs({ get, set }: Store, asker: Asker) {
     const mine = ++newest
     const found = invitationIn(pasted)
     const [before, code] = [get().status.value?.before?.server, codeAlone(pasted)]
-    change({ pasted, whose: '', failure: null, code: '', ...(found ?? (before && code && { server: before, code })) })
+    change({ pasted, whose: null, failure: null, code: '', ...(found ?? (before && code && { server: before, code })) })
     if (!found || isUnencrypted(found.server)) return
     const answer = await asker.ask('team.checkCode', found)
     // Why it says nothing, or cannot be reached, is told once they join.
-    if (mine === newest && answer.ok) change({ whose: answer.value ?? '' })
+    if (mine === newest && answer.ok) change({ whose: answer.value })
   }
 
   return {
@@ -31,7 +31,7 @@ export function createJoiningActs({ get, set }: Store, asker: Asker) {
     /** The address and the code each by itself, or both in one again. */
     fillApart(isApart: boolean): void {
       newest++
-      change({ isApart, whose: '', failure: null, pasted: '', code: '' })
+      change({ isApart, whose: null, failure: null, pasted: '', code: '' })
     }
   }
 }

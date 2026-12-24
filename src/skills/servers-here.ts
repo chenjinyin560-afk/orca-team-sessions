@@ -3,26 +3,32 @@
  * towards the team. What is shared of one is a card without any key (host/mcp/card.mjs); a colleague's is put into Orca's
  * list, or into the files of the agents where Orca has none, or is given to its owner to paste.
  *
- * Nothing is started by looking. A server is started once when somebody shares it, installs it, or has it checked.
+ * Nothing is started by looking, and nobody is asked anything over the network. A server is started once when somebody
+ * installs it, or presses for it to be tried and has seen what that starts.
  */
-import { type Card, cardFrom, cardOf, filledIn, isSecret, lacking, lineOf, markOfCard, type McpServer, whyNotShared } from '../../host/mcp/card.mjs'
+import { markOfServer } from '../../host/mcp/agent-files.mjs'
+import { type Card, cardFrom, cardOf, filledIn, isSameTarget, isSecret, lacking, lineOf, markOfCard, type McpServer, startOf, whyNotShared } from '../../host/mcp/card.mjs'
+import { isUnfitHere } from '../../host/mcp/on-windows.mjs'
 import { isVersion, packageOf, withVersion } from '../../host/mcp/package-of.mjs'
-import { versionToShare } from '../../host/mcp/pin.mjs'
+import { newestVersion, versionHere } from '../../host/mcp/pin.mjs'
 import { seal } from '../../host/mcp/sealed.mjs'
 import { findServers } from '../../host/mcp/servers.mjs'
 import { tryServer } from '../../host/mcp/try.mjs'
+import { mayBePut, triedWords } from '../../host/mcp/tried-words.mjs'
 import type { SkillsComputer } from '../../host/skills/computer.mjs'
 import type { How as HowThere, InstalledServer } from '../../host/skills/notes.mjs'
 import { agentOf } from '../agents'
 import { mayBeDone } from '../team'
 import type { InOrca, OrcaServers } from './orca-servers'
-import type { How, InstalledNow, Key, LocalServer, OnComputer, OwnCard, PutIn, Rest, ShareServer, Suggestion, TeamServer, Tried } from './protocol'
+import type { How, InstalledNow, LocalServer, NameTaken, OnComputer, OwnCard, PutIn, Rest, ServerChanges, ShareServer, Suggestion, TeamServer, Tried } from './protocol'
 import { chosen, forAll, linesOf, type Reach, type There, whereWords } from './reach'
 import type { Project } from './skills-here'
 import type { ServerThere, SharedSkills } from './shared'
 
 /** One on this computer with all that is known of it. It has keys in it, and does not leave the worker. */
 type Known = { key: string; name: string; server: McpServer; agents: string[]; files: string[]; inOrca: InOrca | null; odd?: string; project?: string; folder?: string; isOff: boolean }
+/** Of so many servers it is kept how it went to try them. */
+const MOST_TRIED = 100
 /** What the two have in common that makes them the same server, whatever is kept beside it: a version that is not fixed counts as the one that was shared. */
 const sameAs = ({ type, command, args, url, keys }: Card) => JSON.stringify([type, command, args, url, keys.map(({ name }) => name).sort()])
 
@@ -73,7 +79,7 @@ export class ServersHere {
     const [{ known, accounts, ofPlugins }, there, { own }, notes, everywhere, workspaces] = await Promise.all([this.#find(), this.#shared.servers(), this.#shared.read(), this.#here.notes.read(), this.#reach.everywhere(), this.#reach.workspaces()])
     // What cannot be handed on, and nobody can do anything about here, stands with the rest.
     const [found, odd] = [known.filter((one) => !one.odd || one.inOrca), known.filter((one) => one.odd && !one.inOrca)]
-    const local = found.map((one) => this.#standing(one, there, everywhere, own.filter(({ kind }) => kind === 'mcp')))
+    const local = found.map((one) => ({ ...this.#standing(one, there, everywhere, own.filter(({ kind }) => kind === 'mcp')), last: notes.tried[one.key] }))
     const isListed = new Set(local.map(({ id }) => id))
     const elsewhere = there.filter(({ id, state }) => state !== 'withdrawn' && !isListed.has(id)).flatMap((one): LocalServer[] => {
       const lines = linesOf(one.id, everywhere)
@@ -104,7 +110,7 @@ export class ServersHere {
     if (noted) {
       const shared = there.find(({ id }) => id === noted.id)
       const lines = linesOf(noted.id, everywhere)
-      return { ...one, ...(shared && ofShared(shared)), line: one.line, id: noted.id, group: 'team', by: shared ? { id: shared.ownerId, name: shared.owner } : noted.by, state: shared ? stateOf(shared, everywhere) : 'stopped', where: whereWords(lines), lines }
+      return { ...one, ...(shared && ofShared(shared)), line: one.line, id: noted.id, hasOwn: Boolean(noted.aside), group: 'team', by: shared ? { id: shared.ownerId, name: shared.owner } : noted.by, state: shared ? stateOf(shared, everywhere) : 'stopped', where: whereWords(lines), lines }
     }
     const lacks = whyNotShared(server)
     if (lacks) return { ...one, state: 'lacks', ...lacks, fix: card.type === 'address' ? 'address' : 'package' }
@@ -123,7 +129,7 @@ export class ServersHere {
 
   async #byKey(key: string): Promise<Known> {
     const found = this.#known.find((one) => one.key === key) ?? (await this.#find()).known.find((one) => one.key === key)
-    if (!found) throw new Error('没有找到这个外部工具，它可能刚刚被移走了')
+    if (!found) throw new Error('没有找到这个 MCP，它可能刚刚被移走了')
     return found
   }
 
@@ -146,7 +152,7 @@ export class ServersHere {
     if ('url' in known.server) return { known, server: address === undefined ? known.server : { ...known.server, url: address.trim() }, version: null, about: '' }
     const found = packageOf(known.server)
     if (version !== undefined && found && !isVersion(found.source, version)) throw new Error('这不像一个版本号，例如 1.4.2')
-    const told = version === undefined ? await versionToShare(known.server) : { version, from: 'fixed' as const, about: '' }
+    const told = version === undefined ? await versionHere(known.server) : { version, from: 'fixed' as const, about: '' }
     const server = told ? { ...withVersion(known.server, told.version), env: known.server.env } : known.server
     return { known, server, version: told && { version: told.version, from: told.from }, about: told?.about ?? '' }
   }
@@ -160,10 +166,22 @@ export class ServersHere {
     return { card: { ...card, keys }, line: lineOf(card), about: mine?.about || about, open, version: told, needsVersion: card.type === 'command' && !packageOf(server)?.isFixed, isWritten: known.files.length > 0 }
   }
 
-  /** Orca keeps the keys of its own servers to itself, so such a one is checked by Orca. */
-  async tryOwn(key: string, version?: string, address?: string): Promise<Tried> {
-    const { known, server } = await this.#fixed(key, version, address)
-    return known.inOrca && known.files.length === 0 ? this.#orca.check(known.inOrca.id) : tryServer(server)
+  /**
+   * Starts one of this person's own, or goes to its address: just as it is here, or, with `version`, as it is to be shared.
+   * Orca keeps the keys of its own servers to itself, so such a one is checked by Orca.
+   */
+  async tryOwn(key: string, version?: string): Promise<Tried> {
+    const { known, server } = version === undefined ? await this.#byKey(key).then((one) => ({ known: one, server: one.server })) : await this.#fixed(key, version)
+    const tried: Tried = known.inOrca && known.files.length === 0 ? await this.#orca.check(known.inOrca.id) : await tryServer(server)
+    const { text, isGood } = triedWords(tried)
+    await this.#here.notes.change((notes) => { notes.tried = Object.fromEntries([[key, { at: Date.now(), text, isGood }], ...Object.entries(notes.tried).filter(([one]) => one !== key)].slice(0, MOST_TRIED)) })
+    return tried
+  }
+
+  /** Asks where the package is from. */
+  async newest(key: string): Promise<{ version: string; about: string } | null> {
+    const { server } = await this.#byKey(key)
+    return 'url' in server ? null : newestVersion(server)
   }
 
   async share({ key, version, address, hows, open, about, tried, login, note = '', why = '' }: ShareServer): Promise<PutIn> {
@@ -182,7 +200,7 @@ export class ServersHere {
   /** As it was shared, and looked at once more: it came over the server, and names what is started here. */
   async #shown(id: string, fingerprint?: string): Promise<{ shared: ServerThere; card: Card }> {
     const shared = await this.#shared.find(id)
-    if (shared.kind !== 'mcp') throw new Error('这不是一个外部工具')
+    if (shared.kind !== 'mcp') throw new Error('这不是一个 MCP')
     const card = cardFrom(shared.card)
     if (markOfCard(card) !== shared.fingerprint || (fingerprint !== undefined && fingerprint !== shared.fingerprint)) throw new Error('你看的时候和现在不一样了，再看一眼')
     return { shared, card }
@@ -192,52 +210,102 @@ export class ServersHere {
     return (await this.#here.notes.read()).servers.find((one) => one.id === id && one.server === this.#shared.server)
   }
 
-  async changes(id: string): Promise<{ before: string; line: string; from: number; newKeys: Key[]; notes: { version: number; note: string }[] }> {
-    const { card } = await this.#shown(id)
-    const noted = await this.#noted(id) ?? (await this.#reach.everywhere()).flatMap((one) => one.servers).find((one) => one.id === id)
-    if (!noted) throw new Error('你的电脑上没有它，直接添加就行')
-    const here = (await this.#find()).known.find((one) => one.name === noted.name)
-    const notes = await this.#shared.call('GET', `/${id}/notes?since=${noted.version}`)
-    return { before: here ? lineOf(cardOf(here.server).card) : '', line: lineOf(card), from: noted.version, newKeys: card.keys.filter((key) => !isKept(key, noted)), notes }
+  /** What another version would change, on each computer against what is there now. `isSame`: nothing of what it does; `newKeys`: what has to be filled in, on one of them at least. */
+  async changes(id: string): Promise<ServerChanges> {
+    const { shared, card } = await this.#shown(id)
+    const [having, there] = await Promise.all([this.#reach.having(id), this.#reach.everywhere()])
+    if (having.length === 0) throw new Error('你的电脑上没有它，直接添加就行')
+    const on = (await Promise.all(having.map(async (reached) => {
+      const noted = there.find(({ place }) => place === reached.place)!.servers.filter((one) => one.id === id)
+      const inFiles = await this.#reach.do(reached, 'compareServer', { id, card }, (computer) => computer.compareServer({ id, card }))
+      const others = await Promise.all(noted.filter(({ way }) => way !== 'files').map((one) => this.#comparedInOrca(one, card)))
+      return [...inFiles, ...others].map((one) => ({ ...one, computer: reached.name }))
+    }))).flat()
+    const from = Math.min(...there.flatMap(({ servers }) => servers.filter((one) => one.id === id).map(({ version }) => version)))
+    const notes = await this.#shared.call('GET', `/${id}/notes?since=${from}`)
+    return {
+      from, line: lineOf(card), isSame: on.every(({ isSame }) => isSame) && from <= shared.version, newKeys: card.keys.filter(({ name }) => on.some(({ kept }) => !kept.includes(name))),
+      on: on.map(({ computer, before }) => ({ computer, before })), notes
+    }
   }
 
-  /** Whether something of this name is there already where it is to go, and a name that is free: as in Orca, the one that is there stays. */
-  async nameFor(id: string, how: How): Promise<{ taken: string; free: string } | null> {
+  /** The same for one that is in Orca's list, or that this person pasted there: of that nobody knows what became of it. */
+  async #comparedInOrca(noted: InstalledServer, card: Card): Promise<{ before: string; isSame: boolean; kept: string[] }> {
+    const now = await this.#inOrcaNow(noted)
+    if (!now) return { before: '', isSame: noted.way === 'paste' && noted.start === startOf(card), kept: [] }
+    return { before: lineOf(cardOf(now.server).card), isSame: now.isOurs && noted.start === startOf(card), kept: now.isOurs ? this.#keptInOrca(noted, now.server, card) : [] }
+  }
+
+  /** `isOurs`: it is what was put there from the team, and nobody made another one of it since. null: it is not there any more. */
+  async #inOrcaNow({ inOrca, inOrcaIs }: InstalledServer): Promise<{ server: McpServer; isOurs: boolean } | null> {
+    if (inOrca === undefined) return null
+    const listed = await this.#orca.list()
+    if (listed === null) throw new Error('现在问不到 Orca 的 MCP 列表，过一会儿再试')
+    if (!listed.some(({ id }) => id === inOrca)) return null
+    const server = await this.#orca.about(inOrca)
+    return { server, isOurs: markOfServer(server) === inOrcaIs }
+  }
+
+  /** What Orca keeps for it that may go to another version: only for the same program or address. */
+  #keptInOrca(noted: InstalledServer, now: McpServer, card: Card): string[] {
+    return isSameTarget(cardOf(now).card, card) ? card.keys.filter(({ name, where }) => (where === 'env' || where === 'header') && noted.keys.includes(name)).map(({ name }) => name) : []
+  }
+
+  /** Another version that does just the same: it is noted, on every computer that has it. Nothing is started. */
+  async renote(id: string): Promise<void> {
+    const { shared, card } = await this.#shown(id)
+    const what = { id, version: shared.version, shared: shared.fingerprint, start: startOf(card) }
+    await this.#reach.onEach(await this.#reach.having(id), async (reached) => {
+      await this.#reach.do(reached, 'renoteServer', what, (computer) => computer.renoteServer(what))
+      await this.#shared.tellInstalled(id, shared.version, 'installed', await this.#reach.nameOf(reached.place)).catch(() => {})
+    })
+    this.#shared.isOld()
+  }
+
+  /** Whether something of this name is there already where it is to go, and what can be done about it. Another computer says that itself, when it is to go there. */
+  async nameFor(id: string, how: How): Promise<NameTaken | null> {
     const { shared } = await this.#shown(id)
-    if (await this.#noted(id) || how.where === 'once') return null
-    const names = new Set((await this.#find()).known.filter(({ project }) => !project || how.where !== 'everywhere').map(({ name }) => name))
-    return names.has(shared.name) ? { taken: shared.name, free: freeName(shared.name, names) } : null
+    if (await this.#noted(id) || how.where === 'once' || (how.where === 'everywhere' && !how.computers.includes('local'))) return null
+    const known = (await this.#find()).known.filter(({ project }) => !project || how.where !== 'everywhere')
+    const same = known.filter(({ name }) => name === shared.name)
+    if (same.length === 0) return null
+    const inOrca = same.find((one) => one.inOrca)
+    const goesIntoOrca = how.where === 'everywhere' && how.agents === 'all' && await this.#orca.list() !== null
+    // Orca hands its own to all agents: beside that, another one of the same name in a file of some of them would not count.
+    const why = inOrca && !goesIntoOrca ? '你那个在 Orca 的列表里，所有 AI、所有项目都在用，只给一部分装就换不了它' : ''
+    const kept = inOrca?.server
+    return { taken: shared.name, free: freeName(shared.name, new Set(known.map(({ name }) => name))), mayReplace: why === '', why, lost: kept && goesIntoOrca ? Object.keys('url' in kept ? kept.headers : kept.env) : [] }
   }
 
   /**
    * On each computer that was chosen. What was filled in is asked for once, and is kept on each. To another computer it goes
    * over the team server, which cannot read it (host/mcp/sealed.mjs).
    */
-  async install(id: string, { fingerprint, values, how, as, anyway = false, moves = false }: { fingerprint: string; values: Record<string, string>; how: How; as?: string; anyway?: boolean; moves?: boolean }): Promise<InstalledNow[]> {
+  async install(id: string, { fingerprint, values, how, as, anyway = false, moves = false, replaces = false }: { fingerprint: string; values: Record<string, string>; how: How; as?: string; anyway?: boolean; moves?: boolean; replaces?: boolean }): Promise<InstalledNow[]> {
     const { shared, card } = await this.#shown(id, fingerprint)
     const targets = await this.#reach.targets(shared.needed ? forAll(how) : how)
     if (moves) {
-      // It is tried before it goes from where it is now, and only then written where it is to be.
-      const isWhole = lacking(card, values).length === 0
-      const tried: Tried | null = isWhole ? await tryServer(filledIn(card, values)) : null
-      if (tried && !isGood(tried) && !(anyway && tried.kind !== 'key')) return [{ place: 'local', computer: '这台电脑', put: null, tried, name: shared.name }]
+      // It is tried before it goes from where it is now, and only then written where it is to be. Not here, when it is not to be here.
+      const isForHere = targets.some(({ reached }) => reached.place === 'local') && lacking(card, values).length === 0
+      const tried: Tried | null = isForHere ? await tryServer(filledIn(card, values)) : null
+      if (!mayBePut(tried, anyway)) return [{ place: 'local', computer: '这台电脑', put: null, tried, name: shared.name }]
       await this.#takeAway(id)
     }
     const name = as ?? (await this.#noted(id))?.name ?? shared.name
-    const done = await this.#putOn(targets.map((one) => ({ ...one, name })), { shared, card, values, anyway: anyway || moves })
+    const done = await this.#putOn(targets.map((one) => ({ ...one, name })), { shared, card, values, anyway: anyway || moves, replaces })
     if (done.some(({ put }) => put) && !moves) await this.#reach.keep(how)
     return done
   }
 
-  /** The new version in the place of the older one, wherever that is. */
+  /** The new version in the place of each older one, wherever that is. What was filled in there stays there, as long as it goes to the same program or address. */
   async update(id: string, { fingerprint, values, anyway = false }: { fingerprint: string; values: Record<string, string>; anyway?: boolean }): Promise<InstalledNow[]> {
     const { shared, card } = await this.#shown(id, fingerprint)
     const [having, there] = await Promise.all([this.#reach.having(id), this.#reach.everywhere()])
-    const targets = having.flatMap((reached) => there.find(({ place }) => place === reached.place)!.servers.filter((one) => one.id === id).map(({ how, name }) => ({ reached, there: how, name })))
+    const targets = having.flatMap((reached) => there.find(({ place }) => place === reached.place)!.servers.filter((one) => one.id === id && one.fingerprint !== shared.fingerprint).map(({ how, name }) => ({ reached, there: how, name })))
     return this.#putOn(targets, { shared, card, values, anyway })
   }
 
-  async #putOn(targets: { reached: Target; there: HowThere; name: string }[], { shared, card, values, anyway }: { shared: ServerThere; card: Card; values: Record<string, string>; anyway: boolean }): Promise<InstalledNow[]> {
+  async #putOn(targets: { reached: Target; there: HowThere; name: string }[], { shared, card, values, anyway, replaces = false }: { shared: ServerThere; card: Card; values: Record<string, string>; anyway: boolean; replaces?: boolean }): Promise<InstalledNow[]> {
     const { id } = shared
     const typed = Object.fromEntries(Object.entries(values).filter(([, value]) => value.trim() !== ''))
     const from = { id, server: this.#shared.server, name: shared.name, by: { id: shared.ownerId, name: shared.owner }, version: shared.version, shared: shared.fingerprint }
@@ -246,8 +314,9 @@ export class ServersHere {
       try {
         const isHere = reached.place === 'local'
         const now = isHere && there.agents === 'all' && there.where === 'everywhere' && await this.#orca.list()
-          ? await this.#intoOrca({ from, card, name, how: there, typed, anyway })
-          : await this.#intoFiles({ from, card, name, how: there, typed, anyway }, isHere ? null : reached)
+          ? await this.#intoOrca({ from, card, name, how: there, typed, anyway, replaces })
+          // What is in the way on another computer, this person has not seen.
+          : await this.#intoFiles({ from, card, name, how: there, typed, anyway, replaces: replaces && isHere }, isHere ? null : reached)
         if (now.put) await this.#shared.tellInstalled(id, shared.version, 'installed', await this.#reach.nameOf(reached.place)).catch(() => {})
         return { ...about, ...now }
       } catch (error) {
@@ -259,26 +328,60 @@ export class ServersHere {
   }
 
   /** Orca keeps the keys itself, and hands the server to every agent that it starts. */
-  async #intoOrca({ from, card, name, how, typed, anyway }: Putting): Promise<Pick<InstalledNow, 'put' | 'tried'>> {
+  async #intoOrca({ from, card, name, how, typed, anyway, replaces }: Putting): Promise<Pick<InstalledNow, 'put' | 'tried'>> {
     const noted = await this.#noted(from.id)
-    const isThere = noted?.inOrca !== undefined && (await this.#orca.list())?.some(({ id }) => id === noted.inOrca)
-    const missing = lacking(card, typed).filter((one) => !(isThere && card.keys.some((key) => key.name === one && isKept(key, noted!))))
+    const now = noted ? await this.#inOrcaNow(noted) : null
+    if (now && !now.isOurs) throw new Error(`Orca 列表里的 ${noted!.name} 和当初加的不一样了，没有动它。要换新版，先到 Orca 的“设置 → MCP 服务器”里移除它`)
+    const kept = now ? this.#keptInOrca(noted!, now.server, card) : []
+    const missing = lacking(card, typed).filter((one) => !kept.includes(one))
     if (missing.length > 0) throw new Error(`还没有填 ${missing.join('、')}`)
     const server = filledIn(card, typed)
-    const tried = lacking(card, typed).length === 0 ? await tryServer(server) : null
-    if (tried && !isGood(tried) && !(anyway && tried.kind !== 'key')) return { put: null, tried }
-    if (isThere) await this.#orca.replace(noted!.inOrca!, server)
-    const inOrca = isThere ? noted!.inOrca! : await this.#orca.add(name, server)
-    await this.#here.noteServer({ skill: from, card, name, how, way: 'orca', inOrca })
+    // Orca starts it on this computer as well, so that the same holds for what is written down there.
+    const tried: Tried | null = isUnfitHere(server) ? { kind: 'unfit' } : missing.length === 0 && kept.length === 0 ? await tryServer(server) : null
+    if (!mayBePut(tried, anyway)) return { put: null, tried }
+    if (now) await this.#orca.replace(noted!.inOrca!, server)
+    const { inOrca, aside } = now ? { inOrca: noted!.inOrca!, aside: '' } : await this.#addToOrca(name, server, how, replaces && !noted)
+    await this.#here.noteServer({ skill: from, card, name, how, way: 'orca', inOrca, inOrcaIs: markOfServer(await this.#orca.about(inOrca)), aside })
     return { put: { way: 'orca' }, tried: tried ?? await this.#orca.check(inOrca).catch((error: Error): Tried => ({ kind: 'odd', said: error.message })) }
   }
 
+  /** `replaces`: what this person has of that name themselves goes out of the files of their agents, and in Orca's list the new one takes its place. */
+  async #addToOrca(name: string, server: McpServer, how: HowThere, replaces: boolean): Promise<{ inOrca: string; aside: string }> {
+    if (!replaces) return { inOrca: await this.#orca.add(name, server), aside: '' }
+    const own = (await this.#orca.list())?.find((one) => one.name === name && !one.plugin)
+    const aside = await this.#here.putServerAside(name, how, own && await this.#orca.about(own.id))
+    try {
+      if (own) await this.#orca.replace(own.id, server)
+      return { inOrca: own ? own.id : await this.#orca.add(name, server), aside }
+    } catch (error) {
+      if (aside) await this.#here.putServerBack(aside)
+      throw error
+    }
+  }
+
+  /** This person's own that one of the team took the place of is there again, and that one goes. */
+  async putBack(id: string): Promise<{ lost: { line: string; keys: string[] } | null; left: string[] }> {
+    if ((await this.#shared.find(id).catch(() => null))?.needed) throw new Error('这是团队定的，人人都要有。想改它，提给管理员')
+    const noted = await this.#noted(id)
+    if (!noted?.aside) throw new Error('没有存下来的那一份')
+    const was = await this.#here.asideInOrca(noted.aside)
+    const keys = was ? Object.keys('url' in was ? was.headers : was.env) : []
+    const now = await this.#inOrcaNow(noted)
+    if (now?.isOurs && was && keys.length === 0) await this.#orca.replace(noted.inOrca!, was)
+    else await this.outOfOrca(noted)
+    await this.#here.takeAwayServer({ id })
+    const { left } = await this.#here.putServerBack(noted.aside)
+    await this.#shared.tellInstalled(id, noted.version, 'removed', await this.#reach.nameOf('local')).catch(() => {})
+    this.#shared.isOld()
+    return { lost: was && keys.length > 0 ? { line: lineOf(cardOf(was).card), keys } : null, left: left.map((kind) => agentOf(kind).name) }
+  }
+
   /** Into the files of the agents that were chosen; if there is none to write to, it is said what to paste. */
-  async #intoFiles({ from, card, name, how, typed, anyway }: Putting, reached: Target | null): Promise<Pick<InstalledNow, 'put' | 'tried'>> {
-    const what = { skill: from, card, name, how, anyway }
+  async #intoFiles({ from, card, name, how, typed, anyway, replaces }: Putting, reached: Target | null): Promise<Pick<InstalledNow, 'put' | 'tried'>> {
+    const what = { skill: from, card, name, how, anyway, replaces }
     const values = reached ? { sealed: await this.#sealed(reached, typed) } : { values: typed }
     const { written, skipped, tried } = await this.#reach.do(reached ?? HERE, 'installServer', { ...what, ...values }, (computer) => computer.installServer({ ...what, ...values }))
-    if (tried && !isGood(tried) && !(anyway && tried.kind !== 'key')) return { put: null, tried }
+    if (!mayBePut(tried, anyway)) return { put: null, tried }
     if (written.length > 0) return { put: { way: 'files', agents: written.map((kind) => agentOf(kind).name), skipped: skipped.map(({ agent, why }) => ({ agent: agentOf(agent).name, why })) }, tried }
     if (skipped.length > 0) throw new Error(`没有写进去。${skipped.map(({ agent, why }) => `${agentOf(agent).name}：${why}`).join('；')}`)
     if (!reached) await this.#here.noteServer({ skill: from, card, name, how, way: 'paste' })
@@ -295,32 +398,41 @@ export class ServersHere {
     const { shared, card } = await this.#shown(id, fingerprint)
     if (lacking(card, values).length > 0) throw new Error(`还没有填 ${lacking(card, values).join('、')}`)
     const tried: Tried = await tryServer(filledIn(card, values))
-    if (tried.kind === 'key') return { words: [], tried }
+    if (!mayBePut(tried, true)) return { words: [], tried }
     return { words: ['claude', '--mcp-config', await this.#here.serverForOnce(shared.name, card, values)], tried }
   }
 
-  /** From Orca's list on this computer. */
-  async outOfOrca({ inOrca }: InstalledServer): Promise<void> {
-    if (inOrca) await this.#orca.remove(inOrca)
+  /** From Orca's list on this computer. @returns false: somebody has made another one of it since, and it stays */
+  async outOfOrca(noted: InstalledServer): Promise<boolean> {
+    const now = await this.#inOrcaNow(noted)
+    if (now?.isOurs) await this.#orca.remove(noted.inOrca!)
+    return now === null || now.isOurs
   }
 
   async remove(id: string): Promise<OnComputer[]> {
-    if ((await this.#shared.find(id).catch(() => null))?.needed) throw new Error('这是团队定的，人人都要有。想改它，提给管理员')
-    return this.#takeAway(id)
+    const shared = await this.#shared.find(id).catch(() => null)
+    if (shared?.needed) throw new Error('这是团队定的，人人都要有。想改它，提给管理员')
+    const left = await this.#reach.notReached(shared?.mineOn)
+    const done = await this.#takeAway(id)
+    if (done.length === 0 && left) throw new Error(left)
+    return left ? done.map((one, nth) => (nth === 0 ? { ...one, note: [one.note, left].filter(Boolean).join('。') } : one)) : done
   }
 
   async #takeAway(id: string): Promise<OnComputer[]> {
     const there = await this.#reach.everywhere()
+    const notes = new Map<string, string>()
     const done = await this.#reach.onEach(await this.#reach.having(id), async (reached) => {
       const [first] = there.find(({ place }) => place === reached.place)?.servers.filter((one) => one.id === id) ?? []
-      await this.#reach.do(reached, 'takeAwayServer', { id }, async (computer) => {
-        for (const one of (await computer.notes.read()).servers.filter((each) => each.id === id)) await this.outOfOrca(one)
-        await computer.takeAwayServer({ id })
+      const { others } = await this.#reach.do(reached, 'takeAwayServer', { id }, async (computer) => {
+        const inOrca = []
+        for (const one of (await computer.notes.read()).servers.filter((each) => each.id === id)) if (!await this.outOfOrca(one)) inOrca.push('Orca')
+        return { others: [...inOrca, ...(await computer.takeAwayServer({ id })).others] }
       })
+      if (others.length > 0) notes.set(reached.place, `${reached.place === 'local' ? '' : `${reached.name} 上，`}${stillThere(others)}`)
       await this.#shared.tellInstalled(id, first?.version ?? 1, 'removed', await this.#reach.nameOf(reached.place)).catch(() => {})
     })
     this.#shared.isOld()
-    return done
+    return done.map((one) => (notes.has(one.place) ? { ...one, note: notes.get(one.place) } : one))
   }
 
   async signIn(key: string): Promise<string> {
@@ -335,21 +447,20 @@ export class ServersHere {
     if (noted) return noted.name
     const shared = await this.#shared.find(id)
     if ((await this.#find()).known.some(({ name }) => name === shared.name)) return shared.name
-    throw new Error(`外部工具 ${shared.name} 还没添加，它${shared.kind === 'mcp' && shared.card.type === 'command' ? '会在这台电脑上启动一个程序' : '要连到一个地址'}。先到“技能 → 外部工具 → 团队”里看一眼、添加，再发`)
+    throw new Error(`MCP ${shared.name} 还没添加，它${shared.kind === 'mcp' && shared.card.type === 'command' ? '会在这台电脑上启动一个程序' : '要连到一个地址'}。先到“技能 → MCP → 团队”里看一眼、添加，再发`)
   }
 }
 
 type Command = Extract<McpServer, { command: string }>
 type Target = Awaited<ReturnType<Reach['targets']>>[number]['reached']
 const HERE: Target = { place: 'local', name: '这台电脑', hostId: null, isReady: true }
-type Putting = { from: Parameters<SkillsComputer['installServer']>[0]['skill']; card: Card; name: string; how: HowThere; typed: Record<string, string>; anyway: boolean }
-const none = (name: string): LocalServer => ({ key: name, name, about: '', state: 'none', group: 'can', type: 'address', line: '', keys: [], agents: [], inOrca: false, login: false, tools: null, tokens: null, where: '', lines: [] })
+type Putting = { from: Parameters<SkillsComputer['installServer']>[0]['skill']; card: Card; name: string; how: HowThere; typed: Record<string, string>; anyway: boolean; replaces: boolean }
+const none = (name: string): LocalServer => ({ key: name, name, about: '', state: 'none', group: 'can', type: 'address', line: '', keys: [], agents: [], inOrca: false, hasOwn: false, login: false, tools: null, tokens: null, where: '', lines: [] })
 const ofShared = ({ about, card }: ServerThere) => ({ about, type: card.type, line: lineOf(card), keys: card.keys.map(({ name }) => name), tools: card.tools, tokens: card.tokens, login: card.login })
 /** `mine`: this person has it as their own, and not from the team. */
 const hereOf = (local: LocalServer | undefined): TeamServer['here'] => (!local ? 'no' : local.group !== 'team' ? 'mine' : local.state === 'update' ? 'update' : 'installed')
-const isGood = ({ kind }: Tried) => kind === 'works' || kind === 'login'
-/** What was filled in once stays where it is kept. What stood between the arguments is kept nowhere by its name. */
-const isKept = ({ name, where }: Key, noted: InstalledServer) => noted.way !== 'paste' && (where === 'env' || where === 'header') && noted.keys.includes(name)
+/** What somebody put into the place of one from the team is theirs, and is told of. */
+export const stillThere = (agents: string[]): string => `${agents.map((kind) => (kind === 'Orca' ? 'Orca 的列表' : `${agentOf(kind).name} 的配置`)).join('、')}里，那个名字下面的已经不是当初装的了，没有动。请自己看一眼`
 const stateOf = ({ id, state, version }: ServerThere, there: There[]): LocalServer['state'] => {
   const oldest = Math.min(...there.flatMap(({ servers }) => servers.filter((one) => one.id === id).map((one) => Math.max(one.version, one.leftAt ?? 0))))
   return state !== 'shared' ? 'stopped' : oldest < version ? 'update' : 'installed'

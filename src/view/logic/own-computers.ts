@@ -57,12 +57,12 @@ export function knownSince(state: Known): number | null {
   return Math.min(Math.max(...ends), end ?? Infinity)
 }
 
-/** One of them that answers again is not known as far back as the list goes. */
+/** One of them that answers again is not known as far back as the list goes. One that is still slow to say it is not: it goes on once it has, and the others need not be read further for that. */
 export function isBehind(state: Known): boolean {
   const end = knownSince(state)
   return listedOf(state).some((one) => {
     const since = sinceOn(state, one.place)
-    return !olderOn(state, one.place).failure && since !== null && (end === null || since > end)
+    return !isPassedOver(state, one) && since !== null && (end === null || since > end)
   })
 }
 

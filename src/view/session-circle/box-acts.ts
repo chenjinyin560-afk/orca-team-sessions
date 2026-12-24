@@ -1,5 +1,5 @@
 /** What is handed to a session: how it gets into the box, what is changed there, and what became of it once it was sent. */
-import type { Changed, Handing, Ready } from '../../hand-to-session'
+import { seenOf, type Changed, type Handing, type Ready } from '../../hand-to-session'
 import { onceQuiet } from '../clock'
 import { BOX, type Base, type Needs } from './base'
 
@@ -76,7 +76,14 @@ export function createBoxActs({ store, asker, clock, tell, openBeside, closeBesi
   function sendBox(id: string): void {
     typing.callOff()
     typing.isWaiting = false
-    void doing(`send ${id}`, () => asker.ask('hands.send', { id, words: wordsIn(id), seen: get().ready.find((one) => one.id === id)?.state }), (ready) => patch(id, ready))
+    const shown = get().ready.find((one) => one.id === id)
+    if (!shown) return
+    void doing(`send ${id}`, () => asker.ask('hands.send', { id, words: shown.words, seen: seenOf(shown) }), (ready) => {
+      // It is not on its way: something else stands there than what was pressed on. The words are still those that were typed.
+      const isOther = ready.state === shown.state && JSON.stringify(seenOf(ready)) !== JSON.stringify(seenOf(shown))
+      patch(id, isOther ? { ...ready, words: shown.words } : ready)
+      if (isOther) tell('warn', '要发的东西刚才变了，还没有发。看一眼现在的，再点一次。')
+    })
   }
 
   function dropBox(id: string): void {

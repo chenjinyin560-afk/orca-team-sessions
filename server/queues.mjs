@@ -12,7 +12,7 @@ import { createFates } from './queue-fates.mjs'
 import { createMarks } from './queue-marks.mjs'
 import { createRules } from './queue-rules.mjs'
 import { listFrom } from './shares.mjs'
-import { createTold, MOST_CARDS } from './told-queues.mjs'
+import { createTold, MOST_CARDS, versionOf } from './told-queues.mjs'
 
 /** How long it is said that somebody had a message go first, once that is gone. */
 const SAID_FOR = 60_000
@@ -34,8 +34,8 @@ export function createQueues({ store, live, tell, log, isOn = () => true, saidFo
   const write = (user, session, text) => store.noteInQueue(session, user.id, text)
   const acts = createQueueActs({ write, rules, told, marks, fates, authors, isStopped: afterStop.isStopped })
   const onTheWay = createOnTheWay({ write, isOn, rules, told, acts, fates, authors, takeOut: afterStop.takeOut })
-  const { ownerCame, ownerWent, takeIn } = told
-  return { list, act, fatesOf, takeIn, recheck, personLeft, ownerCame, ownerWent, enter: onTheWay.enter, isHeldBack: afterStop.isHeldBack, mustWait: afterStop.mustWait, requireCanWait: afterStop.requireCanWait, hold: afterStop.hold, heldAs: afterStop.heldAs, brought }
+  const { ownerCame, ownerWent, takeIn, follow } = told
+  return { list, act, follow, fatesOf, fateOf: fates.forAuthor, takeIn, recheck, personLeft, ownerCame, ownerWent, enter: onTheWay.enter, isHeldBack: afterStop.isHeldBack, isTakenForTerminal: afterStop.isTakenForTerminal, lookAnew: afterStop.lookAnew, mustWait: afterStop.mustWait, requireCanWait: afterStop.requireCanWait, hold: afterStop.hold, heldAs: afterStop.heldAs, brought }
 
   /** The list as this person gets to see it: everybody sees the same messages in the same order, only what they may do with each differs. */
   function list(user, session) {
@@ -61,7 +61,7 @@ export function createQueues({ store, live, tell, log, isOn = () => true, saidFo
     const { id, by, from, text, at, stuck, goesIn, cleaned } = card
     const sentAs = by?.id === user.id ? authors.saidIn(id)?.messageId : undefined
     return {
-      id, ...(sentAs && { sentAs }), place: goesIn ? 'way' : 'queue', by, ...(from !== 'person' && { from }), text, at, may: isThere ? rules.mayDo(user, session, card, afterStop.isStopped(session.id)) : [],
+      id, version: versionOf(card), ...(sentAs && { sentAs }), place: goesIn ? 'way' : 'queue', by, ...(from !== 'person' && { from }), text, at, may: isThere ? rules.mayDo(user, session, card, afterStop.isStopped(session.id)) : [],
       ...(stuck && { stuck }), ...(cleaned && { cleaned }), ...marks.on(id, user)
     }
   }
@@ -99,7 +99,8 @@ export function createQueues({ store, live, tell, log, isOn = () => true, saidFo
    */
   async function fatesOf(user, session, ids) {
     const wanted = listFrom(ids).map(String).slice(0, MOST_CARDS)
-    const stillHere = (id) => (session && onTheWay.find(session, id) ? { fate: 'waits', why: '' } : null)
+    // One that is being taken out can be in all the same: its author hears by itself how that went.
+    const stillHere = (id) => (fates.whyExpected(fates.nameInOrca(id)) !== undefined || (session && onTheWay.find(session, id)) ? { fate: 'waits', why: '' } : null)
     const known = Object.fromEntries(wanted.map((id) => [id, fates.forAuthor(user.id, id) ?? stillHere(id) ?? fromBefore(id)]).filter(([, fate]) => fate))
     const open = wanted.filter((id) => !known[id])
     if (open.length === 0) return { fates: known }

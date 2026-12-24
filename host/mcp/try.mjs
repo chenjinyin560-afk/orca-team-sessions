@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { cleanTextAgain } from '../clean.mjs'
+import { isUnfitHere, startsByCmd } from './on-windows.mjs'
 import { programOf } from './package-of.mjs'
 
 /** The first start of a package fetches it. */
@@ -19,8 +20,9 @@ const MOST_PAGES = 20
 /**
  * `tokens`: about how much of what an agent has in mind the tools take. `missing`: there is no such program here.
  * `ended`: it was gone at once, and `said` are its last words. `key`: it was refused. `login`: one signs in with an account.
+ * `unfit`: it cannot be started on this computer as it is written, see on-windows.mjs, and is not to be written down here either.
  * @typedef {{ kind: 'works', tools: { name: string, about: string }[], tokens: number, about: string } | { kind: 'missing', program: string } | { kind: 'ended', said: string }
- *   | { kind: 'key', said: string } | { kind: 'login' } | { kind: 'unreachable', said: string } | { kind: 'silent' } | { kind: 'odd', said: string }} Tried
+ *   | { kind: 'key', said: string } | { kind: 'login' } | { kind: 'unreachable', said: string } | { kind: 'silent' } | { kind: 'odd', said: string } | { kind: 'unfit' }} Tried
  */
 
 /** @param {import('./card.mjs').McpServer} server @returns {Promise<Tried>} */
@@ -59,23 +61,12 @@ class Refused extends Error {}
 
 // ----- a program -----
 
-/** Windows starts `npx.cmd` only by way of `cmd`, which reads some signs in what follows as its own: a command with one of these is not started there. */
-function startOf({ command, args }) {
-  if (process.platform !== 'win32' || !['npx', 'npm', 'pnpm', 'yarn', 'bunx', 'uvx', 'uv', 'pipx'].includes(programOf(command))) return { program: command, words: args }
-  if ([command, ...args].some((word) => /[&|<>^%"\r\n]/.test(word))) throw new Refused('命令里有 Windows 会当成别的意思的符号，这里没法试')
-  return { program: 'cmd.exe', words: ['/d', '/s', '/c', command, ...args] }
-}
-
 /** @returns {Promise<Tried>} */
 async function tryCommand(server, signal, words) {
   const program = programOf(server.command)
-  let start
-  try {
-    start = startOf(server)
-  } catch (error) {
-    return { kind: 'odd', said: error.message }
-  }
-  const child = spawn(start.program, start.words, { cwd: homedir(), env: { ...process.env, ...server.env }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32' })
+  if (isUnfitHere(server)) return { kind: 'unfit' }
+  const [first, rest] = startsByCmd(server) ? ['cmd.exe', ['/d', '/s', '/c', server.command, ...server.args]] : [server.command, server.args]
+  const child = spawn(first, rest, { cwd: homedir(), env: { ...process.env, ...server.env }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32' })
   let said = ''
   child.stderr.setEncoding('utf8').on('data', (text) => { said = (said + text).slice(-8_000) })
   child.stdin.on('error', () => {}) // it is gone: that is told below

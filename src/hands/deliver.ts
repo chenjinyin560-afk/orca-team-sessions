@@ -1,5 +1,6 @@
 /** Puts what is handed over into a session: one that is there, wherever it is open or closed, or one that is begun for it. */
 import { createHash } from 'node:crypto'
+import { requireInChat } from '../../host/live-session.mjs'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { AgentStarter } from '../agent-starter'
 import { isClaude, sourceIdOf } from '../agents'
@@ -59,6 +60,8 @@ export class Delivery {
     const chat = await chats.find(session.sessionId)
     if (chat) {
       await claim()
+      // That took a moment, in which its owner can have gone on with another session there. In a terminal it is looked at right before each key.
+      await requireInChat(chat.id, async () => (await chats.find(session.sessionId))?.id)
       await this.#say(chat.id, text)
       return { place, state: 'sent' }
     }

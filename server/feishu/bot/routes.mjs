@@ -11,10 +11,10 @@ const APP = { kind: 'app' }
 
 /**
  * @param {{ records: ReturnType<typeof import('./records.mjs').createRecords>, rules: ReturnType<typeof import('./rules.mjs').createRules>, answerers: ReturnType<typeof import('./answerers.mjs').createAnswerers>, places: ReturnType<typeof import('./places.mjs').createPlaces>,
- *   people: ReturnType<typeof import('./people.mjs').createPeople>, bots: ReturnType<typeof import('./bots.mjs').createBots>, questions: ReturnType<typeof import('./questions.mjs').createQuestions>, bringing: ReturnType<typeof import('./bringing.mjs').createBringing>,
+ *   people: ReturnType<typeof import('./people.mjs').createPeople>, bots: ReturnType<typeof import('./bots.mjs').createBots>, consents: ReturnType<typeof import('./consents.mjs').createConsents>, bringing: ReturnType<typeof import('./bringing.mjs').createBringing>,
  *   wrongs: ReturnType<typeof import('./wrongs.mjs').createWrongs>, listing: ReturnType<typeof import('./listing.mjs').createBotListing>, telling: ReturnType<typeof import('../tell.mjs').createTell>, noteDeed: Function, introduce: (place: object, words: string) => void }} server
  */
-export function botRoutes({ records, rules, answerers, places, people, bots, questions, bringing, wrongs, listing, telling, noteDeed, introduce }) {
+export function botRoutes({ records, rules, answerers, places, people, bots, consents, bringing, wrongs, listing, telling, noteDeed, introduce }) {
   /** What somebody did just now -> how to take it back. */
   const undoing = new Map()
 
@@ -45,8 +45,12 @@ export function botRoutes({ records, rules, answerers, places, people, bots, que
     if (!answerer) throw new Refusal(404, 'not_found', '这个会话不在团队服务器上，先共享它')
     return answerer
   }
-  const tie = (user, place, body) => {
+  const tie = async (user, { id }, body) => {
     const answerer = chosen(user, body)
+    // Whoever reads there is known as it is now, and not as it was when the panel was opened.
+    const place = await places.lookAgain(find('place', id), 0)
+    if (!place) throw new Refusal(409, 'gone', '机器人已经不在那里了')
+    if (place.kind === 'group') rules.requireChanges(user, place, find('bot', place.botId))
     const back = places.tie(user, place, answerer, { hands: Boolean(body.hands) })
     if (place.kind === 'group') introduce(place, introduction(find('bot', place.botId), answerer))
     return canUndo(user, back)
@@ -64,6 +68,7 @@ export function botRoutes({ records, rules, answerers, places, people, bots, que
   const making = [
     ['POST', '/api/feishu/bot/new', APP, async ({ user }) => ({ id: (await bots.begin(user)).id })],
     ['POST', '/api/feishu/bot/existing', APP, async ({ user, body }) => ({ id: (await bots.existing(user, login(body))).id })],
+    ['POST', '/api/feishu/bot/one/:id/maker', APP, ({ user, params, body }) => people.isMaker(user, find('bot', params.id), body.isMe === true)],
     ['POST', '/api/feishu/bot/one/:id/link', APP, ({ user, params }) => bots.linkAgain(ownBot(user, params.id))],
     ['PUT', '/api/feishu/bot/one/:id/secret', APP, ({ user, params, body }) => bots.changeSecret(ownBot(user, params.id), login(body))],
     ['PATCH', '/api/feishu/bot/one/:id', APP, ({ user, params, body }) => {
@@ -85,7 +90,11 @@ export function botRoutes({ records, rules, answerers, places, people, bots, que
   }
 
   const placing = [
-    ['PATCH', '/api/feishu/bot/places/:id', APP, ({ user, params, body }) => void places.change(placeToChange(user, params.id), body)],
+    ['PATCH', '/api/feishu/bot/places/:id', APP, ({ user, params, body }) => {
+      const place = placeToChange(user, params.id)
+      if (body.hands && !rules.mayGiveHands(user, place)) throw new Refusal(403, 'forbidden', '只有答题的会话的主人，能让群里叫它动手')
+      places.change(place, body)
+    }],
     ['POST', '/api/feishu/bot/places/:id/like-this', APP, ({ user, params }) => {
       const place = placeToChange(user, params.id)
       rules.requireLooksAfter(user, find('bot', place.botId)) // it changes how groups of others answer, too
@@ -109,7 +118,7 @@ export function botRoutes({ records, rules, answerers, places, people, bots, que
     return ask
   }
   const asking = [
-    ['POST', '/api/feishu/bot/asks/:id/decide', APP, ({ user, params, body }) => questions.decide(user, find('ask', params.id), {
+    ['POST', '/api/feishu/bot/asks/:id/decide', APP, ({ user, params, body }) => consents.decide(user, find('ask', params.id), {
       how: oneOf(body.how, ['always', 'once', 'no'], 'how'), key: body.session || body.orcaBot ? chosen(user, body).key : null
     })],
     ['POST', '/api/feishu/bot/asks/:id/later', APP, ({ user, params }) => bringing.bringLater(asked(user, params.id))],
@@ -119,8 +128,16 @@ export function botRoutes({ records, rules, answerers, places, people, bots, que
       if (other && other.ownerId !== user.id) throw new Refusal(403, 'forbidden', '只能换成你自己的会话')
       return bringing.bringAgain(ask, other)
     }],
-    ['POST', '/api/feishu/bot/asks/:id/leave', APP, ({ user, params }) => void records.changeAsk(asked(user, params.id).id, { how: 'left', why: '没理' })],
-    ['POST', '/api/feishu/bot/asks/:id/answer-back', APP, ({ user, params, body }) => wrongs.answerBack(user, find('ask', params.id), body.text)],
+    ['POST', '/api/feishu/bot/asks/:id/leave', APP, ({ user, params }) => {
+      const ask = asked(user, params.id)
+      if (['sending', 'going', 'unsent', 'ok', 'ticket'].includes(ask.how)) throw new Refusal(409, 'settled', '这一句已经处理过了')
+      records.changeAsk(ask.id, { how: 'left', why: '没理' })
+    }],
+    ['POST', '/api/feishu/bot/asks/:id/answer-back', APP, ({ user, params, body }) => {
+      const ask = find('ask', params.id)
+      wrongs.keepBack(user, ask, body.text)
+      return wrongs.bringBack(ask)
+    }],
     ['POST', '/api/feishu/bot/asks/:id/wrong-done', APP, ({ user, params }) => wrongs.done(user, find('ask', params.id))]
   ]
 

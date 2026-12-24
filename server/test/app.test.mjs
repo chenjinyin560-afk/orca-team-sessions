@@ -144,10 +144,17 @@ test('a session for some people stays hidden from the others', async () => {
   await assert.rejects(cat.call('POST', `/api/sessions/${id}/takeover`, { hostId: await computerOf(cat), sourceId: 'x' }), refused('not_found'))
 })
 
-/** Whatever this person's Orca hears, from now on. */
+/**
+ * Whatever this person's Orca hears of sessions and rules, from now on. Since sessions that are shared with somebody by name
+ * are told to them, also what came while they were away, there is that besides: circle-passes.test.mjs is about it, and it is left out here.
+ */
 async function hearing(person, until = stop.signal) {
   const heard = []
-  await new Promise((resolve) => void person.listen('/api/events', ({ type, data }) => (type === 'connected' ? resolve() : heard.push({ type, ...data })), until))
+  const isBesides = ({ type, data }) => type === 'session-circle.inbox' || (type === 'notice' && !data.text.startsWith('管理员 '))
+  await new Promise((resolve) => void person.listen('/api/events', (event) => {
+    if (event.type === 'connected') return resolve()
+    if (!isBesides(event)) heard.push({ type: event.type, ...event.data })
+  }, until))
   return heard
 }
 
@@ -933,7 +940,7 @@ test('a lost login is restored by an administrator, but not behind that person�
   assert.ok(log.includes('安给 丹 生成了重新登录的邀请码') && log.includes('安把 丹 设为管理员'))
 })
 
-/** What this person's Orca is told in words, from now on; it stays connected until `close`. */
+/** What this person's Orca is told in words, from now on; it stays connected until `close`. What came while they were away is told at once, and left out here. */
 async function noticesFor(person) {
   const [heard, close] = [[], new AbortController()]
   await new Promise((resolve) => void person.listen('/api/events', ({ type, data }) => {
@@ -944,6 +951,7 @@ async function noticesFor(person) {
     await new Promise((resolve) => setTimeout(resolve, 100))
     return heard.splice(0)
   }
+  await settled()
   return { settled, close: () => close.abort() }
 }
 const newLog = async (work) => {
@@ -1192,7 +1200,7 @@ test('when the server itself fails, people read that it did and not how, which i
 })
 
 test('any text arrives, also with characters that some programs take for the end of a line', async () => {
-  const heard = new Promise((resolve) => void cat.listen('/api/events', ({ type, data }) => type === 'notice' && resolve(data.text), stop.signal))
+  const heard = new Promise((resolve) => void cat.listen('/api/events', ({ type, data }) => type === 'notice' && data.text.startsWith('管理员 ') && resolve(data.text), stop.signal)) // and not what came while she was away
   await new Promise((resolve) => setTimeout(resolve, 200))
   await setRules({ repositories: ['git.example.com/a\u2028b'] })
   assert.match(await heard, /a\u2028b/)

@@ -142,9 +142,9 @@ async function isStartedByOrca(pid) {
 /**
  * Sends `text` to the session as if its owner had typed it.
  * @param {{ text: string, from: string, own?: boolean }} message `own`: its owner wrote it
- * @param {{ lastPlace?: Place, claim: () => Promise<unknown>, chats?: Chats, whereIs?: (sessionId: string) => Promise<Place> }} how
+ * @param {{ lastPlace?: Place, claim: (said: { into: 'chat' | 'terminal', again?: true }) => Promise<unknown>, chats?: Chats, whereIs?: (sessionId: string) => Promise<Place> }} how
  *   `claim` fails if the message should not be there any more: it is asked once the waiting is over, before anything is
- *   typed. For the others see `placeOf`.
+ *   typed, and into a terminal `again` right before Enter, which can be a while later. For the others see `placeOf`.
  * @returns {Promise<string | null | undefined>} the name that Orca's queue has it under, if it waits there; null if it went
  *   straight in; undefined where Orca does not say, as of a terminal
  */
@@ -158,7 +158,7 @@ export async function say(claudeDirs, sessionId, { text, from, own = false }, { 
   // What runs in another program has no terminal that anything could be typed into, and in a chat of Orca's a second agent would write into the same session.
   const program = !place.chat && programOf(running)
   if (program) throw new DeliveryError('not_in_orca', openIn(program))
-  await claim()
+  await claim({ into: place.chat ? 'chat' : 'terminal' })
   if (place.chat) {
     const now = (await runningSessions(claudeDirs)).get(sessionId) // asking took a moment
     if (!own) leaveDecisionToOwner(now?.state)
@@ -175,7 +175,7 @@ export async function say(claudeDirs, sessionId, { text, from, own = false }, { 
     requireTaking(now?.pid === running.pid ? now.state : undefined, mayAsk)
     if (!whereIs) await requireInFront(running.pid)
   }
-  await typeInto(place, onOneLine(signed(from, text)), { isInFront: !whereIs, requireReady })
+  await typeInto(place, onOneLine(signed(from, text)), { isInFront: !whereIs, requireReady, requireWanted: () => claim({ into: 'terminal', again: true }) })
 }
 
 /**

@@ -3,6 +3,7 @@ import { hostname } from 'node:os'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { connectCommand, connectScript } from '../host/connect-command.mjs'
+import { whyNotPrivately } from '../host/seen-by.mjs'
 import { AgentModels } from './agent-models'
 import type { How } from './agent-starter'
 import { CLAUDE, isClaude, sourceOf } from './agents'
@@ -162,11 +163,11 @@ export class Computers {
   /** Those of every agent: what the program there has read, and as far as Orca lists them, which it does for the computer it runs on. */
   async allSessions(hostId: string): Promise<OwnList> {
     const isHere = hostId === this.#team.hostId
-    const [{ sessions: files, agents, others, workspaces, isOld, allSince }, rowsOf, { orca, sessions }] = await Promise.all([
+    const [{ sessions: files, agents, others, workspaces, alsoHere, isOld, allSince }, rowsOf, { orca, sessions }] = await Promise.all([
       this.#listed(hostId), this.rows(hostId, { mayBeAway: isHere }), isHere ? this.#orcaSessions.list() : ELSEWHERE
     ])
     const ends = [allSince, orca.kind === 'listed' && orca.more ? endOf(sessions) : undefined].filter((end) => end !== undefined)
-    return { sessions: rowsOf({ files, untold: [], workspaces }, sessions), agents, others, orca, ...(isOld && { isOld }), ...(ends.length > 0 && { allSince: Math.max(...ends) }) }
+    return { sessions: rowsOf({ files, untold: [], workspaces, alsoHere }, sessions), agents, others, orca, ...(isOld && { isOld }), ...(ends.length > 0 && { allSince: Math.max(...ends) }) }
   }
 
   /**
@@ -175,23 +176,26 @@ export class Computers {
    * other computer gives its owner the sessions that are not shared if it says their folders, and the server passes them on.
    * `mayBeAway`: without the server, they are as it said last.
    */
-  async rows(hostId: string, { mayBeAway = false } = {}): Promise<(from: Pick<Known, 'files' | 'untold'> & Pick<FromProgram, 'workspaces'>, inOrca: OrcaSession[]) => ListedSession[]> {
+  async rows(hostId: string, { mayBeAway = false } = {}): Promise<(from: Pick<Known, 'files' | 'untold'> & Pick<FromProgram, 'workspaces' | 'alsoHere'>, inOrca: OrcaSession[]) => ListedSession[]> {
     const isHere = hostId === this.#team.hostId
     const [known, hosts, ours] = await Promise.all([this.#shared(mayBeAway), mayBeAway ? this.#ifThere(this.#hosts(), () => []) : this.#hosts().catch(() => []), this.#workspaces().catch(() => undefined)])
     const place = isHere ? 'local' : hosts.find(({ id }) => id === hostId)?.place
     const isReached = isHere || (place !== undefined && place !== 'local')
     const passesOn = Boolean(this.#team.status.blocks?.includes('own'))
     const reached = this.#reachedOf(hosts)
-    return ({ workspaces: told, ...from }, inOrca) => {
+    return ({ workspaces: told, alsoHere, ...from }, inOrca) => {
       const there: Told[] | undefined = isReached ? ours?.filter((one) => one.place === place) : told
       return joined({ hostId, ...from, ...known }, inOrca).map(({ folder, ...one }) => {
         const workspace = workspaceOf({ folder, workspaceId: one.workspaceId }, there, isReached ? ours : told)
         // What a program ran by itself goes by no computer, as nobody shares it; it was read there all the same.
         const isRead = one.hostId === hostId || (one.hostId === null && one.byProgram === true)
         const isGiven = isRead && (isHere || (passesOn && folder !== undefined))
+        // The server has one of this name from another computer: this is a copy that went on by itself, and not what colleagues see.
+        const from = one.sharedId === null ? undefined : known.shared.find(({ id }) => id === one.sharedId)?.hostId
+        const isCopy = isRead && Boolean(from && alsoHere) && ![hostId, ...alsoHere!].includes(from!)
         return {
-          ...one, here: one.hostId !== null && reached.has(one.hostId), ...(workspace !== undefined && { workspace }),
-          ...(isRead && !isHere && one.sharedId === null && { awayOn: hostId }),
+          ...one, ...(isCopy && NOT_SHARED), here: one.hostId !== null && reached.has(one.hostId), ...(workspace !== undefined && { workspace }),
+          ...(isRead && (one.sharedId === null || isCopy) && { onlyOn: hostId }),
           ...(isGiven && { ownId: unsharedId({ hostId: isHere ? null : hostId, sourceId: one.id }) })
         }
       })
@@ -242,6 +246,13 @@ export class Computers {
   /** What the server calls one of this person's sessions, on whichever of their computers it is; undefined for one that it does not have. */
   async sharedIdOf(sourceId: string): Promise<string | undefined> {
     return (await this.#askForShared()).shared.find((one) => one.sourceId === sourceId)?.id
+  }
+
+  /** Of one on this computer that was its owner's alone when they wrote: why that is not to go in any more, as it is shared by now. '' while it can. Without the server, what it said last counts. */
+  async whyNotPrivately(sourceId: string): Promise<string> {
+    const { shared } = await this.#ifThere(this.#askForShared(), () => this.#onServer)
+    const session = shared.find((one) => one.sourceId === sourceId)
+    return session ? whyNotPrivately(session, { isThisOne: [this.#team.hostId, ...this.#team.alsoHere].includes(session.hostId ?? null) }) : ''
   }
 
   /** Several computers are read at once, and for all of them it is the same question. */
@@ -495,6 +506,9 @@ export class Computers {
     ))
   }
 }
+
+/** What a list says of a copy of a session that is shared from another computer: see `ListedSession`. */
+const NOT_SHARED = { sharedId: null, visibility: 'private', role: undefined, grants: undefined, collected: undefined, doing: undefined, hasTwin: true } as const
 
 /** For a computer whose program does not know yet what it is asked for. `cannot`: what that is. */
 export const oldProgram = (cannot: string) => new Error(`这台电脑上的程序是旧版，${cannot}。到右上角的“设置和成员 → 我的电脑”里点“更新”，再回来看`)

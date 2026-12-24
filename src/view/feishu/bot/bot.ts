@@ -11,7 +11,7 @@ import type { BotActs } from './acts'
 import { AskedRow, WaitingRow } from './asked'
 import { BotFace, BotStateWords, brief, Fold, isReady, Plus } from './parts'
 import { nameOf, NOT_YET, PlaceRow } from './place'
-import { forAdmin, Missing, SetUp } from './setup'
+import { forAdmin, Missing, SetUp, WhoPressed } from './setup'
 import type { BotsState } from './state'
 
 type Given = { app: App; state: BotsState; acts: BotActs }
@@ -56,6 +56,7 @@ function Body(given: Given & { bot: Bot }) {
   const own = people.find(({ who }) => who?.isMe) ?? null
   return html`
     ${justDone && html`<div class="note ok row gap6" role="status"><span class="grow">${justDone.words}</span>${justDone.undo && html`<button class="link" disabled=${state.doing.includes('undo')} onClick=${() => void acts.takeBack()}>撤销</button>`}<button class="link muted" onClick=${acts.forgetDone}>知道了</button></div>`}
+    <${WhoPressed} state=${state} acts=${acts} bot=${bot} />
     <${SetUp} app=${app} state=${state} acts=${acts} bot=${bot} />
     ${bot.may && html`<${Missing} app=${app} state=${state} acts=${acts} bot=${bot} />`}
     <${Trouble} acts=${acts} bot=${bot} />
@@ -103,7 +104,7 @@ function Others({ state, acts, bot }: { state: BotsState; acts: BotActs; bot: Bo
     { label: '先问一声再答', act: () => put('ask', '以后先问一声再答。') }, { label: '不答', act: () => put('no', '以后不答没进团队的人，它会请他们去群里问。') }, ...(own.length > 0 ? [LINE] : []),
     ...own.map((one: Choice): MenuItem => ({ label: `接到「${brief(one.title, 12)}」`, act: () => put(one.key, `谁私聊它，都由「${brief(one.title, 12)}」来答，不再先问。`) }))
   ]
-  const now = others === 'ask' ? '先问一声再答' : others === 'no' ? '不答' : `接到「${brief(others.title, 8)}」`
+  const now = others === 'ask' ? '先问一声再答' : others === 'no' ? '不答' : others.isHidden ? `接到 ${others.owner} 的一个会话` : `接到「${brief(others.title, 8)}」`
   return html`
     <div class="item plain feishu-add"><span class="tool big"><${Chat} /></span>
       <div class="col grow">

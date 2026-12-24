@@ -106,6 +106,11 @@ export const ASKED_MEANWHILE = {
   toColleague: '正要送的时候，这个会话停下来等它的主人确认一步操作。这句话可能已经在他的输入框里，只是没发出去。重发之前，先请他看一眼',
   toOwner: '正要送的时候，这个会话停下来等你确认一步操作。这句话可能已经在你的输入框里，只是没发出去。先到 Orca 里确认完，看一眼输入框，再决定要不要重发'
 }
+/** With `unsure`: right before Enter it turned out that the words are not to go in any more, and they could not be taken out of the box. */
+export const NOT_TAKEN_OUT = {
+  toColleague: '正要送的时候，这句话不该再送了，所以没有按回车；但没能把它从这个会话的输入框里拿出来。请它的主人看一眼，把它删掉',
+  toOwner: '正要送的时候，这句话不该再送了，所以没有按回车；但没能把它从输入框里拿出来。到 Orca 里看一眼，把它删掉'
+}
 export const NOT_IN_FRONT = {
   toColleague: '这个会话的终端里，前面开着的不是 Claude，话送不进去。等它的主人回到 Claude 再发',
   toOwner: '这个会话的终端里，前面开着的不是 Claude，话送不进去。到 Orca 里打开那个终端，回到 Claude 再发'

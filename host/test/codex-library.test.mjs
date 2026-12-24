@@ -390,7 +390,7 @@ test('the released server is given nothing of Codex: neither listed nor shared, 
   link.isReleased = true
   link.uploads = []
   await start()
-  assert.deepEqual(await list(), { sessions: [], agents: ['claude'], others: { codex: { kind: 'old_server' } }, codex: { kind: 'old_server' } })
+  assert.deepEqual(await list(), { sessions: [], agents: ['claude'], others: { codex: { kind: 'old_server' } }, codex: { kind: 'old_server' }, alsoHere: [] })
   await assert.rejects(share(), /^Error: 没有共享成功：团队服务器更新以后才能共享 Codex 的会话$/)
   appendLines(codexFile(codex), w.starts(), w.says('u2', '退回旧版以后说的'))
   await sleep(A_LOOK_AROUND)

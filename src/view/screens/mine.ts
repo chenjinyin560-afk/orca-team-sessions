@@ -61,6 +61,7 @@ function OwnSessions({ app, on, hasOthers }: { app: App; on: Computer[]; hasOthe
   return html`
     ${inOrca}
     ${others}
+    ${on.some((one) => !isHere(one)) && tiny('你别的电脑上没共享的会话，标题会经过团队服务器转一下，不保存；内容点开才转。')}
     ${here && notShared(hadThemselves(foundOwn(state, knownForGood(state))).filter(isOnlyListed), listOf(here)).map(tiny)}
     <div ref=${box}>${shown.flatMap(({ id, name, count, isFolded, keys }) => [
       name && html`<${GroupHead} key=${id} title=${name} ...${ABOUT_RUNS[name] ? { count: `${count} 个`, tone: 'runs' } : { count }} isFolded=${isFolded} onToggle=${() => acts.toggleGroup(id)} />`,

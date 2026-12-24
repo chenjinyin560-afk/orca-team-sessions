@@ -22,7 +22,7 @@ function play({ storage = {} as Record<string, unknown>, fates = {} as Record<st
       return { fates: server.fates }
     }
   }
-  const waiting = last = new WaitingMessages(orca as never, { link } as never, async (work, failure) => void back.push([work.text, failure]))
+  const waiting = last = new WaitingMessages(orca as never, { link } as never, async (work, failure) => back.push([work.text, failure]) > 0)
   return { waiting, back, asked, storage, server }
 }
 const kept = (storage: Record<string, unknown>) => Object.keys(storage).map((key) => key.replace(/^waiting /, ''))

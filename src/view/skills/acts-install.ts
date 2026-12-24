@@ -16,7 +16,7 @@ export function createInstallActs({ get, set, ask, tell, around, say, during, to
   async function installNow(one: TeamSkill, how = howNow()): Promise<void> {
     set({ choosing: null })
     if (isToBeSeen(one)) return around.openPageDialog('skills', 'install', { id: one.id, how })
-    if (how.where === 'once') return useNow({ kind: 'skill', id: one.id, once: true }, one)
+    if (how.where === 'once') return useNow({ kind: 'skill', id: one.id, once: one.fingerprint }, one)
     const look = await during(one.id, '正在安装…', () => ask('skills.look', { id: one.id, how }), `没有装上 ${one.name}`)
     if (!look) return
     if (look.toSee) return around.openPageDialog('skills', 'install', { id: one.id, how })
@@ -36,7 +36,7 @@ export function createInstallActs({ get, set, ask, tell, around, say, during, to
   async function install(one: TeamSkill, { how, as, replaces, seen }: { how: How; as?: string; replaces?: boolean; seen?: Record<string, string> }): Promise<boolean> {
     const what = { id: one.id, fingerprint: one.fingerprint, how, ...(as && { as }), ...(replaces && { replaces }), ...(seen && { seen }) }
     const isThere = told(await during(one.id, '正在安装…', () => ask('skills.install', what), `没有装上 ${one.name}`), `${one.name} 没有装上`)
-    if (isThere) say(`装好了 ${as ?? one.name}`, '现在就用', () => void useNow({ kind: 'skill', id: one.id }))
+    if (isThere) say(`装好了 ${as ?? one.title}`, { name: '现在就用', act: () => void useNow({ kind: 'skill', id: one.id }) })
     return isThere
   }
 
@@ -53,7 +53,7 @@ export function createInstallActs({ get, set, ask, tell, around, say, during, to
 
   async function update(one: TeamSkill, replaces = false): Promise<boolean> {
     const isThere = told(await during(one.id, '正在更新…', () => ask('skills.update', { id: one.id, fingerprint: one.fingerprint, replaces }), `没有更新 ${one.name}`), `${one.name} 没有更新`)
-    if (isThere) say(`${one.name} 换成新版了${one.note ? `：${one.note}` : ''}`, '换回旧的', () => void putBack(one.name))
+    if (isThere) say(`${one.name} 换成新版了${one.note ? `：${one.note}` : ''}`, { name: '换回旧的', act: () => void putBack(one.name) })
     return isThere
   }
 
@@ -86,9 +86,18 @@ export function createInstallActs({ get, set, ask, tell, around, say, during, to
 
   async function rearrange(one: Local, how: How): Promise<void> {
     set({ choosing: null })
-    if (how.where === 'once') return useNow({ kind: 'skill', id: one.id, once: true }, one)
     const isThere = told(await during(one.key, '正在改…', () => ask('skills.rearrange', { id: one.id!, how }), `没有改 ${one.name} 装在哪`), `${one.name} 没有改好`)
     if (isThere) say(`${one.name} 改好了`)
+  }
+
+  /** This person's own server that one of the team took the place of is there again. */
+  async function putBackServer(one: Local): Promise<void> {
+    const done = await during(one.key, '正在换回…', () => ask('skills.putBackServer', { id: one.id! }), `没有换回来 ${one.name}`)
+    if (!done) return
+    around.closeBeside()
+    if (done.left.length > 0) tell('warn', `${done.left.join('、')} 的配置里没能放回你原来的 ${one.name}。它还存在这台电脑的 ~/.orca-team-sessions/replaced/mcp 里`)
+    if (done.lost) around.openPageDialog('skills', 'lostKeys', { name: one.name, ...done.lost })
+    else say(`${one.name} 换回你原来的了，新的会话里生效`)
   }
 
   /** Several at once: what is of words alone and in nobody's way goes in now, the others stand in one dialog, each with why. */
@@ -117,8 +126,8 @@ export function createInstallActs({ get, set, ask, tell, around, say, during, to
     if (!told(done, `${one.name} 没有移除`)) return
     around.closeBeside()
     if (isMcp) say(`${one.name} 移除了，填过的密钥也一起删了`)
-    else say(`${one.name} 移除了`, '撤销', () => void putBack(one.name))
+    else say(`${one.name} 移除了`, { name: '撤销', act: () => void putBack(one.name) })
   }
 
-  return { installNow, install, freeName, installMany, updateNow, update, updateAll, leave, putBack, rearrange, remove }
+  return { installNow, install, freeName, installMany, updateNow, update, updateAll, leave, putBack, putBackServer, rearrange, remove }
 }

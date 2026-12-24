@@ -1,7 +1,7 @@
 /**
  * Which version of its package a server starts on this computer now, for one whose command names none: that one is shared,
- * and not whichever is the newest on the day when a colleague installs it. Where nobody can tell, the newest one there is;
- * and else its owner is asked.
+ * and not whichever is the newest on the day when a colleague installs it. Where nothing here tells it, its owner says it,
+ * or presses for the newest one there is.
  */
 import { execFile } from 'node:child_process'
 import { readdir, readFile, stat } from 'node:fs/promises'
@@ -59,16 +59,23 @@ async function imageHere(program, name, tag) {
 }
 
 /**
+ * From what lies on this computer alone: nothing is started for it, and nobody is asked.
  * @param {import('./package-of.mjs').Command} command
- * @returns {Promise<{ version: string, from: 'used' | 'newest' | 'fixed', about: string } | null>} `about`: what the package says of itself. null: nobody could tell, or it starts no package
+ * @returns {Promise<{ version: string, from: 'used' | 'fixed', about: string } | null>} `about`: what the package says of itself. null: that does not say it, or it starts no package
  */
-export async function versionToShare(command, { env = process.env, home = homedir() } = {}) {
+export async function versionHere(command, { env = process.env, home = homedir() } = {}) {
   const found = packageOf(command)
   if (!found) return null
-  const { source, name } = found
-  const used = source === 'npm' ? await fetchedByNpx(name, env, home) : source === 'docker' ? await imageHere(found.needs, name, found.version).catch(() => null) : null
+  const used = found.source === 'npm' ? await fetchedByNpx(found.name, env, home) : null
   if (found.isFixed) return { version: found.version ?? '', from: 'fixed', about: used?.version === found.version ? used?.about ?? '' : '' }
-  if (used && isVersion(source, used.version)) return { ...used, from: 'used' }
-  const newest = source === 'npm' ? await newestOnNpm(name).catch(() => null) : source === 'pypi' ? await newestOnPypi(name).catch(() => null) : null
-  return newest && isVersion(source, newest.version) ? { ...newest, from: 'newest' } : null
+  return used && isVersion(found.source, used.version) ? { ...used, from: 'used' } : null
+}
+
+/** The newest there is, asked of where it is from; of an image, the one that lies here. Only when somebody pressed for it: this starts `npm` or `docker`. @param {import('./package-of.mjs').Command} command @returns {Promise<{ version: string, about: string } | null>} */
+export async function newestVersion(command) {
+  const found = packageOf(command)
+  if (!found) return null
+  const ask = { npm: () => newestOnNpm(found.name), pypi: () => newestOnPypi(found.name), docker: () => imageHere(found.needs, found.name, found.version) }[found.source]
+  const newest = await ask().catch(() => null)
+  return newest && isVersion(found.source, newest.version) ? newest : null
 }

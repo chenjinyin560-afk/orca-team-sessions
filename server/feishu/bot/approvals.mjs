@@ -80,7 +80,7 @@ export function createApprovals({ store, live, records, outbox, clientOf, log })
     const left = wait.isWhole || wait.isQuestion ? wait.what : `${wait.what}\n（这里看不全，或者里面有去掉的密码，到 Orca 里看。）`
     records.keepCard({ key, sessionId: session.id, botId: link.botId, openId: link.openId, title, what: left, code: wait.code }) // before it is sent, or it would be sent twice
     const card = approvalCard({ title, what: left, code: wait.code, options: wait.options }, canAnswer ? { yes: { do: 'approve', key, yes: true }, no: { do: 'approve', key, yes: false } } : null)
-    const sent = await outbox.quietly(() => outbox.say({ botId: link.botId, openId: link.openId }, card, { sessionId: session.id, text: title }))
+    const sent = await outbox.quietly(() => outbox.say({ botId: link.botId, openId: link.openId }, card, { once: `${key} waits`, sessionId: session.id, text: title }))
     if (sent) records.keepCard({ key, messageId: sent.messageId, chatId: sent.chatId })
     else records.dropCard(key)
   }

@@ -21,6 +21,8 @@ const ROUND = 1_000
 const LOOK_AROUND = 5
 /** How long a round may spend on those, so that the followed ones stay live. */
 const BACKLOG_TIME = 700
+/** Of sessions that only need to be cleaned once more, by rules that were not there before, so many are brought each time that it looks: everybody gets those rules with the same update. */
+const CLEANED_ANEW = 3
 const FOLLOW_AFTER_CHANGE = 10 * 60_000
 /** Most trouble is over in a moment. */
 const [FIRST_RETRY, LAST_RETRY] = [3_000, 60 * 60_000]
@@ -228,11 +230,14 @@ export class Library {
       if (askFirst && sync.isEnvMissing) return { sharedId: null, removed, changed: 0, ...(sync.isAccountUnread && { accountUnread: true }) }
       if (!atOnce) return this.#shareInSteps(session, access, end)
       const [git, code] = [await gitState(session.cwd), await this.#codeOf(session.cwd)]
-      const all = { ...aboutSession(session, git, await this.#folders.repositoryOf(session.cwd)), ...content, removed, ...code, state: content.claim.state, inChat: isInChat(running) }
+      const all = { ...aboutSession(session, git, await this.#folders.repositoryOf(session.cwd)), ...content, removed, ...code, state: content.claim.state, inChat: isInChat(running), ...(sync.isRenamed && { isRenamed: true }) }
       const askedAt = Date.now()
       const { sharedId, isElsewhere } = await this.#link.call('POST', `/api/calls/${callId}/share`, { ...all, sentAt: askedAt }, { timeout: Math.max(end - askedAt, 1) }).then((answer) => {
         if (answer.askAgain) sync.askAgain()
-        else sync.isTakenIn()
+        else {
+          sync.isTakenIn()
+          sync.titleIsTold()
+        }
         return answer
       }, async (error) => ({ sharedId: await settleShare(this.#link, this.#hostId, { sessionId, access }, error), isElsewhere: false }))
       this.#retries.delete(sessionId)
@@ -287,7 +292,10 @@ export class Library {
       for (const { id, size } of files) this.#followed.get(id)?.sync.wasListed(size)
       const there = new Set(files.map(({ id }) => id))
       for (const sessionId of [...this.#followed.keys()]) if (!there.has(sessionId)) await this.#attempt(stateOf(sessionId), () => this.#endWithoutFile(sessionId))
-      this.#backlog = files.filter((file) => this.#isDue(file, running.has(file.id)))
+      const due = files.filter((file) => this.#isDue(file, running.has(file.id)))
+      const isOnlyToClean = (file) => this.#isOnlyToClean(file, running.has(file.id))
+      const toClean = due.filter((file) => isOnlyToClean(file) && !(this.#retries.get(file.id)?.at > Date.now()))
+      this.#backlog = [...due.filter((file) => !isOnlyToClean(file)), ...toClean.slice(0, CLEANED_ANEW)]
     }
     for (const end = Date.now() + BACKLOG_TIME; this.#backlog.length > 0 && Date.now() < end;) {
       const file = this.#backlog.shift()
@@ -304,6 +312,11 @@ export class Library {
     // Something was said since, and the computer that counts had the time to bring it, if it has it, too.
     const isNews = mtimeMs + HEAD_START > asked.askedAt && Date.now() > asked.askedAt + HEAD_START
     return isNews || (isRunning && !asked.wasRunning)
+  }
+
+  /** The server has all of it, as an older program cleaned it. */
+  #isOnlyToClean({ id, size }, isRunning) {
+    return !isRunning && !this.#elsewhere.has(id) && this.#known.get(id)?.size === size
   }
 
   /** Tells the server about a session that changed, and follows it if the server wants it from here. */
@@ -433,6 +446,7 @@ export class Library {
     sync.wasListed(size)
     const known = this.#known.get(session.id)
     if (known) sync.sharedId = known.sharedId
+    sync.wasCalled = known?.called
     return sync
   }
 
@@ -455,7 +469,7 @@ export class Library {
     const known = this.#known.get(sessionId)
     const place = running?.pid ? await this.#placeOf(sessionId, running) : known?.place
     if (known?.sharedId === sharedId && known.size === -1 && known.place?.chat === place?.chat) return
-    this.#known.set(sessionId, { sharedId, size: -1, ...(place?.chat && { place }) })
+    this.#known.set(sessionId, { sharedId, size: -1, ...(place?.chat && { place }), ...(known?.called !== undefined && { called: known.called }) })
     await this.#remember()
   }
 
@@ -484,12 +498,16 @@ export class Library {
     await this.#note(sessionId, running)
   }
 
-  #bringState(sessionId, running) {
-    return this.#tell(sessionId, running, (sync, state) => sync.report(state, { startedAt: running?.startedAt, isInChat: isInChat(running) }).catch((error) => {
+  async #bringState(sessionId, running) {
+    const isTold = await this.#tell(sessionId, running, (sync, state) => sync.report(state, { startedAt: running?.startedAt, isInChat: isInChat(running) }).catch((error) => {
       // This computer may come to count for the session once all of it is there.
       if (error.code === 'held_elsewhere' && sync.isWhole) throw new Error(error.message)
       throw error
     }))
+    const [known, called] = [this.#known.get(sessionId), this.#followed.get(sessionId)?.sync.wasCalled]
+    if (!isTold || !known || called === undefined || known.called === called) return
+    known.called = called
+    await this.#remember()
   }
 
   /** What the server has of a session stays when its file is gone here. A file that comes back is one that changed. */
@@ -526,7 +544,7 @@ export class Library {
     if (known?.sharedId === sharedId && known.size === sync.size && known.cleaned === CLEANING && !isNewProcess) return
     entry.pid = running?.pid
     const place = isNewProcess ? await this.#placeOf(sessionId, running) : known?.place
-    this.#known.set(sessionId, { sharedId, size: sync.size, cleaned: CLEANING, ...(place?.chat && { place }) })
+    this.#known.set(sessionId, { sharedId, size: sync.size, cleaned: CLEANING, ...(place?.chat && { place }), ...(sync.wasCalled !== undefined && { called: sync.wasCalled }) })
     await this.#remember()
   }
 

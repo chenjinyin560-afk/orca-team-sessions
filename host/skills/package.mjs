@@ -15,6 +15,10 @@ const isPassedBy = (name) => PASSED_BY.has(name.toLowerCase()) || name.startsWit
 
 /** What a file is called that a shell, an interpreter or the system itself runs. */
 const RUNS = /\.(?:sh|bash|zsh|fish|ksh|command|ps1|psm1|bat|cmd|vbs|wsf|applescript|scpt|py|pyw|js|mjs|cjs|jsx|ts|mts|cts|tsx|rb|pl|php|lua|r|go|rs|swift|java|jar|class|wasm|exe|msi|com|scr|dll|so|dylib|bin|app|out)$/i
+/** What is only read. */
+const DOCUMENT = /\.(?:md|txt)$/i
+/** Pictures, each with the first bytes that it has. */
+const PICTURES = { png: '89504e47', jpg: 'ffd8ff', jpeg: 'ffd8ff', gif: '47494638', webp: '52494646' }
 /** What the first bytes say of a program: `#!`, and those of Windows, Linux, and a Mac. */
 const BEGINNINGS = ['2321', '4d5a', '7f454c46', 'cafebabe', 'cffaedfe', 'cefaedfe', 'feedface', 'feedfacf']
 
@@ -52,8 +56,17 @@ export function isInside(name) {
   ))
 }
 
-/** @param {string} name @param {Buffer} data */
-export const runsAsProgram = (name, data) => RUNS.test(name) || BEGINNINGS.some((bytes) => data.subarray(0, bytes.length / 2).toString('hex') === bytes)
+const beginsWith = (data, bytes) => data.subarray(0, bytes.length / 2).toString('hex') === bytes
+/** @param {string} name @param {Buffer} data @param {boolean} mayRun */
+const runsAsProgram = (name, data, mayRun) => RUNS.test(name) || BEGINNINGS.some((bytes) => beginsWith(data, bytes)) || (mayRun && !DOCUMENT.test(name))
+
+/** Whether a file is words or a picture, by its name and what is in it. Any other is something that somebody has to look at, also where nobody knows what it would do. @param {PackageFile} file */
+export function isReadOnly({ path: name, data, runs, mayRun }) {
+  if (runs || mayRun || name.split('/').some((part) => part.startsWith('.'))) return false
+  if (DOCUMENT.test(name)) return textOf(data) !== null
+  const bytes = PICTURES[/\.([a-z]+)$/i.exec(name)?.[1].toLowerCase() ?? '']
+  return bytes !== undefined && beginsWith(data, bytes)
+}
 
 /** @param {Buffer} data @returns {string | null} what is written in it, null where it is no text */
 export function textOf(data) {
@@ -106,7 +119,8 @@ export async function readPackage(folder) {
         bytes += info.size
         if (bytes > SKILL_LIMITS.bytes) throw new PackageError('bytes', '加起来超过 32 MB')
         const data = await contentOf(path.join(folder, at), info.size)
-        files.push({ path: at, data, runs: runsAsProgram(at, data), mayRun: (info.mode & 0o111) !== 0 })
+        const mayRun = (info.mode & 0o111) !== 0
+        files.push({ path: at, data, runs: runsAsProgram(at, data, mayRun), mayRun })
       }
     }
   }
@@ -153,7 +167,8 @@ export function unpacked(sent) {
   if (sent.length > SKILL_LIMITS.files) throw new PackageError('files', `里面超过 ${SKILL_LIMITS.files} 个文件`)
   const files = sent.map((one) => {
     const data = Buffer.from(typeof one?.data === 'string' ? one.data : '', 'base64')
-    return { path: String(one?.path ?? ''), data, runs: runsAsProgram(String(one?.path ?? ''), data), mayRun: Boolean(one?.mayRun) }
+    const [name, mayRun] = [String(one?.path ?? ''), Boolean(one?.mayRun)]
+    return { path: name, data, runs: runsAsProgram(name, data, mayRun), mayRun }
   })
   requirePackage(files)
   return files

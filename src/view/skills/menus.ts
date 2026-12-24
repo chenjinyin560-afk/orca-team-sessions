@@ -44,6 +44,7 @@ function ofLocal({ state, acts }: Mine, app: App, one: Local, shared: Shared | u
     group(shared && isInstalled(one) && { label: '不好用，告诉管理员…', act: () => app.acts.openPageDialog('skills', 'trouble', { id: shared.id }) }),
     group(
       ...(shared && isAdmin ? ofAdmin(app, acts, shared) : []),
+      isServer(one) && one.hasOwn && !shared?.needed && { label: '换回我原来的', act: () => void acts.putBackServer(one) },
       canRemove(one, shared ? [shared] : []) && { label: '移除', danger: true, act: () => void acts.remove(one) }
     )
   ]
@@ -63,6 +64,7 @@ function ofShared({ state, acts }: Mine, app: App, one: Shared, local: Local | u
 
 /** What becomes of it in the team, administrators decide. */
 const ofAdmin = (app: App, acts: SkillsActs, one: Shared): Entry[] => [
+  ...(acts.hasGroups() && one.state === 'shared' ? [{ label: '告诉大家…', act: () => acts.tellGroup([one.id]) }] : []),
   { label: one.needed ? '改成自己选' : '定为人人都要有', act: () => (one.needed ? void acts.setNeeded(one, false) : app.acts.openPageDialog('skills', 'needed', { id: one.id })) },
   { label: '下架', danger: true, act: () => { app.acts.closeBeside(); void acts.stop([one.id]) } },
   { label: '收回…', danger: true, act: () => app.acts.openPageDialog('skills', 'takeBack', { id: one.id, name: one.title, users: one.users, kind: one.kind }) }

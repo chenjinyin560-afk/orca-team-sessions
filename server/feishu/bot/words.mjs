@@ -40,12 +40,21 @@ export const SAYS = {
   stopped: '我现在停着，答不了。',
   noText: '我现在只看得懂文字。把要问的写成一句话再 @ 我。',
   external: '这个群里有公司外面的人，我先不在这里答。',
+  unclear: '现在问不到飞书这个群里有没有公司外面的人，这一句先没有送进去。过一会儿再问。',
+  endStopped: '我停下了，这一句不答了。',
+  endChanged: '这里已经不由刚才那个会话来答了，这一句作废。还要问的话再说一遍。',
+  askAgain: '刚才那句跟别人的一起答了，请再问一次。',
+  withdrawn: '主人撤回了这句。',
+  notTaken: '出了点问题，这一句没有处理成。再说一遍。',
+  newCanAct: '这个群只回答，不动代码，新开的会话保证不了这一点。先开好一个会话，再到面板里接上它；或者接的时候选“也能叫它动手”。',
   late: '这条晚到了，没有送进去。还要的话再说一遍。',
   onlyTeam: '我只答团队里的人，去群里问吧。',
   // Nothing outside of Orca opens the panel: Orca has a link only for where a plugin is installed. So the way is said.
   whoAreYou: '我还不认识你。先在 Orca 里登录一次飞书：打开“团队会话 → 飞书 → 账号”，点“登录飞书”。',
   ifInTeam: '你是团队里的人的话，先在 Orca 里登录一次飞书，我就认得你：打开“团队会话 → 飞书 → 账号”，点“登录飞书”。',
   connected: (name) => `已经连到 Orca 里的 ${name}。以后你在飞书里跟我说的，都算 ${name} 说的：私聊我，就是对 ${name} 选的会话说。`,
+  /** In the place of `connected`, when that came to nothing while it was said. */
+  notConnected: (name) => `没有连上：Orca 里的 ${name} 刚刚退出了登录，或者换了一个飞书号。你在这里说的话，不会算成 ${name} 说的。`,
   alsoClaimed: (name, holder) => `Orca 里的 ${name} 说这是他的飞书号。你现在连着的是 ${holder}，我没有给他改。你不是 ${holder} 的话，按一下，我就断开。`,
 
   noSession: (by, knowsTickets) => `${knowsTickets ? '单子的事我能答，写上单号就行。别的事，' : ''}这个群还没有谁的 AI 来答，请 ${by} 在面板里接一个。`,
@@ -69,6 +78,7 @@ export const SAYS = {
   restarted: '团队服务器刚刚重启，这一句没有答完。还要的话再说一遍。',
   answered: '答完了',
   waitsForOwner: (owner) => `在等 ${owner} 本人确认一步……`,
+  /** Asked in the same place. */
   withAnother: (name) => `和 ${name} 问的一起答了，在他那一句下面。`,
   forSeveral: (names) => `一起回答 ${names.join('、')}`,
 
@@ -79,7 +89,7 @@ export const SAYS = {
   chooseOther: '换到哪一个？',
   noneToChoose: '你在团队服务器上还没有能接的会话。先在 Orca 的“团队会话”里共享一个，再来选。',
   goneFor: (title) => `${quoted(title)}不在了，或者不再给你用了。换一个：`,
-  ownerCutOff: (owner, title) => `${owner} 已经断开了${quoted(title)}，它不再在这里答。`,
+  ownerCutOff: (owner) => `${owner} 的会话不再在这里答了。`,
 
   anew: '好，下一句会新开一个会话。',
   onlyOwnerAnew: (owner) => `在这个群里换新会话，只有 ${owner} 能说：是他的 AI 在答。`,

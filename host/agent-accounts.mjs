@@ -17,7 +17,9 @@ const IS_ID = /^(?=.*\d)[\w:|.-]{12,}$/
 /** A name can have a word for secrets in it and be about something else: `auth_mode`, `token_type`, `bearer_token_env_var`. */
 const ABOUT_A_KEY = /(?:type|mode|method|provider|scopes?|name|ur[li]|path|file|var|id|at)$/i
 /** As a variable of the environment is called, a date, an address: known to everybody, or of use to nobody. */
-const NO_KEY = /^(?:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|\d{4}-\d\d-\d\d[T ][\d:.+Z-]*|[a-z][a-z0-9+.-]*:\/\/[^@]*|[^@\s]+@[^@\s]+)$/
+const NO_KEY = /^(?:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|\d{4}-\d\d-\d\d[T ][\d:.+Z-]*|[a-z][a-z0-9+.-]*:\/\/[^@]*)$/
+/** Whom one writes to, or a package with its version. Under a name that says so, it is a password all the same: `Orchid7@vault`. */
+const LIKE_AN_ADDRESS = /^[^@\s]+@[^@\s]+$/
 /** `gpt-4o-mini-2024-07-18` looks like a key, and is in every conversation. */
 const NAMES_A_MODEL = /models?$/i
 /** What some call a key without saying so: `{ type: "oauth", access: "…", refresh: "…" }`. A word as short and plain as `read-only` is none. */
@@ -31,6 +33,8 @@ const IN_AN_ADDRESS = /[?&]([\w.-]+)=([^&#\s]+)/g
 const LINE = /^[ \t]*(?:-[ \t]+|export[ \t]+)?["']?([\w.-]+)["']?[ \t]*[=:](.+)$/gm
 /** A name with its value anywhere in a line, as in `{ name = "value", … }`. There is only one way to read it, or a long line takes for ever. */
 const PAIR = /(?<![\w.\\-])(?:"((?:\\.|[^"\\\n])*)"|'([^'\n]*)'|([A-Za-z_][\w.-]*))[ \t]*[=:][ \t]*(?:"((?:\\.|[^"\\\n])*)"|'([^'\n]*)'|([^\s"'#,{}[\]][^\s"',}\]]*(?:[ \t]+[^\s"'#,}\]][^\s"',}\]]*)*))/g
+/** `RELAY_API_KEY=…` alone in a file. A key can end in `=`, too. */
+const A_VARIABLE = /^\s*[A-Za-z_][\w.-]*=[^=\s]/
 /** A value that has no name of its own, as in a list. */
 const ALONE = /(?<!\\)"((?:\\.|[^"\\\n])*)"|'([^'\n]*)'|^[ \t]*-[ \t]+([^\s"':]+)[ \t]*$/gm
 
@@ -93,7 +97,7 @@ function valuesIn(text) {
   try {
     return inside(parseLooseJson(text), [])
   } catch {
-    if (/^\s*\S+\s*$/.test(text)) return [{ names: ['token'], value: text.trim() }] // nothing but a key
+    if (/^\s*\S+\s*$/.test(text) && !A_VARIABLE.test(text)) return [{ names: ['token'], value: text.trim() }] // nothing but a key
     const lines = [...text.matchAll(LINE)].map(([, name, rest]) => ({ names: [name], value: rest.trim().replace(/,$/, '').replace(/^(["'])(.*)\1$/, '$2') }))
     const pairs = [...text.matchAll(PAIR)].map(([, ...said]) => ({ names: [firstOf(said.slice(0, 3))], value: firstOf(said.slice(3)) }))
     const alone = [...text.replace(PAIR, '').matchAll(ALONE)].map(([, ...said]) => ({ names: ['value'], value: firstOf(said) }))
@@ -119,9 +123,9 @@ const inWords = (name) => name.replace(/([a-z\d])([A-Z])/g, '$1_$2')
 function keysFrom({ names, value }) {
   const [, inHeader] = IN_A_HEADER.exec(value) ?? []
   if (inHeader) return [{ key: 'token', value: inHeader }]
-  if (NO_KEY.test(value) || NAMES_A_MODEL.test(names.at(-1))) return []
   const says = (name) => isSecretName(inWords(name)) && !ABOUT_A_KEY.test(name)
   const own = names.at(-1)
+  if (NO_KEY.test(value) || NAMES_A_MODEL.test(own) || (LIKE_AN_ADDRESS.test(value) && !says(own))) return []
   const near = names.findLast((name) => says(name) || CALLED_SO.test(name))
   const tells = says(own) ? own : near && isLikeKey(value) ? near : ''
   return [{ key: CALLED_SO.test(tells) ? `${tells}_token` : inWords(tells).replace(/[^\w.-]+/g, '_') || 'value', value }]

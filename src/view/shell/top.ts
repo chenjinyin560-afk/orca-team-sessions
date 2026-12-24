@@ -32,7 +32,7 @@ export function Top({ app, shown }: { app: App; shown: Shown }) {
   }
   const dot = html`<i class="unseen" role="img" aria-label=${NEWS} title=${NEWS}></i>`
   return html`
-    <div class="row">
+    <div class="row top">
       <div class="tabs grow" role="tablist" aria-label="团队会话" onKeyDown=${toBeside}>
         ${tab('sessions', '会话')}${acts.pagesNow().map((page) => tab(page.id, page.name, page.hasDot(state) && dot))}${tab('todo', '待办', count > 0 && html`<span class="n" aria-label=${`${count} 件`}>${count}</span>`)}
       </div>

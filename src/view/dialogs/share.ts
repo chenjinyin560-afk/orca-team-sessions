@@ -159,6 +159,14 @@ function Form({ app: { state, acts }, rec }: { app: App; rec: Owned }) {
         <div role="radiogroup" aria-label="他们能做什么">
           ${roleNames.map(([value, { label, about }]) => html`<${Choice} key=${value} on=${role === value} title=${label} about=${about} disabled=${isLocked} onPick=${() => change({ role: value })} />`)}
         </div>`}
+      ${shown.stillWrite.length > 0 && html`
+        <div class="lbl">这几位还能往里发话</div>
+        <div class="tiny muted">单独准过他们发话，全团队只能看的时候照样算数，直到收回。</div>
+        ${shown.stillWrite.map((one) => html`
+          <div key=${one.id} class="row gap6 mt4">
+            <${Avatar} id=${one.id} name=${one.name} size=${20} /><span class="grow cut" title=${one.name}>${one.name}</span>
+            <button class="btn sm" disabled=${isLocked} aria-label=${`不让 ${one.name} 再往里发话`} onClick=${() => change({ grants: { [one.id]: 'view' } })}>收回</button>
+          </div>`)}`}
       ${chosen.length > 0 && html`
         <div class="lbl">每个人能做什么</div>
         ${chosen.map((one) => html`

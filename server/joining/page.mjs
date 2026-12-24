@@ -61,7 +61,7 @@ const SCRIPT = `
 const code = location.hash.slice(1)
 const is = (kind) => { document.body.className = kind ?? 'over' }
 if (!code) is(null)
-else fetch('api/joining/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) })
+else fetch('api/join/whose', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) })
   .then((answer) => answer.ok && answer.json()).then((said) => said && is(said.kind), () => {})
 window.onhashchange = () => location.reload()
 const field = document.getElementById('link')

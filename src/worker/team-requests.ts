@@ -8,7 +8,10 @@ export function answerTeam({ orca, team }: Parts): void {
 
   orca.panels.handle('team.status', reading(() => team.status))
   orca.panels.handle('team.join', changing((input) => team.join(input)))
-  orca.panels.handle('team.checkCode', reading(({ server, code }) => whoseCode(server, code)))
+  orca.panels.handle('team.checkCode', reading(async ({ server, code }) => {
+    const whose = await whoseCode(server, code)
+    return whose ? { id: whose.id, name: whose.name } : null
+  }))
   orca.panels.handle('team.settle', changing(({ isMine }) => team.settle(isMine)))
   orca.panels.handle('team.leave', changing(() => team.leave()))
   orca.panels.handle('team.people', reading(() => get('/api/users')))

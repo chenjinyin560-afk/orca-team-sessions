@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import type { SkillsComputer } from '../../host/skills/computer.mjs'
-import { checkSkillGently, tiesToProject, whatRuns } from '../../host/skills/check.mjs'
+import { checkSkillGently, notWords, tiesToProject, whatRuns } from '../../host/skills/check.mjs'
 import { changesBetween } from '../../host/skills/diff.mjs'
 import { type FoundSkill, SkillFinder } from '../../host/skills/find.mjs'
 import type { Clash as ClashThere } from '../../host/skills/install.mjs'
@@ -200,7 +200,7 @@ export class SkillsHere {
     // One that is here goes on where it is: what else has its name elsewhere is in nobody's way.
     const inTheWay = installed.length > 0 ? (installed.some(({ state }) => state === 'changed') ? '自己那份改过，和团队的不一样了' : '') : whatIsInTheWay(name, clashes.map(({ clash }) => clash))
     const isSame = clashes.length > 0 && clashes.every(({ clash }) => clash.state === 'same')
-    const runs = isSame ? '' : whatRunsAnew(files, noted && before.length > 0 ? { files: before, changes } : null)
+    const runs = isSame ? '' : whatRunsAnew(files, noted ? before : [])
     return { toSee: [inTheWay, runs].filter(Boolean).join('；'), runs, clashes, others: others.map((one) => ({ text: whoWins(one, how) })), files: shownFiles(files), changes, from: noted?.version ?? null, notes }
   }
 
@@ -275,15 +275,18 @@ export class SkillsHere {
   }
 
   async remove(id: string): Promise<OnComputer[]> {
-    if ((await this.#shared.find(id).catch(() => null))?.needed) throw new Error(NEEDED)
+    const shared = await this.#shared.find(id).catch(() => null)
+    if (shared?.needed) throw new Error(NEEDED)
     const having = await this.#reach.having(id)
+    const left = await this.#reach.notReached(shared?.mineOn)
+    if (having.length === 0 && left) throw new Error(left)
     const versions = versionsOf(id, await this.#reach.everywhere())
     const done = await this.#reach.onEach(having, async (reached) => {
       await this.#reach.do(reached, 'takeAway', { id }, async (computer) => void await computer.takeAway({ id }))
       await this.#tell(id, versions[0] ?? 1, 'removed', reached.place)
     })
     this.#shared.isOld()
-    return done
+    return left ? done.map((one, nth) => (nth === 0 ? { ...one, note: left } : one)) : done
   }
 
   /** On this computer: what was replaced or taken away last. */
@@ -312,8 +315,9 @@ export class SkillsHere {
   }
 
   /** For one session alone: nothing is installed, and the agent is told where the files are. Whoever chose that has seen what is in them. */
-  async putAside(id: string): Promise<{ name: string; folder: string }> {
+  async putAside(id: string, fingerprint: string): Promise<{ name: string; folder: string }> {
     const { shared, files } = await this.#fetch(id)
+    if (shared.fingerprint !== fingerprint || shared.state !== 'shared') throw new Error(`技能 ${shared.name} 在你看过以后变了。到“技能 → 团队”里再看一眼、再点一次“用这一次”`)
     return { name: shared.name, folder: await this.#here.installer.putAside(shared.name, files) }
   }
 }
@@ -335,16 +339,17 @@ function whatIsInTheWay(name: string, clashes: ClashThere[]): string {
   return clashes.some(({ state }) => state === 'other' || state === 'changed') ? `已经有一个叫 ${name} 的，内容不一样` : ''
 }
 
-/** What of it would run without this person having seen it. `known`: it is here in an older version; then that is only what is different. */
-function whatRunsAnew(files: PackageFile[], known: { files: PackageFile[]; changes: FileChange[] } | null): string {
-  const now = whatRuns(files)
-  const was = known && whatRuns(known.files)
-  const scripts = known ? known.changes.filter(({ runs }) => runs).length : now.scripts.length
-  const isMainNew = !known || known.changes.some(({ path }) => path === 'SKILL.md')
+/** What is more than words in it, and was not seen by this person. `before`: it is here in an older version, which they have seen; then that is only what is different. */
+function whatRunsAnew(files: PackageFile[], before: PackageFile[]): string {
+  const anew = notWords(files, before)
+  const [programs, others] = (['program', 'file'] as const).map((what) => anew.filter((one) => one.what === what).map(({ path: name }) => name))
+  const { asksNothingFor } = whatRuns(files)
+  const isHeadNew = anew.some(({ what }) => what === 'head')
   return [
-    scripts > 0 && (known ? `改了 ${scripts} 个会运行的脚本` : `会在电脑上运行 ${scripts} 个脚本`),
-    now.runsAtOnce && isMainNew && 'SKILL.md 里有一打开就执行的命令',
-    now.asksNothingFor && now.asksNothingFor !== was?.asksNothingFor && `用 ${now.asksNothingFor} 时不会再问`
+    programs.length > 0 && (before.length > 0 ? `改了 ${programs.length} 个会运行的脚本` : `会在电脑上运行 ${programs.length} 个脚本`),
+    anew.some(({ what }) => what === 'body') && 'SKILL.md 里有一打开就执行的命令',
+    isHeadNew && (asksNothingFor ? `用 ${asksNothingFor} 时不会再问` : 'SKILL.md 的开头有不认识的写法'),
+    others.length > 0 && `有不只是文字的文件：${others.slice(0, 3).join('、')}${others.length > 3 ? ` 等 ${others.length} 个` : ''}`
   ].filter(Boolean).join('；')
 }
 

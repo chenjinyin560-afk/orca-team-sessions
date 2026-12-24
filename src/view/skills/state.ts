@@ -5,7 +5,8 @@ import { unread, type Read } from '../store'
 /** Which half is on screen, by its switch, is the panel's to know: `skills` or `mcp`. The other switch is the page's own: what is on this computer, or what the team has. */
 export type Side = 'local' | 'team'
 /** What was done and can be taken back, or leads on; it stands over the list for a while. */
-export type Said = { id: number; text: string; name?: string; act?: () => void }
+export type Way = { name: string; act: () => void }
+export type Said = { id: number; text: string; ways: Way[] }
 
 export type SkillsState = {
   skills: Read<SkillsView>
@@ -22,6 +23,8 @@ export type SkillsState = {
   /** What waits for an administrator, with all that is in it, and the versions of what the team has; each by its id. */
   suggestions: Record<string, Read<SuggestionInFull>>
   versions: Record<string, Read<Version[]>>
+  /** The group in Feishu that something was told in last. */
+  group: string
   /** What goes on with one now, by its key or its id, in the words that stand on its button. */
   doing: Record<string, string>
   choices: Read<Choices>
@@ -33,7 +36,7 @@ export type SkillsState = {
 }
 
 export const initial: SkillsState = {
-  skills: unread(), servers: unread(), side: 'local', find: '', picking: false, picked: [], folded: [], isRestOpen: false, files: {}, suggestions: {}, versions: {}, doing: {}, choices: unread(), how: null, choosing: null, said: null
+  skills: unread(), servers: unread(), side: 'local', find: '', picking: false, picked: [], folded: [], isRestOpen: false, files: {}, suggestions: {}, versions: {}, group: '', doing: {}, choices: unread(), how: null, choosing: null, said: null
 }
 
 export const kindOf = (half: string): Kind => (half === 'mcp' ? 'mcp' : 'skill')

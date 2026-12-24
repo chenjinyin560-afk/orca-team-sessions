@@ -60,16 +60,17 @@ function whatBecame({ how, why, answer, answerer, isMine }: Asked): string {
   if (how === 'off') return `${whose}的电脑没连上，没送进去`.trim()
   if (how === 'later') return `等${whose}上线就送`
   if (how === 'line') return '排着，前面还有别的在问'
+  if (how === 'unsent') return '答了，正在发到飞书；连不上的话，连上就发'
   if (how === 'left') return why || '没理'
   return why || answer || '答了'
 }
 
 export function AskedRow({ app, state, acts, ask }: Given & { ask: Asked }) {
-  const { id, at, who, words, how, ticket, wrong, answerer, isMine, where } = ask
+  const { id, at, who, words, how, ticket, wrong, answerer, isMine, where, mayBegin } = ask
   const isBusy = state.doing.includes(`ask ${id}`)
   const open = ticket?.link ? () => void acts.open(ticket.link!) : answerer?.isSession ? () => acts.openSession(answerer.key) : null
   const other = (): MenuItem[] => choiceItems({
-    choices: state.choices.value, isReading: state.choices.reading, isGroup: true, now: null,
+    choices: state.choices.value, isReading: state.choices.reading, isGroup: true, now: null, mayBegin,
     pick(choosing) {
       const chosen = whoFrom(choosing, state.choices.value)
       if (chosen) void acts.again(id, chosen)

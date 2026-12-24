@@ -69,7 +69,8 @@ function stepsJoined(older: Step[], newer: Step[]): Step[] {
 
 /** What came, or is on its way, of the texts that a page has only the beginning of, by the place where each stands. */
 export type Wholes = Record<string, Read<Shortened>>
-export const nameOf = ({ seq, block }: TextPlace): string => `${seq} ${block ?? ''}`
+/** Of a session that is only on a computer, another record can stand in the same place by now: after its chat was rewound. */
+export const nameOf = ({ seq, item, block }: TextPlace): string => `${seq} ${item} ${block ?? ''}`
 
 /** All of a text where that was asked for and has come. */
 function whole<T extends Shortened>(text: T, wholes: Wholes): T {

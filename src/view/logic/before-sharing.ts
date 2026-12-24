@@ -13,9 +13,9 @@ const IN_ORCA = '以后打开的，在 Orca 的“设置 → 智能体”里看�
 export type Told = { seen: string; left: string; acts: string; more: string[] }
 
 /** @param asking undefined while its computer is asked; null when that did not say */
-export function toldBefore(agent: Agent, { access, colleagues }: { access: Pick<Access, 'visibility' | 'role'> } & Pick<FormShown, 'colleagues'>, asking: Asking | null | undefined): Told {
+export function toldBefore(agent: Agent, { access, colleagues, stillWrite = [] }: { access: Pick<Access, 'visibility' | 'role'> } & Pick<FormShown, 'colleagues'> & Partial<Pick<FormShown, 'stillWrite'>>, asking: Asking | null | undefined): Told {
   const isTeam = access.visibility === 'team'
-  const writers = isTeam ? (access.role === 'edit' ? '谁' : '') : access.visibility === 'people' ? named(colleagues.filter(({ role }) => role === 'edit').map(({ name }) => name)) : ''
+  const writers = isTeam ? (access.role === 'edit' ? '谁' : named(stillWrite.map(({ name }) => name))) : access.visibility === 'people' ? named(colleagues.filter(({ role }) => role === 'edit').map(({ name }) => name)) : ''
   return {
     seen: isTeam ? '大家看得到整段对话，以后说的也看得到，以后加入团队的人也一样。' : '他们看得到整段对话，以后说的也看得到。',
     left: '里面有它读过的文件和命令的输出，密钥和密码会先去掉，但不保证一个不漏：很敏感的请不要共享。',

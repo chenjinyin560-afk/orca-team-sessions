@@ -21,6 +21,8 @@ import { skills } from './skills/index.mjs'
  * @property {ReturnType<typeof import('./access.mjs').createAccess>} access who may do what with a session
  * @property {(userIds: string[], type: string, data?: object) => void} tell to all that these people have open; `notice` with `text` shows a notification in Orca
  * @property {ReturnType<typeof import('./messenger.mjs').createMessenger>['send']} send puts a message of somebody's into a session, as `POST /api/sessions/:id/messages` does; whether they may write there is to be asked before. What becomes of one that has to wait, its `how.became` hears
+ * @property {(userId: string, id: string) => { fate: 'in' | 'withdrawn' | 'unknown', why: string } | null} fateOf what became of a message that waited, by the `id` that `send` gave for it; null while nobody knows
+ * @property {(session: object) => Promise<unknown>} followQueue has the owner's Orca tell what becomes of what waits in a session, for a minute from now on: whoever waits for a `fateOf` asks for it again and again
  * @property {Function} noteDeed what administrators read of what people did, and who is told of it: see `notices.mjs`
  * @property {ReturnType<typeof import('./inbox.mjs').createInbox>} inbox what waits for one person until they have seen it or done something about it, also while their Orca is closed: `put(userIds, note)` and `done(key)`
  * @property {(session: object, audience?: string[]) => void} tellOf to all who can see a session: something about it changed
@@ -45,6 +47,7 @@ import { skills } from './skills/index.mjs'
  * @typedef {object} Block
  * @property {string} name small letters and hyphens; the plugin knows it by this
  * @property {string[]} [ownerCalls] what a person may ask their own computers by it, as `skills.list`: see `host/blocks.mjs`
+ * @property {string[]} [claimed] those of them that change something there: the computer asks right before it does whether it still should
  * @property {(needs: Needs) => Begun} create
  */
 
@@ -61,6 +64,7 @@ export function createBlocks({ features, ...needs }) {
   return {
     routes: begun.flatMap(({ off, routes = [] }) => routes.map(([method, path, options, handle]) => [method, path, { ...options, off }, handle])),
     ownerCalls: begun.flatMap(({ ownerCalls }) => ownerCalls),
+    isClaimed: (ownerCall) => BLOCKS.some(({ claimed = [] }) => claimed.includes(ownerCall)),
     /** To be asked each time that one of these is passed on: as with its routes, it is not there while its block is turned off. */
     requireOn(ownerCall) {
       if (begun.some(({ off, ownerCalls }) => off() && ownerCalls.includes(ownerCall))) throw new Refusal(404, 'no_route', '没有这个接口')

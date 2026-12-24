@@ -96,17 +96,19 @@ const copy = async (person, id) => {
   return (await person.call('POST', `/api/sessions/${id}/takeover`, { hostId, sourceId: `copy of ${id}` })).items[0].blocks[0].text
 }
 
-/** What this person's Orca is told in words, from now on. */
+/** What this person's Orca is told in words, from now on. What came while they were away, as that a session was shared with them, is told at once, and left out here. */
 async function noticesFor(person) {
   const heard = []
   await new Promise((resolve) => void person.listen('/api/events', ({ type, data }) => {
     if (type === 'connected') resolve()
     if (type === 'notice') heard.push(data.text)
   }, stop.signal))
-  return async () => {
+  const settled = async () => {
     await wait(100)
     return heard.splice(0)
   }
+  await settled()
+  return settled
 }
 
 test('when the one who took over leaves, too, everything in their care goes on to the next', async () => {

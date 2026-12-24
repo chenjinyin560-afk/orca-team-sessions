@@ -2,6 +2,15 @@
 /* Five of them stand beside the two buttons in the narrowest panel that Orca has. */
 .app .tabs { gap: 0; }
 .app .tabs button { position: relative; padding: 6px 8px; white-space: nowrap; }
+/* Beside an open session the lists can be 240 px wide (parts/divider.ts): the tabs have a line of their own then, closer to each other, and the two buttons stand under them. */
+.app .top { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; }
+.app .top .tabs { flex: 1 0 auto; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.app .top .tabs button { flex: none; }
+.app .top .tabs button:focus-visible { outline-offset: -2px; } /* what can be scrolled cuts off what is outside of it */
+@container (min-width: 640px) {
+  .app.detail .left .top { column-gap: 2px; }
+  .app.detail .left .top .tabs button { padding: 6px 5px; }
+}
 .tabs .n { margin-left: 4px; font-weight: 500; font-size: 11px; line-height: 16px; color: var(--p-mfg); background: var(--p-muted); border-radius: 999px; padding: 0 5px; font-variant-numeric: tabular-nums; }
 .tabs .unseen { position: absolute; top: 5px; right: 1px; width: 6px; height: 6px; }
 .unseen.in { display: inline-block; margin-left: 5px; vertical-align: 2px; width: 6px; height: 6px; }

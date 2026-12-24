@@ -29,6 +29,8 @@ export type Flow = {
   /** The server cannot be reached from this Orca any more, and what was connected is cut. Colleagues still reach it. */
   away(): void
   back(): void
+  /** What becomes of a request of this Orca's by its path, as `treat` in test/stand-ins.mjs has it, until it is told otherwise; null: nothing any more. */
+  treat(how: ((path: string) => number | 'hang' | 'lose' | null | Promise<null>) | null): void
   store: Store
   /** The first one in the team, an administrator, who is somewhere else. */
   boss: ServerLink
@@ -102,6 +104,9 @@ export async function openFlow(): Promise<Flow> {
     },
     back() {
       proxy.treat = () => null
+    },
+    treat(how) {
+      proxy.treat = how ?? (() => null)
     },
     colleague: async (name) => join(name, await invite()),
     async reopen() {

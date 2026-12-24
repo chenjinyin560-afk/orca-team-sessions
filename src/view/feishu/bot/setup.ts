@@ -19,7 +19,7 @@ type Here = { app: App; state: BotsState; acts: BotActs; bot: Bot }
 const AGREED = [
   ['看别人私聊它的话', '不然不知道你在跟它说什么'], ['看群里 @ 它的话', '群里别的话它看不到'], ['以它自己的名字发消息', '答你的时候用，不会冒充你'], ['看被引用的那一句', '你引用一句来问，它才知道是哪一句'],
   ['贴一个“收到”', '让你知道它看到了'], ['看自己在哪些群里、几个人', '接上之前告诉你多少人看得到'], ['看群里说话的人叫什么', '告诉主人是谁在问'], ['被拉进群、移出群时知道', '面板上那一行才对得上'],
-  ['按邮箱查一个人在不在公司里', '同事登录了飞书，它就认得出是谁，不用再登录一次'], ['改自己发的卡片', '“流式卡片”一段一段长出来，要用它']
+  ['按邮箱查一个人在不在公司里', '同事登录了飞书，它就认得出是谁，不用再登录一次'], ['看刚刚点同意的人叫什么', '不一定是你本人点的，好问你一句'], ['改自己发的卡片', '“流式卡片”一段一段长出来，要用它']
 ]
 
 type Is = 'done' | 'now' | 'later'
@@ -53,13 +53,14 @@ function NewApp({ setup, ...here }: Here & { setup: Steps }) {
       <b>${isMade ? '还差几步' : '还没建好'}</b>
       ${step === 'refused' && html`<div class="note warn mt8"><b>你在飞书里点了取消。</b>再来一次会换一个新的码。</div>`}
       ${step === 'expired' && html`<div class="note warn mt8"><b>过期了，没有等到你确认。</b>再来一次会换一个新的码。</div>`}
-      <${Step} is=${isMade ? 'done' : 'now'} words=${isMade ? (bot.knowsMe ? '建好了，授权了，也认出了你' : '建好了，授权了') : '在飞书里确认一次'} more=${!isMade && '点一次“确认创建”，就建好、授权，也知道你是谁'}>
+      <${Step} is=${isMade ? 'done' : 'now'} words=${isMade ? (bot.knowsMe ? '建好了，授权了，也认出了你' : '建好了，授权了') : '在飞书里确认一次'} more=${!isMade && '点一次“确认创建”，就建好、授权'}>
         ${!isMade && !(step === 'confirm' && link) && html`<button class="btn sm pri" disabled=${isAsking} onClick=${() => void acts.askLink(bot.id)}>${isAsking ? '正在拿链接…' : '再来一次'}</button>`}
       <//>
       ${step === 'confirm' && link && html`<${ScanToAgree} app=${app} link=${link.link} until=${link.until} state=${link.until > app.state.now ? 'waits' : 'expired'} isBusy=${isAsking}
         openLink=${(address: string) => void acts.open(address)} copied=${acts.copied} onAgain=${() => void acts.askLink(bot.id)} onCancel=${() => void acts.remove(bot)} />`}
-      ${!isMade && html`<${Fold} title="它会要哪几项权限"><div class="feishu-scopes">${AGREED.map(([what, why]) => html`<div key=${what}>${what}<div class="tiny muted">${why}</div></div>`)}</div><div class="tiny muted mt4">它不读群里别的话，不看你的日历和文档；公司的通讯录里，它只能按邮箱查一个人的编号，看不到别的。</div><//>`}
+      ${!isMade && html`<${Fold} title="它会要哪几项权限"><div class="feishu-scopes">${AGREED.map(([what, why]) => html`<div key=${what}>${what}<div class="tiny muted">${why}</div></div>`)}</div><div class="tiny muted mt4">它不读群里别的话，不看你的日历和文档；公司的通讯录里，它只能按邮箱查一个人的编号，看一个人的名字，别的看不到。</div><//>`}
       ${step === 'check' && html`<div class="feishu-step"><${Spin} /><span class="grow muted">${whyNot(bot) || '正在看它能不能用……'}</span></div>`}
+      ${isAllowed && !bot.knowsMe && setup.pressed === null && bot.by.id === app.state.status.value?.me?.id && html`<${KnowsMe} ...${here} words="让它认得你" />`}
       ${step === 'admin' && html`<${Step} is="now" words="等公司的飞书管理员批准，批了这里自己会变" />`}
       <${Step} is=${isTried ? 'done' : step === 'hello' ? 'now' : 'later'} words=${isTried ? '收得到，也答得出' : '在飞书里跟它说一句'} more=${step === 'hello' && (whyNot(bot) || '它马上会答。没有答的话，这里写为什么')}>
         ${step === 'hello' && bot.chatLink && html`<button class="btn sm pri" onClick=${() => void acts.open(bot.chatLink!)}>打开私聊</button>`}
@@ -80,6 +81,29 @@ function Group({ state, acts, bot, isNow, place, more }: Here & { isNow: boolean
     ${isNow && isIn && html`<${PickAnswer} state=${state} acts=${acts} bot=${bot} />`}`
 }
 
+/** The bot learns who this person is in Feishu. `isReady`: false as long as it can ask nobody. */
+function KnowsMe({ app, state, acts, bot, words, isReady = true }: Here & { words: string; isReady?: boolean }) {
+  const asked = state.all.value?.signIn?.bot === bot.id ? state.all.value.signIn : null
+  const isBusy = state.doing.includes('sign in')
+  return html`
+    <${Step} is=${isReady ? 'now' : 'later'} words=${words}>
+      ${isReady && !asked && html`<button class="btn sm pri" disabled=${isBusy} onClick=${() => void acts.signIn(bot.id)}>${isBusy ? '正在拿二维码…' : '扫码'}</button>`}
+    <//>
+    ${asked && html`<${ScanToAgree} app=${app} link=${asked.link} until=${asked.until} state=${asked.state} isBusy=${isBusy} openLink=${(address: string) => void acts.open(address)} copied=${acts.copied} onAgain=${() => void acts.signIn(bot.id)} onCancel=${() => void acts.stopSignIn(bot.id)} />`}`
+}
+
+/** Whoever was shown the square can have agreed in the place of the one who makes the bot. What they say to it would be taken for this person's: so nobody is taken for them before they say so. */
+export function WhoPressed({ state, acts, bot }: Omit<Here, 'app'>) {
+  const pressed = bot.setup?.pressed
+  if (!pressed) return null
+  const isBusy = state.doing.includes(`maker ${bot.id}`)
+  return html`
+    <div class="note plain mt8"><b>${pressed.name ? `在飞书里点同意的是 ${pressed.name}，是你吗？` : '刚才在飞书里点同意的，是你本人吗？'}</b>
+      <div>是你的话，以后这个人跟它说的，都算你说的。</div>
+      <div class="row gap6 mt4"><button class="btn sm pri" disabled=${isBusy} onClick=${() => void acts.sayWhoPressed(bot.id, true)}>是我</button><button class="btn sm" disabled=${isBusy} onClick=${() => void acts.sayWhoPressed(bot.id, false)}>不是我</button></div>
+    </div>`
+}
+
 /** For whoever is to agree to it, to be sent by hand. */
 export const forAdmin = ({ name }: Bot, link: string): string => `我建了一个飞书机器人“${name}”，要你批一下：${link} 它只看 @ 它的话，不读群里别的。`
 /** One more time on Feishu's page, which shows only what the app may not do yet. */
@@ -94,13 +118,12 @@ function AllowMore({ app, state, acts, bot }: Here) {
 
 /** An app that somebody had before: what it lacks, each with a way to the very page. Feishu says of some of it whether it is so, and of the rest nothing. */
 function OwnApp({ setup: { step, lacks = [], byHand = [], scopesLink }, ...here }: Here & { setup: Steps }) {
-  const { app, state, acts, bot } = here
+  const { state, acts, bot } = here
   const asked = state.all.value?.signIn?.bot === bot.id ? state.all.value.signIn : null
   const isReady = step !== 'check' && step !== 'admin'
-  const isSigningIn = state.doing.includes('sign in')
   const isAskedAbout = state.all.value !== null
   // Nothing else is left to be done, so the square is there without a press.
-  useEffect(() => { if (isReady && isAskedAbout && !asked && !bot.knowsMe) void acts.signIn(bot.id) }, [isReady, isAskedAbout])
+  useEffect(() => { if (isReady && isAskedAbout && !asked && !bot.knowsMe && !state.declined.includes(bot.id)) void acts.signIn(bot.id) }, [isReady, isAskedAbout])
   return html`
     <div class="card mt8">
       <b>${isReady ? '能查的都齐了' : step === 'check' ? '正在看这个应用还缺什么' : lacks.length > 0 ? `这个应用还缺 ${lacks.length} 项权限` : '这个应用还不能用'}</b>
@@ -111,10 +134,7 @@ function OwnApp({ setup: { step, lacks = [], byHand = [], scopesLink }, ...here 
         <//><${AllowMore} ...${here} />` : isReady && html`<${Step} is="done" words="权限" />`}
       ${byHand.map(({ what, link }) => html`<${Step} key=${link} is=${isReady ? 'later' : 'now'} words=${what} more=${isReady && '飞书查不出来。跟它说话没有回，就回来看这一样'}><button class="btn sm" onClick=${() => void acts.open(link)}>去看</button><//>`)}
       ${!isReady && html`<div class="tiny muted mt4">改好了，一分钟里这里自己会变。</div>`}
-      <${Step} is=${isReady ? 'now' : 'later'} words="认出你是主人">
-        ${isReady && !asked && html`<button class="btn sm pri" disabled=${isSigningIn} onClick=${() => void acts.signIn(bot.id)}>${isSigningIn ? '正在拿二维码…' : '扫码'}</button>`}
-      <//>
-      ${asked && html`<${ScanToAgree} app=${app} link=${asked.link} until=${asked.until} state=${asked.state} isBusy=${isSigningIn} openLink=${(address: string) => void acts.open(address)} copied=${acts.copied} onAgain=${() => void acts.signIn(bot.id)} onCancel=${() => void acts.stopSignIn()} />`}
+      <${KnowsMe} ...${here} words="认出你是主人" isReady=${isReady} />
     </div>`
 }
 

@@ -17,7 +17,7 @@ import { unasked } from '../unasked.mjs'
 import { createInstalls } from './installs.mjs'
 import { createProposed } from './proposed.mjs'
 import { createProvided } from './provided.mjs'
-import { sharedFrom, SKILL_ROOM, wordFor, wordsFrom } from './rules.mjs'
+import { sharedFrom, SKILL_ROOM, wordIn, wordsFrom } from './rules.mjs'
 import { SkillStore } from './store.mjs'
 import { createSuggestions } from './suggestions.mjs'
 
@@ -33,7 +33,7 @@ export const proposedIn = (store) => begun.get(store)?.proposed
 export const providedIn = (store) => begun.get(store)?.provided
 
 /** What a person asks a computer of theirs that is reached over SSH or in WSL: see `host/skills/index.mjs`. */
-const ownerCalls = ['about', 'clash', 'asksForGit', 'install', 'update', 'rearrange', 'takeAway', 'putBack', 'leave', 'lock', 'installServer', 'takeAwayServer'].map((name) => `skills.${name}`)
+const ownerCalls = ['about', 'clash', 'asksForGit', 'install', 'update', 'rearrange', 'takeAway', 'putBack', 'leave', 'lock', 'installServer', 'compareServer', 'renoteServer', 'takeAwayServer'].map((name) => `skills.${name}`)
 
 /** @type {import('../blocks.mjs').Block} */
 export const skills = { name: 'skills', ownerCalls, create: createSkills }
@@ -67,15 +67,19 @@ function createSkills({ store, live, tell, noteDeed, inbox, log }) {
     ['POST', '/api/skills/suggestions/:id/return', admin, ({ user, params, body }) => suggestions.giveBack(user, params.id, body.why)],
     ['POST', '/api/skills/troubles/:id/done', admin, ({ params }) => settleTrouble(params.id)],
     ['GET', '/api/skills/:id', block, ({ user, params }) => describe(user, [visible(user, params.id)])[0]],
-    // A computer's own login is no more than that computer, and may be in other hands: it gets the files while its owner has it install just these.
+    // A computer's own login is no more than that computer, and may be in other hands: it gets the files while its owner has it install just this version of just these.
     ['GET', '/api/skills/:id/files', {}, ({ user, params, query }) => {
-      const isAsked = user.kind === 'app' || ['skills.install', 'skills.update'].some((method) => live.askedFor(`host:${user.hostId}`, method, ({ skill }) => skill?.id === params.id))
+      const wanted = Number(query.version) || undefined
+      const isAsked = user.kind === 'app' || ['skills.install', 'skills.update'].some((method) => live.askedFor(`host:${user.hostId}`, method, ({ skill }) => skill?.id === params.id && skill.version === wanted))
       if (!isAsked) throw new Refusal(403, 'forbidden', '这个登录只能给电脑用')
-      return filesOf(visible(user, params.id), Number(query.version) || undefined)
+      return filesFor(user, visible(user, params.id), wanted)
     }],
-    ['POST', '/api/skills/states', {}, ({ body }) => statesOf(body)],
-    ['GET', '/api/skills/:id/notes', block, ({ user, params, query }) => skills.notesSince(visible(user, params.id).id, Number(query.since) || 0)],
-    ['GET', '/api/skills/:id/versions', block, ({ user, params }) => versionsOf(visible(user, params.id))],
+    ['POST', '/api/skills/states', {}, ({ user, body }) => statesOf(user, body)],
+    ['GET', '/api/skills/:id/notes', block, ({ user, params, query }) => {
+      const skill = visible(user, params.id)
+      return skills.notesSince(skill.id, Number(query.since) || 0).filter(openTo(user, skill))
+    }],
+    ['GET', '/api/skills/:id/versions', block, ({ user, params }) => versionsOf(user, visible(user, params.id))],
     ['POST', '/api/skills/:id/back', admin, ({ user, params, body }) => goBack(user, params.id, body)],
     ['POST', '/api/skills/:id/needed', admin, ({ user, params, body }) => setNeeded(user, params.id, body.needed === true)],
     ['POST', '/api/skills/:id/stop', admin, ({ user, params }) => stop(user, params.id)],
@@ -94,10 +98,10 @@ function createSkills({ store, live, tell, noteDeed, inbox, log }) {
     return skill
   }
 
-  /** What is not shared any more is only there for those who have it, and for administrators. */
+  /** What is not shared any more is only there for those to whom this server gave it while it was, and for administrators. */
   function visible(user, id) {
     const skill = existing(id)
-    if (skill.state !== 'shared' && !user.isAdmin && !skills.installsOf([id]).some(({ userId }) => userId === user.id)) throw new Refusal(404, 'not_found', '已经不在了：它下架了，或者收回了')
+    if (skill.state !== 'shared' && !user.isAdmin && skills.handedTo(id, user.id).length === 0) throw new Refusal(404, 'not_found', '已经不在了：它下架了，或者收回了')
     return skill
   }
 
@@ -118,7 +122,7 @@ function createSkills({ store, live, tell, noteDeed, inbox, log }) {
       const there = installs.get(skill.id) ?? []
       const users = new Map(there.filter(({ state }) => state === 'installed').map(({ userId, name }) => [userId, { id: userId, name }]))
       return {
-        title: skill.name, ...skill, isTeams: key !== null, mine: skill.ownerId === user.id, users: [...users.values()], uses: uses.get(skill.id) ?? 0,
+        title: skill.name, ...skill, isTeams: key !== null, mine: skill.ownerId === user.id, mineOn: there.filter(({ userId, state }) => userId === user.id && state === 'installed').map(({ computer, computerName }) => ({ computer, name: computerName })), users: [...users.values()], uses: uses.get(skill.id) ?? 0,
         ...(theirs.includes(skill.id) && { troubles: troubles.get(skill.id) ?? [] }),
         // Who does not have what everybody is to have.
         ...(user.isAdmin && skill.needed && { lacking: members.filter(({ id }) => !users.has(id)) }),
@@ -128,15 +132,24 @@ function createSkills({ store, live, tell, noteDeed, inbox, log }) {
     })
   }
 
-  function filesOf(skill, version = skill.version) {
+  /** All versions of what is shared; of what is not any more, those that they were given before. */
+  function openTo(user, { id, state }) {
+    const handed = state === 'shared' || user.isAdmin ? null : skills.handedTo(id, user.id)
+    return ({ version }) => handed === null || handed.includes(version)
+  }
+
+  /** That they have this one is noted here, and not taken from what they say. */
+  function filesFor(user, skill, version = skill.version) {
     const found = skills.versionOf(skill.id, version)
-    if (!found || skill.kind !== 'skill') throw new Refusal(404, 'not_found', '没有找到这一版')
+    if (!found || !openTo(user, skill)({ version }) || skill.kind !== 'skill') throw new Refusal(404, 'not_found', '没有找到这一版')
+    skills.noteHanded(skill.id, user.id, version)
     return { version, fingerprint: found.fingerprint, files: packed(skills.filesOf(skill.id, version)) }
   }
 
   /** `line`: what an MCP server started in that version. `says`: how it did, from whoever writes it. */
-  function versionsOf({ id, kind, key }) {
-    return skills.versionsOf(id).map(({ fingerprint: _, ...one }) => ({ ...one, says: key ? provided.figuresOf(key, one.version) : '', ...(kind === 'mcp' && { line: lineOf(skills.versionOf(id, one.version).card) }) }))
+  function versionsOf(user, skill) {
+    const { id, kind, key } = skill
+    return skills.versionsOf(id).filter(openTo(user, skill)).map(({ fingerprint: _, ...one }) => ({ ...one, says: key ? provided.figuresOf(key, one.version) : '', ...(kind === 'mcp' && { line: lineOf(skills.versionOf(id, one.version).card) }) }))
   }
 
   // ----- what administrators decide -----
@@ -149,13 +162,14 @@ function createSkills({ store, live, tell, noteDeed, inbox, log }) {
   }
 
   /** The same content is not there twice. @type {Parameters<typeof createSuggestions>[0]['publish']} */
-  function publish(content, whose) {
+  function publish(content, whose, suggested) {
     const same = skills.sameAs(content.kind, content.fingerprint)
     if (same && same.name !== content.name) throw new Refusal(409, 'already_there', `团队里已经有一样的：${same.name}`)
     const before = skills.named(content.kind, content.name)
     if (!before && skills.count() >= SKILL_ROOM.count) throw new Refusal(413, 'too_many', `团队里最多放 ${SKILL_ROOM.count} 个`)
     if (before?.fingerprint !== content.fingerprint && skills.bytes() + content.bytes > SKILL_ROOM.bytes) throw new Refusal(413, 'too_large', '团队的技能加起来超过了 4 GB，这个存不上去了')
-    const published = skills.publish(content, whose)
+    const published = suggested ? skills.publishSuggested(suggested.id, suggested.against, content, whose) : skills.publish(content, whose)
+    if (!published) throw new Refusal(409, 'another_now', '你看的时候和现在不一样了：提的人收回去了，或者别的管理员先处理了。再看一眼')
     // With a new version something was done about what people wrote of the one before.
     if (before && before.fingerprint !== content.fingerprint) settle(published.id)
     changed()
@@ -200,7 +214,7 @@ function createSkills({ store, live, tell, noteDeed, inbox, log }) {
     const why = text(wordsFrom(said), '原因')
     if (skill.state !== 'withdrawn') {
       skills.setState(id, 'withdrawn', user.id, why)
-      if (skill.ownerId && skill.ownerId !== user.id) noteDeed(user, `收回了 ${skill.owner} 的${wordFor(skill.kind)} ${skill.name}：${why}`, [{ to: [skill.ownerId], text: `收回了你的${wordFor(skill.kind)} ${skill.name}：${why}` }])
+      if (skill.ownerId && skill.ownerId !== user.id) noteDeed(user, `收回了 ${skill.owner} 的${wordIn(skill.kind)} ${skill.name}：${why}`, [{ to: [skill.ownerId], text: `收回了你的${wordIn(skill.kind)} ${skill.name}：${why}` }])
     }
     changed()
     return describe(user, [skills.get(id)])[0]

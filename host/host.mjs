@@ -33,6 +33,8 @@ import { VERSION } from './version.mjs'
 const LISTED = 100
 /** Of all agents together: as many as Orca lists. */
 const NEWEST = 200
+/** The server answers this at once, or not at all. */
+const CLAIM_LIMIT = 10_000
 
 export class Host {
   #link
@@ -58,6 +60,8 @@ export class Host {
   /** What this computer does for the pages beside 会话. */
   #blocks
   id = null
+  /** What the server calls this very computer besides, where another Orca reaches it as well: each has a program of its own here, with the same files. */
+  alsoHere = []
   /** Whether the server can reach this computer now. */
   online = false
 
@@ -90,8 +94,9 @@ export class Host {
     void keepRecordsTidy(signal)
     const state = await readState(this.#statePath, this.#log)
     const others = await otherNotes(this.#statePath, this.#log)
+    this.alsoHere = idsIn(others)
     const { server } = this.#link
-    const about = { id: state.hostId ?? null, alsoHere: idsIn(others), name: hostname(), place: this.#place }
+    const about = { id: state.hostId ?? null, alsoHere: this.alsoHere, name: hostname(), place: this.#place }
     const failed = (error) => this.#setOnline(false, error.message)
     const isKnown = state.server === server && Boolean(state.hostId && state.userId) && state.userId === this.#userId
     const before = isKnown ? this.#begin({ id: state.hostId, userId: state.userId }, state, others) : null
@@ -217,11 +222,15 @@ export class Host {
    * unless it is on the server as theirs already.
    */
   async #requireTheirs(sessionId) {
-    const { since } = this.#library
-    if (since === 0 || this.#library.sharedIdOf(sessionId) !== null) return
+    if (this.#library.since === 0) return
     const usedAt = await usedAtOf(sessionId)
-    if (usedAt !== null && usedAt < since) throw new Error('这个会话是那台电脑的系统账号换人以前的，可能不是你的，在别的电脑上不能看，也不能复制。是你的话，到那台电脑上打开它')
+    if (usedAt !== null && !this.#isTheirs({ id: sessionId, usedAt })) throw new Error('这个会话是那台电脑的系统账号换人以前的，可能不是你的，在别的电脑上不能看，也不能复制。是你的话，到那台电脑上打开它')
   }
+
+  #isTheirs = ({ id, usedAt }) => usedAt >= this.#library.since || this.#library.sharedIdOf(id) !== null
+
+  /** Which sessions count in a list that goes to another computer: they are asked for before the list is cut off, as a page that is short of some looks like the last one. */
+  #ofTheirs = ({ isPassedOn }) => (isPassedOn && this.#library.since > 0 ? { isWanted: this.#isTheirs } : {})
 
   /** The kinds of agents whose sessions the server takes, and why it takes none of the others: see `whyNotTaken`. While it is away, that is as it said last; where it never did, nothing speaks against any of them yet. */
   async #taken() {
@@ -240,17 +249,17 @@ export class Host {
    */
   async #newest(how) {
     const { why, agents } = await this.#taken()
-    const { sessions, counted } = await listNewest(agents, NEWEST)
+    const { sessions, counted } = await listNewest(agents, NEWEST, this.#ofTheirs(how))
     const others = Object.fromEntries(Object.entries(counted).map(([kind, { unreadable, isLacking }]) => [kind, isLacking ? { kind: 'no_database' } : why[kind] ? { kind: why[kind] } : { kind: 'read', unreadable }]))
     const codex = others[CODEX.kind] ?? (why[CODEX.kind] ? { kind: why[CODEX.kind] } : { kind: 'read', unreadable: 0 })
-    return { sessions: await this.#asListed(sessions, how), agents, others, codex, ...this.#inWorkspaces(), ...(sessions.length === NEWEST && { allSince: Math.floor(sessions.at(-1).usedAt) + 1 }) }
+    return { sessions: await this.#asListed(sessions, how), agents, others, codex, alsoHere: this.alsoHere, ...this.#inWorkspaces(), ...(sessions.length === NEWEST && { allSince: Math.floor(sessions.at(-1).usedAt) + 1 }) }
   }
 
   /** Those that were last used before a moment. Of each, `updatedAt` is the moment that the next question goes on from. `agents`: whose they can be. */
   async #older(before, limit, how) {
     const { agents } = await this.#taken()
-    const sessions = await listOlder(agents, before, limit)
-    return { older: await this.#asListed(sessions.map((session) => ({ ...session, updatedAt: session.usedAt })), how), agents, ...this.#inWorkspaces() }
+    const sessions = await listOlder(agents, before, limit, this.#ofTheirs(how))
+    return { older: await this.#asListed(sessions.map((session) => ({ ...session, updatedAt: session.usedAt })), how), agents, alsoHere: this.alsoHere, ...this.#inWorkspaces() }
   }
 
   #inWorkspaces() {
@@ -261,10 +270,9 @@ export class Host {
    * What their owner's panel gets to know of these sessions: cleaned, like everything that leaves this computer. `folder`:
    * which workspace each is in, their Orca finds out. `isPassedOn`: the panel is on another computer, and the list goes
    * through the server. What is said in a session that the server does not have, only goes that way once its owner opens
-   * that one, and not with every list; and those from before this system account was theirs do not go there, see `#requireTheirs`.
+   * that one, and not with every list; its title does, which of one without a name of its own is how it begins.
    */
-  async #asListed(listed, { isPassedOn }) {
-    const sessions = isPassedOn ? listed.filter(({ id, usedAt }) => usedAt >= this.#library.since || this.#library.sharedIdOf(id) !== null) : listed
+  async #asListed(sessions, { isPassedOn }) {
     const running = await this.#library.running()
     const places = [...new Set(sessions.map(({ cwd }) => cwd))] // many sessions, few folders
     const remotes = new Map(await Promise.all(places.map(async (cwd) => [cwd, await this.#folders.repositoryOf(cwd)])))
@@ -335,7 +343,7 @@ export class Host {
     'sessions.list': async ({ everyAgent = false, before, limit } = {}, callId) => {
       const how = { isPassedOn: callId !== undefined }
       if (before !== undefined) return this.#older(before, limit, how)
-      return everyAgent ? this.#newest(how) : this.#asListed(await listSessions(CLAUDE.kind, LISTED), how)
+      return everyAgent ? this.#newest(how) : this.#asListed(await listSessions(CLAUDE.kind, LISTED, this.#ofTheirs(how)), how)
     },
 
     /**
@@ -373,8 +381,12 @@ export class Host {
     /**
      * The same as `takeover`. `given`: what `own.handOut` gave on another computer; without it, the session is one of this one's.
      * Nor does the copy leave this computer by itself, whatever the team collects: that is noted before it is written.
+     * `mustClaim`: whoever asked can have signed out while it was made, so that is asked right before.
      */
-    'own.copy': ({ sessionId, owner, given, ...how }) => this.#copy(given ? () => given : this.#fromHere({ sessionId, owner }), how, keptHere.note)
+    'own.copy': ({ sessionId, owner, given, mustClaim = false, ...how }, callId) => this.#copy(given ? () => given : this.#fromHere({ sessionId, owner }), how, async (name) => {
+      if (mustClaim) await this.#link.call('POST', `/api/calls/${callId}/claim`, {}, { timeout: CLAIM_LIMIT })
+      await keptHere.note(name)
+    })
   }
 }
 

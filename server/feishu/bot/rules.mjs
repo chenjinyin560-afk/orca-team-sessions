@@ -4,6 +4,7 @@
  * sent a code from their own panel to the bot themselves (`people.mjs`), never because of a name.
  */
 import { isClaude, sourceOf } from '../../../host/agents.mjs'
+import { quotable } from '../../../host/quotable.mjs'
 import { Refusal } from '../../http.mjs'
 
 /**
@@ -21,7 +22,7 @@ export function readOnlyWay({ session }) {
 
 /** @param {{ store: import('../../store.mjs').Store, records: ReturnType<typeof import('./records.mjs').createRecords> }} server */
 export function createRules({ store, records }) {
-  return { mayLookAfter, mayChange, mayTie, maySee, maySeePlace, mayDecide, mayWrite, signedIn, requireLooksAfter, requireChanges, isIn }
+  return { mayLookAfter, mayChange, mayGiveHands, mayTie, maySee, maySeePlace, maySeeAnswerer, mayDecide, mayWrite, authorFor, requireLooksAfter, requireChanges, isIn }
 
   function isIn(userId) {
     const person = userId && store.findUser(userId)
@@ -40,6 +41,11 @@ export function createRules({ store, records }) {
   function mayChange(user, place, bot) {
     if (place.kind === 'own' && place.userId) return place.userId === user.id
     return !place.sessionId || place.tiedBy === user.id || store.getSession(place.sessionId)?.ownerId === user.id || mayLookAfter(user, bot)
+  }
+
+  /** That whoever asks in a group may have the agent there do something: its owner alone says so, whose computer it is on. Anyone who may change the place can take it back. */
+  function mayGiveHands(user, { sessionId, tiedBy }) {
+    return Boolean(sessionId) && (store.getSession(sessionId)?.ownerId ?? tiedBy) === user.id
   }
 
   /**
@@ -64,6 +70,15 @@ export function createRules({ store, records }) {
     return Boolean(place.sessionId) && (place.tiedBy === user.id || store.getSession(place.sessionId)?.ownerId === user.id)
   }
 
+  /**
+   * Which session that is, by its name, its project and its id: whoever may open it. That a bot is theirs lets nobody read
+   * that of others. The name of an Orca Bot that answers in a group is said there to everybody.
+   * @param {import('./answerers.mjs').Answerer} answerer @param {boolean} isInGroup
+   */
+  function maySeeAnswerer(user, { session, ownerId }, isInGroup) {
+    return session ? store.roleOf(user.id, session) !== null : isInGroup || ownerId === user.id
+  }
+
   /** Whether somebody who is not let in gets an answer: it is the owner's computer and account, so nobody else says so, not even an administrator. */
   function mayDecide(user, ask) {
     return ask.ownerId === user.id
@@ -81,11 +96,14 @@ export function createRules({ store, records }) {
   }
 
   /**
-   * The name that stands before their words in a session. A colleague's own is only for whoever may write into it as one,
-   * so that nobody there takes the words of somebody else for theirs.
+   * As whom somebody's words get into a session, and with which name before them. A colleague's own is only for whoever may
+   * write into it as one, so that nobody there takes the words of somebody else for theirs. Whoever else its owner has let
+   * in counts as a guest of theirs: what waits there of a person who may not write there would be taken out.
+   * @returns {{ id: string, name: string, guestOf?: string }} see `send` in messenger.mjs
    */
-  function signedIn({ user, name }, { session }) {
-    return user && session && ['owner', 'edit'].includes(store.roleOf(user.id, session)) ? user.name : `${name}（飞书）`
+  function authorFor({ openId, user, name }, { session, ownerId }) {
+    if (user && session && ['owner', 'edit'].includes(store.roleOf(user.id, session))) return user
+    return { id: `feishu ${openId}`, name: `${quotable(name)}（飞书）`, guestOf: ownerId }
   }
 
   function requireLooksAfter(user, bot) {

@@ -18,10 +18,11 @@ export const isInGit = async (folder) => (await listOf(folder)) !== null
 /** What a line begins with that means a sign as it is, and not a pattern. */
 const literal = (words) => words.replace(/[\\*?[\]!#]/g, '\\$&')
 
+/** While a file is written there is another one beside it, see `writeWhole`: that is as little for others. */
 async function rewrite(folder, places, change) {
   const list = await listOf(folder)
   if (!list) return
-  const lines = places.map((place) => `/${literal(`${list.prefix}${path.relative(folder, place).split(path.sep).join('/')}`)}`)
+  const lines = places.map((place) => `/${literal(`${list.prefix}${path.relative(folder, place).split(path.sep).join('/')}`)}`).flatMap((line) => [line, `${line}.*.partial`])
   const text = await readFile(list.file, 'utf8').catch(() => '')
   const next = change(text, lines)
   if (next === text) return
@@ -37,6 +38,13 @@ export const leaveOut = (folder, places) => rewrite(folder, places, (text, lines
 })
 
 export const letIn = (folder, places) => rewrite(folder, places, (text, lines) => text.split('\n').filter((line) => !lines.includes(line.replace(/\r$/, ''))).join('\n'))
+
+/** Whether Git passes a file by, now that it is said to: other rules of the project can say otherwise. Asked of Git itself, also for what stands beside it while it is written. */
+export async function isLeftOut(folder, file) {
+  const asked = [file, `${file}.x.partial`]
+  const said = await git(folder, 'check-ignore', '--', ...asked)
+  return said.split(/\r?\n/).filter(Boolean).length === asked.length
+}
 
 /** Whether Git has a file already, so that a change in it is one that others get. */
 export const isTracked = async (file) => (await git(path.dirname(file), 'ls-files', '--', path.basename(file))) !== ''

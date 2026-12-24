@@ -21,6 +21,8 @@ const LASTS = 24 * 3_600_000
 /** One of which nobody knows whether it got there is looked for so long. */
 const UNSURE_LASTS = 10 * 60_000
 const MOST_ITEMS = 3_000
+/** Their Orca tells what becomes of a message that waits there for a little longer than this each time that it is asked. */
+const ASK_AGAIN = 35_000
 
 const tight = (text) => text.replace(/\s+/g, '')
 /**
@@ -93,23 +95,27 @@ export function turnsIn(items, asks) {
  * @param {{ store: import('../../store.mjs').Store, records: ReturnType<typeof import('./records.mjs').createRecords>,
  *   onProgress: (ask: object, at: { text: string, use: object | null, steps: object, isWaiting: boolean }) => void,
  *   onAnswer: (asks: object[], answer: { text: string, steps: object }) => void,
- *   onNone: (asks: object[], why: 'cut' | 'elsewhere' | 'gone' | 'late') => void }} server
+ *   onNone: (asks: object[], why: 'cut' | 'elsewhere' | 'gone' | 'late' | 'withdrawn') => void,
+ *   fateOf: (userId: string, id: string) => { fate: string } | null, followQueue: (session: object) => unknown }} server the last two are given to every block of the server
  */
-export function createTurns({ store, records, onProgress, onAnswer, onNone }) {
+export function createTurns({ store, records, onProgress, onAnswer, onNone, fateOf, followQueue }) {
   /** Session -> what it was at when it was looked at last, since when, and for how long by then: 0, or one of the two times above. */
   const seen = new Map()
+  /** Session -> when its owner's Orca was asked last what becomes of a question that waits there. */
+  const followed = new Map()
   return { look }
 
   /** Looks at every session that a question is in: often, so only where something is new. */
   function look() {
     const open = records.asksThat('going', 'unsure').filter(({ way }) => way === 'session')
     for (const [sessionId, asks] of Map.groupBy(open, (ask) => ask.sessionId)) lookAt(sessionId, asks)
-    for (const sessionId of seen.keys()) if (!open.some((ask) => ask.sessionId === sessionId)) seen.delete(sessionId)
+    for (const known of [seen, followed]) for (const sessionId of known.keys()) if (!open.some((ask) => ask.sessionId === sessionId)) known.delete(sessionId)
   }
 
-  function lookAt(sessionId, asks) {
+  function lookAt(sessionId, all) {
     const session = store.getSession(sessionId)
-    if (!session) return onNone(asks, 'gone')
+    if (!session) return onNone(all, 'gone')
+    const asks = all.filter((ask) => !ask.queuedAs || !isWithdrawn(ask, session))
     const old = asks.filter(({ how, at }) => how === 'going' && now() - at > LASTS)
     if (old.length > 0) onNone(old, 'late')
     const waiting = asks.filter((ask) => !old.includes(ask) && (ask.how === 'going' || now() - ask.at < UNSURE_LASTS))
@@ -124,6 +130,20 @@ export function createTurns({ store, records, onProgress, onAnswer, onNone }) {
     // Nobody knows what goes on where its computer is away: it can still come back with the answer.
     const rests = quiet >= SETTLED && !session.lastState && ['idle', 'closed'].includes(session.state)
     for (const turn of turnsIn(items, waiting)) settle(turn, waiting, { rests, isLong: quiet >= REST, isWaiting: session.state === 'waiting' })
+  }
+
+  /** One that waits in Orca can be taken out there: by its owner, or as whoever asked may not write there any more. */
+  function isWithdrawn(ask, session) {
+    if (now() - (followed.get(session.id) ?? 0) > ASK_AGAIN) {
+      followed.set(session.id, now())
+      void followQueue(session)
+    }
+    // What somebody outside the team says counts as the owner's there.
+    const { fate } = fateOf(ask.userId ?? '', ask.queuedAs) ?? fateOf(`feishu ${ask.openId}`, ask.queuedAs) ?? fateOf(session.ownerId, ask.queuedAs) ?? {}
+    if (!fate) return false
+    if (fate === 'withdrawn') onNone([ask], 'withdrawn')
+    else records.changeAsk(ask.id, { queuedAs: null })
+    return fate === 'withdrawn'
   }
 
   function settle(turn, waiting, { rests, isLong, isWaiting }) {

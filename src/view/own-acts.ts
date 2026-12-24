@@ -30,6 +30,9 @@ type Needs = {
   showsMine(): boolean
 }
 
+/** Nothing of ours had read it so far. */
+const isListedAlone = (rec: Rec | undefined): boolean => rec !== undefined && !rec.id && !rec.own && !rec.ownId
+
 /** How many there are for good of those that this person looks for, besides what ran by itself. */
 const countFound = (state: State): number => hadThemselves(foundOwn(state, knownForGood(state))).length
 
@@ -54,11 +57,13 @@ export function createOwnActs({ store: { get, set }, asker, clock, isStopped, sh
   const changeOlder = (place: string, part: Partial<Older>) => change({ older: { ...get().own.older, [place]: { ...olderOn(get(), place), ...part } } })
   const changeMine = (place: string, part: Partial<Read<OwnKeys>>) => set(({ mine }) => ({ mine: { ...mine, [place]: { ...mine[place] ?? unread(), ...part } } }))
 
-  /** Adds sessions to those that are known. Rows that come in above others are not to push the last of these out: where all were drawn, a batch more is. */
-  function adding(add: () => void): void {
-    const wereAllDrawn = listedOf(get()).length > 0 && rowsLeft(get()) === 0
-    add()
-    if (wereAllDrawn) set((now) => ({ ownShown: now.ownShown + Math.min(rowsLeft(now), BATCH) }))
+  /** Adds sessions to those that are known, all in one step, as the page is drawn for each. Rows that come in above others are not to push the last of these out: where all were drawn, a batch more is. */
+  function adding(add: (now: State) => Partial<State>): void {
+    set((now) => {
+      const more = add(now)
+      const wereAllDrawn = listedOf(now).length > 0 && rowsLeft(now) === 0
+      return { ...more, ...(wereAllDrawn && { ownShown: now.ownShown + Math.min(rowsLeft({ ...now, ...more }), BATCH) }) }
+    })
   }
 
   /** The computers, and the sessions on each that is looked at: each comes when it is there, and none waits for another. `which`: with those of the others only if it is time for them again. */
@@ -106,12 +111,10 @@ export function createOwnActs({ store: { get, set }, asker, clock, isStopped, sh
     if (!answer.ok) return changeMine(place, { reading: false, failure: answer })
     const { sessions, ...about } = answer.value
     const rows = sessions.map((session) => fromOwn(session, me))
-    adding(() => {
-      const before = get()
-      const older = olderBeside(before, place, rows, about.allSince)
-      set(({ records, own }) => ({ records: withRecords(records, counting(before, place, rows)), own: { ...own, older: { ...own.older, [place]: older } } }))
-      changeMine(place, { value: { ...about, keys: keysOf(rows) }, reading: false, failure: null })
-    })
+    adding((now) => ({
+      records: withRecords(now.records, counting(now, place, rows)), own: { ...now.own, older: { ...now.own.older, [place]: olderBeside(now, place, rows, about.allSince) } },
+      mine: { ...now.mine, [place]: { value: { ...about, keys: keysOf(rows) }, reading: false, failure: null } }
+    }))
     void readOlder()
   }
 
@@ -144,7 +147,7 @@ export function createOwnActs({ store: { get, set }, asker, clock, isStopped, sh
     const mine = reader
     while (lacksSome(get())) {
       const { place, before } = nextOlder(get())!
-      change({ reading: true })
+      if (!get().own.reading) change({ reading: true })
       const wait = olderDueIn()
       if (wait > 0) await clock.wait(wait)
       if (isStopped() || mine !== reader) return
@@ -175,25 +178,26 @@ export function createOwnActs({ store: { get, set }, asker, clock, isStopped, sh
   }
 
   function takeOlder(place: string, before: number, sessions: Rec[], more: boolean): void {
+    // One that Orca alone had listed goes by its computer from now on: it is the same row.
+    for (const { key } of sessions) if (key !== sharedKeyOf(key) && isListedAlone(get().records[sharedKeyOf(key)])) set((now) => withKey(now, sharedKeyOf(key), key))
     const state = get()
     const isKnown = new Set(keysOf(knownOwn(state)))
     const isListed = new Set(keysOn(state, place))
     // Of one that has a row by now, this may be the first word that the plugin has read it: it can be shared from now on. The row stays where it is.
     const read = sessions.map((rec) => (isKnown.has(rec.key) || isListed.has(rec.key) ? { ...rec, updatedAt: state.records[rec.key].updatedAt } : rec))
-    adding(() => {
-      set(({ records }) => ({ records: withRecords(records, counting(state, place, read)) }))
-      changeOlder(place, { keys: [...olderOn(state, place).keys, ...keysOf(read).filter((key) => !isListed.has(key))], since: more ? sessions.at(-1)?.updatedAt ?? before - 1 : null, asked: undefined })
-    })
+    const older = { ...olderOn(state, place), keys: [...olderOn(state, place).keys, ...keysOf(read).filter((key) => !isListed.has(key))], since: more ? sessions.at(-1)?.updatedAt ?? before - 1 : null, asked: undefined }
+    adding((now) => ({ records: withRecords(now.records, counting(state, place, read)), own: { ...now.own, older: { ...now.own.older, [place]: older } } }))
   }
 
   /** One of them is on the server by now. The list that is read anew for that may end before it, so its row is told of it here. */
   function shared({ work, result }: Job): void {
     if (work.kind !== 'share') return
-    const { hostId, sessionId, access: { visibility, role } } = work
+    const { hostId, sessionId, access: { visibility, role, grants } } = work
     const { id } = result as Shared
     const rec = Object.values(get().records).find(({ own }) => own?.hostId === hostId && own.id === sessionId)
     if (!rec || !id) return
-    set(({ records }) => ({ records: { ...records, [rec.key]: { ...rec, id, visibility, role, canOpen: true, canEdit: true } } }))
+    const named = (userId: string) => get().people.find((one) => one.id === userId)?.name
+    set(({ records }) => ({ records: { ...records, [rec.key]: { ...rec, id, visibility, role, grants: grants.map((one) => ({ ...one, name: one.name ?? named(one.userId) })), canOpen: true, canEdit: true } } }))
     const key = sharedKeyOf(rec.key)
     if (key !== rec.key) set((state) => withKey(state, rec.key, key))
   }

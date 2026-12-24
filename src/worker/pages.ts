@@ -19,8 +19,12 @@ export type WorkerPage = {
   answer(parts: Parts & Telling): void
   /** What the team server sent to this person's Orca under a name that begins with that of the page: `live.send('user:…', 'feishu.project.changed', data)` there. */
   hear?(type: string, data: Record<string, unknown>, parts: Parts & Telling): void
-  /** What the team server asks this Orca to do, by its name, which begins with that of the page: `live.call('user:…', 'feishu.project.read', params)` there. */
-  calls?: Record<string, (params: Record<string, unknown>, parts: Parts & Telling) => Promise<unknown>>
+  /**
+   * What the team server asks this Orca to do, by its name, which begins with that of the page: `live.call('user:…', 'feishu.project.read', params)`
+   * there. When it fails, the next computer of this person's is asked, unless it is a `BegunError` (begun.ts). `claim`: for what is not to be done twice, or not any
+   * more; asked right before it is done, it fails when the server does not want it now (`mayStart` there).
+   */
+  calls?: Record<string, (params: Record<string, unknown>, parts: Parts & Telling, claim: () => Promise<unknown>) => Promise<unknown>>
   /** The plugin stops: what goes on by itself ends. */
   stop?(): void
 }
@@ -42,10 +46,10 @@ export function answerPages(parts: Parts): void {
 }
 
 /** What does a thing that the team server asks for; undefined when no page knows it. */
-export function callOf(method: string, parts: Parts): ((params: Record<string, unknown>) => Promise<unknown>) | undefined {
+export function callOf(method: string, parts: Parts): ((params: Record<string, unknown>, claim: () => Promise<unknown>) => Promise<unknown>) | undefined {
   const page = pageOf(method)
   const call = page?.calls?.[method]
-  return call && ((params) => call(params, withTelling(parts, page!.name)))
+  return call && ((params, claim) => call(params, withTelling(parts, page!.name), claim))
 }
 
 export function stopPages(): void {

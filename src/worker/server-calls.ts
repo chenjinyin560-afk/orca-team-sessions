@@ -3,9 +3,10 @@ import { NotReadyError } from '../computers'
 import { NoWayInError } from '../session-opener'
 import { NotHereError } from '../queue-keeper'
 import type { HostCall } from '../team'
+import { BegunError } from './begun'
 import { callOf } from './pages'
 import type { Parts } from './parts'
-import { answerAboutQueue, isAboutQueues } from './queue-requests'
+import { answerAboutQueue, CLAIM_LIMIT, isAboutQueues } from './queue-requests'
 
 export async function answerServer(parts: Parts, { callId, method, params }: HostCall): Promise<void> {
   const { orca, team, computers } = parts
@@ -15,11 +16,11 @@ export async function answerServer(parts: Parts, { callId, method, params }: Hos
     let value: unknown = null
     if (isAboutQueues(method)) value = await answerAboutQueue(parts, method, params, callId)
     else if (method === 'open') await computers.open(params.hostId, params.sessionId)
-    else if (ofPage) value = await ofPage(params)
+    else if (ofPage) value = await ofPage(params, () => team.link.call('POST', `/api/calls/${callId}/claim`, {}, { timeout: CLAIM_LIMIT }))
     else if (method !== 'ping') throw new Error(`这个版本不认识 ${method}，请更新插件`)
     answer = { value: value ?? null }
   } catch (error) {
-    answer = { error: { code: error instanceof NotReadyError || error instanceof NoWayInError || error instanceof NotHereError ? error.code : 'failed', message: (error as Error).message } }
+    answer = { error: { code: error instanceof NotReadyError || error instanceof NoWayInError || error instanceof NotHereError || error instanceof BegunError ? error.code : 'failed', message: (error as Error).message } }
   }
   await team.link.call('POST', `/api/calls/${callId}`, answer).catch((error: Error) => orca.log(`回复 ${method} 失败：${error.message}`))
 }

@@ -8,7 +8,7 @@ import { packed } from '../../host/skills/package.mjs'
 import { lineOf } from '../../host/mcp/card.mjs'
 import { now } from '../clock.mjs'
 import { Refusal } from '../http.mjs'
-import { asWritten, sharedFrom, SKILL_ROOM, wordFor, wordsFrom } from './rules.mjs'
+import { asWritten, sharedFrom, SKILL_ROOM, wordIn, wordsFrom } from './rules.mjs'
 
 const DAY = 86_400_000
 /** What an agent found and nobody has looked at for so long is no longer shown. */
@@ -23,7 +23,7 @@ const answerKey = ({ kind, name }) => `skills answer ${kind} ${name}`
 
 /**
  * @param {{ skills: import('./store.mjs').SkillStore, store: import('../store.mjs').Store, inbox: ReturnType<typeof import('../inbox.mjs').createInbox>, changed: () => void,
- *   publish: (content: import('./store.mjs').Content, whose: Parameters<import('./store.mjs').SkillStore['publish']>[1]) => { id: string, version: number } }} server
+ *   publish: (content: import('./store.mjs').Content, whose: Parameters<import('./store.mjs').SkillStore['publish']>[1], suggested?: { id: string, against: number }) => { id: string, version: number } }} server
  *   `changed`: tells everybody that the list is another one
  */
 export function createSuggestions({ skills, store, inbox, changed, publish }) {
@@ -54,7 +54,7 @@ export function createSuggestions({ skills, store, inbox, changed, publish }) {
     const isUpdate = Boolean(skills.named(content.kind, content.name))
     inbox.put(admins(), {
       key: askKey(id), block: 'skills', kind: 'suggested', by: whose.byId, about: { suggestion: id }, quote: whose.why,
-      text: whose.byId ? `提了${wordFor(content.kind)} ${content.name}${isUpdate ? ' 的新版' : ''}，等你看` : `“${title || content.name}”${isUpdate ? '有新的一版' : '是整理时提的技能'}，等你看`
+      text: whose.byId ? `提了${wordIn(content.kind)} ${content.name}${isUpdate ? ' 的新版' : ''}，等你看` : `“${title || content.name}”${isUpdate ? '有新的一版' : '是整理时提的技能'}，等你看`
     })
     changed()
     return id
@@ -138,14 +138,15 @@ export function createSuggestions({ skills, store, inbox, changed, publish }) {
     const { kind, name, about, key, byId, title } = one
     if (fingerprint !== one.fingerprint || against !== (skills.named(kind, name)?.version ?? 0)) throw new Refusal(409, 'another_now', '你看的时候和现在不一样了，再看一眼')
     const written = files && asWritten(files)
-    const { fingerprint: _, bytes, scripts, runsAtOnce, asksNothingFor, license, needs, source, card, files: listed } = one
-    const more = kind === 'mcp' ? { card } : { scripts, runsAtOnce, asksNothingFor, license, needs, source, files: listed }
+    const { fingerprint: _, bytes, scripts, runsAtOnce, asksNothingFor, isWords, license, needs, source, card, files: listed } = one
+    const more = kind === 'mcp' ? { card } : { scripts, runsAtOnce, asksNothingFor, isWords, license, needs, source, files: listed }
     const content = written ? await sharedFrom({ kind, name, files: packed(written), note: one.note, source })
       : { kind, name, about, note: one.note, fingerprint: one.fingerprint, bytes, more, files: skills.suggestedFilesOf(id) }
-    const published = publish({ ...content, note: wordsFrom(note) || content.note || (against > 0 && byId ? one.why : ''), more: { ...content.more, ...(title && title !== name && { title }) } }, { byId, publisherId: user.id, key })
-    skills.settleSuggestion(id, 'published', user.id)
+    // To look through it took a while, and others go on meanwhile: it is asked once more, in the same moment in which it is published.
+    if (!admins().includes(user.id)) throw new Refusal(403, 'forbidden', '只有管理员能做这件事')
+    const published = publish({ ...content, note: wordsFrom(note) || content.note || (against > 0 && byId ? one.why : ''), more: { ...content.more, ...(title && title !== name && { title }) } }, { byId, publisherId: user.id, key }, { id, against })
     settled(one, { state: 'published', by: { id: user.id, name: user.name }, why: '', skillId: published.id, version: published.version })
-    if (byId) inbox.put(byId, { key: answerKey(one), block: 'skills', kind: 'published', by: user.id, text: `发布了你提的${wordFor(kind)} ${name}，现在是第 ${published.version} 版`, about: { skill: published.id }, isNews: true })
+    if (byId) inbox.put(byId, { key: answerKey(one), block: 'skills', kind: 'published', by: user.id, text: `发布了你提的${wordIn(kind)} ${name}，现在是第 ${published.version} 版`, about: { skill: published.id }, isNews: true })
     changed()
     return published
   }
@@ -156,7 +157,7 @@ export function createSuggestions({ skills, store, inbox, changed, publish }) {
     if (!why) throw new Refusal(400, 'no_reason', '写一句为什么退回，提的人才知道怎么改')
     skills.settleSuggestion(id, 'returned', user.id, why)
     settled(one, { state: 'returned', by: { id: user.id, name: user.name }, why })
-    if (one.byId) inbox.put(one.byId, { key: answerKey(one), block: 'skills', kind: 'returned', by: user.id, text: `没有发布你提的${wordFor(one.kind)} ${one.name}`, quote: why, about: { suggestion: id } })
+    if (one.byId) inbox.put(one.byId, { key: answerKey(one), block: 'skills', kind: 'returned', by: user.id, text: `没有发布你提的${wordIn(one.kind)} ${one.name}`, quote: why, about: { suggestion: id } })
     changed()
   }
 

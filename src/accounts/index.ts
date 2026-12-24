@@ -101,11 +101,22 @@ async function switchTo(parts: Parts, agent: string, accountId: string | null): 
   const follow = agent === CLAUDE.kind ? await inThisOrca(open) : open
   const home = agent === CLAUDE.kind ? (await known(parts, Date.now())).find((one) => one.agent === agent && one.id === accountId)?.home : ''
   // The other account has to find them before it is chosen. Where Orca does not say in which folder it is, that is Orca's to see to.
-  const found = await Promise.all(follow.map(({ id }) => (home ? intoAccount(sourceOf(id).id, home) : true)))
-  const [there, apart] = [true, false].map((is) => follow.filter((_, at) => found[at] === is))
-  await chooseAccount(agent, accountId)
+  const found = await Promise.all(follow.map(({ id }) => (home ? intoAccount(sourceOf(id).id, home) : null)))
+  const [there, apart] = [true, false].map((is) => follow.filter((_, at) => (found[at]?.isThere ?? true) === is))
+  await chooseAccount(agent, accountId).catch(async (error: Error & { code?: string }) => {
+    const chosen = await isChosen(parts, agent, accountId)
+    if (chosen) return // Orca did it, and only its answer was lost
+    if (chosen === false) for (const one of found) await one?.takeBack().catch((why: Error) => orca.log(`没能收回接到另一个账号里的会话：${why.message}`))
+    throw error
+  })
   const inChats = there.filter(({ inChat }) => inChat).length
   return { goOn: await goOnWith(agent, accountId, (line) => orca.log(line)), inChats, inTerminals: there.length - inChats, apart: apart.map(({ title }) => title) }
+}
+
+/** Which account Orca uses by now, asked when it did not say whether it chose this one. null: it does not say that either, and what was got ready for that account stays. */
+async function isChosen(parts: Parts, agent: string, accountId: string | null): Promise<boolean | null> {
+  const used = (await known(parts, Date.now())).filter((one) => one.agent === agent && one.isUsed)
+  return used.length > 0 ? used.some(({ id }) => id === accountId) : null
 }
 
 /** Of Claude's that are open, those that Orca has go on with another account: none that another program has, or a chat of another Orca, which would write into it beside this one. */

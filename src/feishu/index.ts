@@ -9,7 +9,7 @@ let bots: BotsAtWork | null = null
 /** Defects for whatever else is in the worker, as the command `team defect`; null until the plugin has begun. */
 export const defects = () => project?.tools ?? null
 /** What the server asks of the bots' part is only known once that has begun. */
-const ofBots = (name: string): NonNullable<WorkerPage['calls']>[string] => (params, parts) => bots!.calls[name](params, parts)
+const ofBots = (name: string): NonNullable<WorkerPage['calls']>[string] => (params, parts, claim) => bots!.calls[name](params, parts, claim)
 
 export const feishu: WorkerPage = {
   name: 'feishu',

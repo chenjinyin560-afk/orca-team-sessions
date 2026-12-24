@@ -5,7 +5,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { parse } from './files.mjs'
 import { inputOnScreen, standsBehind, standsInBox } from './message.mjs'
-import { ASKED_MEANWHILE, BEING_TYPED, BOX_UNCLEAR, DeliveryError, NOT_IN_FRONT, NOT_NOW, NOT_SEEN, NOT_SENT_OFF, WORDS_THERE } from './not-delivered.mjs'
+import { ASKED_MEANWHILE, BEING_TYPED, BOX_UNCLEAR, DeliveryError, NOT_IN_FRONT, NOT_NOW, NOT_SEEN, NOT_SENT_OFF, NOT_TAKEN_OUT, WORDS_THERE } from './not-delivered.mjs'
 import { askOrca, bringThrough } from './orca-command.mjs'
 
 /** Between two looks at the same words: whoever is typing them has typed on by then. */
@@ -27,10 +27,10 @@ const pasted = (words) => `\x1b[200~${words.replaceAll('\x1b', '')}\x1b[201~`
  * and Enter follows alone, once they are seen to stand there and Claude is asked again whether it takes them. Orca would
  * press it together with the words, up to eight seconds later, whatever has come up by then.
  * @param {import('./live-session.mjs').Place} place
- * @param {{ isInFront: boolean, requireReady: () => Promise<void> }} how `requireReady` fails when Claude takes nothing
- *   right now; `isInFront`: when it does not, the system has said that Claude is in front there, not only that it runs
+ * @param {{ isInFront: boolean, requireReady: () => Promise<void>, requireWanted: () => Promise<unknown> }} how `requireReady` fails when Claude takes nothing
+ *   right now; `requireWanted` when the words should not be there any more, as whoever wrote them may not write there now; `isInFront`: when it does not, the system has said that Claude is in front there, not only that it runs
  */
-export async function typeInto(place, words, { isInFront, requireReady }) {
+export async function typeInto(place, words, { isInFront, requireReady, requireWanted }) {
   /** What stands in the box, null when there is none; and the last line on the screen, where a shell would have its prompt. */
   const look = async () => {
     const screen = parse(await askOrca(place, ['terminal', 'read', '--terminal', place.terminal, '--screen', '--json']))?.result?.terminal
@@ -45,11 +45,11 @@ export async function typeInto(place, words, { isInFront, requireReady }) {
   await requireEmptyBox(look, type, isInFront)
   await requireReady() // as the last thing: meanwhile Claude may ask its owner something, or be left for the shell
   await bringThrough(place, ['terminal', 'send', '--terminal', place.terminal, '--text', pasted(words), '--json'])
-  await sendOff(place, words, { look, requireReady })
+  await sendOff(place, words, { look, requireReady, requireWanted })
 }
 
 /** Presses Enter once the words stand in the box, and sees that they leave it. What cannot be sent is taken back. */
-async function sendOff(place, words, { look, requireReady }) {
+async function sendOff(place, words, { look, requireReady, requireWanted }) {
   const isThere = ({ box }) => standsInBox(words, box)
   const isInShell = ({ prompt = '' }) => standsBehind(words, prompt)
   const press = (...what) => bringThrough(place, ['terminal', 'send', '--terminal', place.terminal, ...what, '--json'])
@@ -62,24 +62,26 @@ async function sendOff(place, words, { look, requireReady }) {
   }
   await lookUntil(look, (it) => isThere(it) || isInShell(it))
   /**
-   * Asked right before each Enter, which would answer a question of Claude's: whether it says that it takes words, and as the
-   * very last thing, whether the words stand in its box on the screen. While it asks something, whatever it may do without
+   * Asked right before each Enter, which would answer a question of Claude's: whether it says that it takes words, whether they are
+   * still to go in, and as the very last thing, whether they stand in its box on the screen. While it asks something, whatever it may do without
    * asking, there is no box, and it gets no key. That can be over in a moment, so it is waited for.
    */
   const requireReadyToSend = async () => {
     for (const end = Date.now() + QUESTION_LIMIT; ;) {
-      const why = await requireReady().then(() => null, (error) => error)
+      const notReady = await requireReady().then(() => null, (error) => error)
+      const why = notReady ?? await requireWanted().then(() => null, (error) => error)
+      const unsure = notReady ? ASKED_MEANWHILE : why ? NOT_TAKEN_OUT : NOT_SEEN
       const now = await look()
       if (isThere(now)) {
         if (!why) return
-        throw await takeBack() ? why : new DeliveryError('unsure', ASKED_MEANWHILE, why.message)
+        throw await takeBack() ? why : new DeliveryError('unsure', unsure, why.message)
       }
       if (isInShell(now)) {
         await press('--text', TAKE_BACK) // Claude was left; without Enter, nothing has run there
         throw new DeliveryError('busy', NOT_IN_FRONT)
       }
       if (now.box !== null) throw new DeliveryError('unsure', NOT_SEEN)
-      if (Date.now() > end) throw new DeliveryError('unsure', why ? ASKED_MEANWHILE : NOT_SEEN, why?.message)
+      if (Date.now() > end) throw new DeliveryError('unsure', unsure, why?.message)
       await sleep(MOMENT)
     }
   }

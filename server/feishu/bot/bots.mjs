@@ -2,8 +2,7 @@
  * The bots themselves: how one is made, from the first press to the first answer in a group; that each is connected with
  * Feishu, once and only from here; and what is said when something of that is missing or was taken away.
  *
- * With one press on Feishu's own page somebody makes the app, allows it what it needs, and is known to the bot: the page
- * says all three. Some companies have an administrator allow it after that. Each step goes on by itself to the next one, and
+ * With one press on Feishu's own page somebody makes the app, and allows it what it needs. Some companies have an administrator allow it after that. Each step goes on by itself to the next one, and
  * where somebody stopped, they find it again.
  */
 import { now } from '../../clock.mjs'
@@ -21,7 +20,7 @@ const AWAY = '团队服务器连不上飞书，过一会儿再试'
 /**
  * @param {{ api: ReturnType<typeof import('../api.mjs').createFeishuApi>, lock: ReturnType<typeof import('./secrets.mjs').createLock>, records: ReturnType<typeof import('./records.mjs').createRecords>,
  *   hear: (bot: object, type: string, event: object) => unknown, onOnline: (bot: object) => void, onMade: (bot: object) => void, notes: { leave: (userId: string, note: { key: string, kind: string, text: string, quote?: string, isNews?: boolean }) => void, done: (key: string) => void }, changed: () => void, log: (line: string) => void }} server
- *   `hear`: what happened to a bot in Feishu. `onMade`: it can be used from now on, and whoever made it is known to it. `changed`: panels have something new to show
+ *   `hear`: what happened to a bot in Feishu. `onMade`: it can be used from now on. `changed`: panels have something new to show
  */
 export function createBots({ api, lock, records, hear, onOnline, onMade, notes, changed, log }) {
   const { clientOf, stateOf, connect, setState, disconnect, lookedAt, looksAt, stop } = createConnections({ api, lock, records, hear, onOnline, changed })
@@ -43,7 +42,7 @@ export function createBots({ api, lock, records, hear, onOnline, onMade, notes, 
     const plain = `${user.name}的机器人`.slice(0, MAX_NAME)
     let name = plain
     for (let nth = 2; names.has(name); nth++) name = `${plain} ${nth}`
-    const link = await newLink({ name, about: `${user.name} 在“团队会话”里建的。@我 就能问` })
+    const link = await newLink({ name })
     const bot = records.addBot({ name, madeBy: user.id, setup: 'confirm' })
     links.set(bot.id, { ...link, isForMore: false })
     changed()
@@ -55,7 +54,7 @@ export function createBots({ api, lock, records, hear, onOnline, onMade, notes, 
     const isForMore = Boolean(bot.appId)
     const known = links.get(bot.id)
     if (known && known.until - now() > 60_000) return
-    links.set(bot.id, { ...await newLink({ name: bot.name, about: bot.name, appId: bot.appId }), isForMore })
+    links.set(bot.id, { ...await newLink({ name: bot.name, appId: bot.appId }), isForMore })
     if (!isForMore) records.changeBot(bot.id, { setup: 'confirm' })
     changed()
   }
@@ -81,11 +80,10 @@ export function createBots({ api, lock, records, hear, onOnline, onMade, notes, 
     changed()
   }
 
-  /** Somebody has pressed it. Feishu says who that was: it is whoever asked for the link here, and the bot tells them whom it takes them for. */
+  /** Somebody has pressed it. Feishu says who that was: whether it is whoever asked for the link here is for people.mjs to find out. */
   async function takeApp(bot, { appId, secret, openId }, isForMore) {
     if (isForMore && appId !== bot.appId) return log(`补授权的时候飞书给了另一个应用 ${appId}，没有用它`)
-    records.changeBot(bot.id, { appId, secret: lock.lock(secret), ...(!isForMore && { setup: 'check' }) })
-    if (!isForMore && openId) records.link(bot.id, openId, bot.madeBy, 'made')
+    records.changeBot(bot.id, { appId, secret: lock.lock(secret), ...(!isForMore && { setup: 'check', pressedBy: openId }) })
     disconnect(bot.id)
     await check(records.bot(bot.id))
     changed()
@@ -166,7 +164,7 @@ export function createBots({ api, lock, records, hear, onOnline, onMade, notes, 
     const { setup, name } = records.bot(bot.id) ?? {}
     if (setup !== 'hello') return
     records.changeBot(bot.id, { setup: 'group' })
-    if (!heard.isGroup) void clientOf(bot.id)?.reply(heard.messageId, note(`收到了，我是${name}。`)).catch(({ message }) => log(`机器人没能回第一句话：${message}`))
+    if (!heard.isGroup) void clientOf(bot.id)?.reply(heard.messageId, note(`收到了，我是${name}。`), { once: `hello ${bot.id}` }).catch(({ message }) => log(`机器人没能回第一句话：${message}`))
     changed()
   }
 

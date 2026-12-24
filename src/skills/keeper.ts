@@ -10,7 +10,7 @@ import { countUses } from '../../host/skills/uses.mjs'
 import type { Team } from '../team'
 import type { Needed } from './needed'
 import type { Reach } from './reach'
-import type { ServersHere } from './servers-here'
+import { type ServersHere, stillThere } from './servers-here'
 import type { SharedSkills } from './shared'
 import type { SkillsHere } from './skills-here'
 
@@ -104,16 +104,16 @@ export class SkillsKeeper {
   }
 
   /** The row stays in the list until it was read; the notification says it now, wherever this person is. */
-  async #tookBack({ standing: { id, kind, name, about, why, by }, to, was }: { standing: Standing; to: string; was: InstalledServer[] }): Promise<void> {
+  async #tookBack({ standing: { id, kind, name, about, why, by }, to, was, others }: { standing: Standing; to: string; was: InstalledServer[]; others: string[] }): Promise<void> {
     const keys = [...new Set(was.flatMap((one) => one.keys))]
     const what = kind === 'skill' ? (to ? `已经从这台电脑移走，放在 ${to}` : '它已经不在这台电脑上了') : [
-      was.some(({ way }) => way === 'paste') ? '你是自己粘贴进去的，请到 Orca 的“设置 → MCP 服务器”里移除它' : '已经从这台电脑上拿掉',
+      was.some(({ way }) => way === 'paste') ? '你是自己粘贴进去的，请到 Orca 的“设置 → MCP 服务器”里移除它' : others.length > 0 ? stillThere(others) : '已经从这台电脑上拿掉',
       ...(keys.length > 0 ? [`填过的 ${keys.join('、')} 请换掉`] : [])
     ].join('。')
     await this.#here.notes.change((notes) => {
       notes.taken = [...notes.taken.filter((one) => one.id !== id), { id, kind, name, about, by, why, at: Date.now(), to: what }]
     })
-    await this.#orca.host.call('notifications.show', { title: `${by} 收回了${kind === 'mcp' ? '外部工具' : '技能'} ${name}`, body: `${why}。${what}。已经开着的对话可能用过它，请关掉重开` }).catch((error: Error) => this.#orca.log(`技能：${error.message}`))
+    await this.#orca.host.call('notifications.show', { title: `${by} 收回了${kind === 'mcp' ? ' MCP' : '技能'} ${name}`, body: `${why}。${what}。已经开着的对话可能用过它，请关掉重开` }).catch((error: Error) => this.#orca.log(`技能：${error.message}`))
     this.#shared.isOld()
     this.#tell()
   }

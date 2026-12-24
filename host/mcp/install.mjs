@@ -7,17 +7,16 @@
  * What is there for everybody who has the code only names a variable of the environment, and each has it set themselves.
  */
 import { randomUUID } from 'node:crypto'
-import { chmod, mkdir, readdir, readFile, realpath, rm, stat } from 'node:fs/promises'
+import { chmod, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import { writeWhole } from '../files.mjs'
-import { isInGit, isTracked, leaveOut, letIn } from '../skills/git-exclude.mjs'
+import { isInGit, isLeftOut, isTracked, leaveOut, letIn } from '../skills/git-exclude.mjs'
 import { ownFolder } from '../skills/notes.mjs'
 import { savePrivately } from '../state-file.mjs'
-import { entryFor, ownFiles, projectFiles, serverIn } from './agent-files.mjs'
+import { entryFor, markOfServer, ownFiles, projectFiles, serverIn } from './agent-files.mjs'
 import { filledIn } from './card.mjs'
 import { EditError, readSettings, under, withEntry, withoutEntry } from './edit.mjs'
-import { packageOf } from './package-of.mjs'
+import { isUnfitHere, startsByCmd } from './on-windows.mjs'
 import { settingsIn } from './servers.mjs'
 
 /** @typedef {import('./agent-files.mjs').AgentFile} AgentFile */
@@ -71,29 +70,59 @@ function namedIn(card, { agent, dialect }) {
 }
 
 /** On Windows an agent starts `npx.cmd` only through `cmd`. @param {McpServer} server @returns {McpServer} */
-const forThisSystem = (server) => ('url' in server || process.platform !== 'win32' || packageOf(server)?.source === 'docker' ? server : { ...server, command: 'cmd', args: ['/c', server.command, ...server.args] })
+function forThisSystem(server) {
+  if (isUnfitHere(server)) throw new EditError('这条命令里有 Windows 会当成别的意思的符号，没有写')
+  return 'command' in server && startsByCmd(server) ? { ...server, command: 'cmd', args: ['/c', server.command, ...server.args] } : server
+}
+
+/** One after the other, by file: this program itself never has two that each write what the other did not know of. */
+const going = new Map()
+function inTurn(file, work) {
+  const last = (going.get(file) ?? Promise.resolve()).then(work, work)
+  going.set(file, last)
+  const over = () => { if (going.get(file) === last) going.delete(file) }
+  last.then(over, over)
+  return last
+}
+
+const textOf = (file) => readFile(file, 'utf8').catch((error) => {
+  if (error.code === 'ENOENT') return null
+  throw error
+})
 
 /**
  * Changes one file. What it said before is kept in a folder of this program's own that nobody else can read, as there are
- * keys in it. An agent that writes to it meanwhile does not lose anything: then it is read anew.
+ * keys in it. It is read once more when all of the new one is on the disk already, and only takes its place when it says
+ * still what it said: an agent that wrote to it meanwhile does not lose that. Between that look and the change of the name
+ * lies less than a millisecond, in which another program could still write; no agent offers a way to lock it out.
  */
-async function rewrite(where, change, home) {
+export async function rewrite(where, change, home) {
   const file = await realpath(where.file).catch(() => where.file)
-  for (let tried = 1; ; tried++) {
-    const before = await stat(file).catch(() => null)
-    const text = before ? await readFile(file, 'utf8') : ''
-    const next = change(text)
-    if (next === text) return false
-    if (before) await keepCopy(where.agent, file, text, home)
-    const now = await stat(file).catch(() => null)
-    if (now?.mtimeMs !== before?.mtimeMs || now?.size !== before?.size) {
-      if (tried < TRIES) continue
-      throw new EditError('这个文件正在被改，过一会儿再试')
+  return inTurn(file, async () => {
+    for (let tried = 1; ; tried++) {
+      const before = await textOf(file)
+      const next = change(before ?? '')
+      if (next === (before ?? '')) return false
+      if (before !== null) await keepCopy(where.agent, file, before, home)
+      if (await takesPlace(file, next, before)) return true
+      if (tried === TRIES) throw new EditError('这个文件正在被改，过一会儿再试')
     }
-    await mkdir(path.dirname(file), { recursive: true })
-    await writeWhole(file, next)
-    if (before) await chmod(file, before.mode & 0o777).catch(() => {})
+  })
+}
+
+/** @returns {Promise<boolean>} false: it says something else than `before` by now, and was left as it is */
+async function takesPlace(file, next, before) {
+  await mkdir(path.dirname(file), { recursive: true })
+  const partial = `${file}.${randomUUID()}.partial`
+  try {
+    await writeFile(partial, next, { mode: 0o600, flush: true })
+    const mode = before === null ? null : await stat(file).then((info) => info.mode & 0o777, () => null)
+    if (mode !== null) await chmod(partial, mode).catch(() => {})
+    if (await textOf(file) !== before) return false
+    await rename(partial, file)
     return true
+  } finally {
+    await rm(partial, { force: true }).catch(() => {})
   }
 }
 
@@ -105,6 +134,13 @@ async function keepCopy(agent, file, text, home) {
 }
 
 const whyOf = (error) => (error instanceof EditError ? error.message : '文件写不进去')
+
+/** What stands there under this name now; `isOurs`: it is what was put there from the team, and nothing that came into its place since. */
+function standingIn(text, file, name) {
+  const entry = under(readSettings(text, file.format), [...file.under, name])
+  const found = entry === undefined ? null : serverIn(entry, file.dialect)
+  return { isThere: entry !== undefined, isOurs: found !== null && file.mark !== undefined && markOfServer(found.server) === file.mark }
+}
 
 /**
  * @param {{ name: string, card: Card, values: Record<string, string>, how: How, before?: AgentFile[] }} what `values`: what
@@ -118,17 +154,17 @@ export async function writeServer({ name, card, values, how, before = [] }, { en
   const settled = where === 'everywhere' ? how : { ...how, where: { ...where, git: /** @type {'mine' | 'code' | 'none'} */ (git) } }
   for (const file of await filesFor(settled, { env, home })) {
     const isOfProject = where !== 'everywhere' && !path.relative(where.folder, file.file).startsWith('..')
-    const entry = git === 'code' ? namedIn(card, file) : entryFor(forThisSystem(filledIn(card, values)), file.dialect)
     try {
+      const entry = git === 'code' ? namedIn(card, file) : entryFor(forThisSystem(filledIn(card, values)), file.dialect)
       if (!entry) throw new EditError('它的写法里没法只写密钥的名字，跟代码一起给大家的话密钥会露出去，没有写')
-      if (isOfProject && git === 'mine' && card.keys.length > 0 && await isTracked(file.file)) throw new EditError('这个文件跟着 Git 走，密钥会被提交，没有写')
+      // First Git passes it by, and has said so itself; only then is there a key in it.
+      if (isOfProject && git === 'mine') await hide(/** @type {{ folder: string }} */ (where).folder, file.file)
       await rewrite(file, (text) => {
-        const has = under(readSettings(text, file.format), [...file.under, name]) !== undefined
-        if (has && !before.some((one) => one.file === file.file && String(one.under) === String(file.under))) throw new EditError('已经有一个同名的')
-        return withEntry(has ? withoutEntry(text, file, name) : text, file, name, entry)
+        const { isThere, isOurs } = standingIn(text, { ...file, mark: before.find((one) => one.file === file.file && String(one.under) === String(file.under))?.mark }, name)
+        if (isThere && !isOurs) throw new EditError('已经有一个同名的，和当初装的不一样')
+        return withEntry(isThere ? withoutEntry(text, file, name) : text, file, name, entry)
       }, home)
-      if (isOfProject && git === 'mine' && !await isTracked(file.file)) await leaveOut(/** @type {{ folder: string }} */ (where).folder, [file.file])
-      written.push(file)
+      written.push({ ...file, mark: markOfServer(/** @type {{ server: McpServer }} */ (serverIn(entry, file.dialect)).server) })
     } catch (error) {
       skipped.push({ agent: file.agent, why: whyOf(error) })
     }
@@ -136,24 +172,47 @@ export async function writeServer({ name, card, values, how, before = [] }, { en
   return { how: settled, written, skipped }
 }
 
-/** Takes it out of the files that it was put into, and out of no other. @param {AgentFile[]} files @param {How} how */
+/** Has Git pass by a file that is for this person alone. @throws where it does not: then nothing is written into it */
+async function hide(folder, file) {
+  if (await isTracked(file)) throw new EditError('这个文件跟着 Git 走，写进去会被提交，没有写')
+  const isNew = !await isLeftOut(folder, file)
+  if (!isNew) return
+  await leaveOut(folder, [file]).catch(() => {})
+  if (await isLeftOut(folder, file)) return
+  await letIn(folder, [file]).catch(() => {})
+  throw new EditError('没能让 Git 不看这个文件，里面的密钥可能会被提交，没有写')
+}
+
+/**
+ * Takes it out of the files that it was put into, and out of no other. What stands there by now under its name, and is
+ * another one, stays: that is somebody's own.
+ * @param {AgentFile[]} files @param {How} how
+ * @returns {Promise<{ left: { agent: string, why: string }[], others: string[] }>} `left`: where it could not be taken out; `others`: the agents in whose file something else has its name now
+ */
 export async function removeServer(name, files, how, { home = homedir() } = {}) {
   const left = []
+  const others = []
   for (const file of files) {
-    await rewrite(file, (text) => (text === '' ? text : withoutEntry(text, file, name)), home).then(async () => {
+    let isOther = false
+    await rewrite(file, (text) => {
+      const { isThere, isOurs } = standingIn(text, file, name)
+      isOther = isThere && !isOurs
+      return isThere && isOurs ? withoutEntry(text, file, name) : text
+    }, home).then(async () => {
+      if (isOther) return others.push(file.agent)
       const isEmpty = Object.keys(under(await settingsIn(file) ?? {}, file.under) ?? {}).length === 0
       // The file is left out of Git for this server alone: once nothing of that is in it, it is one like any other.
       if (how.where !== 'everywhere' && how.where.git === 'mine' && isEmpty) await letIn(how.where.folder, [file.file])
     }).catch((error) => left.push({ agent: file.agent, why: whyOf(error) }))
   }
-  return { left }
+  return { left, others }
 }
 
-/** What stands under this name in the files that it was put into: with its keys, for trying it here. @param {AgentFile[]} files @returns {Promise<McpServer | null>} */
+/** What stands under this name in the files that it was put into, as long as it is that one: with its keys, for trying it here. @param {AgentFile[]} files @returns {Promise<McpServer | null>} */
 export async function serverNamed(name, files) {
   for (const file of files) {
     const found = serverIn(under(await settingsIn(file) ?? {}, [...file.under, name]), file.dialect)
-    if (found) return found.server
+    if (found && markOfServer(found.server) === file.mark) return found.server
   }
   return null
 }

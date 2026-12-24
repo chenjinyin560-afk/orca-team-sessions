@@ -5,19 +5,22 @@
  * A card in a group can be pressed by everybody there, and one can be passed on: so who pressed is looked at each time,
  * and never what the card was made for.
  */
+import { setTimeout as sleep } from 'node:timers/promises'
 import { NEW } from './answerers.mjs'
-import { button, note, wrongCard } from './cards.mjs'
+import { button, note } from './cards.mjs'
 import { pressIn } from './reading.mjs'
 import { SAYS, short } from './words.mjs'
 
+/** Feishu puts the card there that a press is answered with, and only after that another one can take its place. */
+const SETTLED = 1_000
 const words = (content, type = 'success') => ({ toast: { type, content } })
 const shows = (message, more = {}) => ({ ...more, card: { type: 'raw', data: message.content } })
 
 /**
- * @param {{ store: import('../../store.mjs').Store, records: ReturnType<typeof import('./records.mjs').createRecords>, people: ReturnType<typeof import('./people.mjs').createPeople>, answers: ReturnType<typeof import('./answers.mjs').createAnswers>,
- *   questions: ReturnType<typeof import('./questions.mjs').createQuestions>, choosing: ReturnType<typeof import('./choosing.mjs').createChoosing>, bringing: ReturnType<typeof import('./bringing.mjs').createBringing>, wrongs: ReturnType<typeof import('./wrongs.mjs').createWrongs>, approvals: ReturnType<typeof import('./approvals.mjs').createApprovals>, log: (line: string) => void }} server
+ * @param {{ store: import('../../store.mjs').Store, records: ReturnType<typeof import('./records.mjs').createRecords>, people: ReturnType<typeof import('./people.mjs').createPeople>, answers: ReturnType<typeof import('./answers.mjs').createAnswers>, outbox: ReturnType<typeof import('./outbox.mjs').createOutbox>,
+ *   consents: ReturnType<typeof import('./consents.mjs').createConsents>, choosing: ReturnType<typeof import('./choosing.mjs').createChoosing>, bringing: ReturnType<typeof import('./bringing.mjs').createBringing>, wrongs: ReturnType<typeof import('./wrongs.mjs').createWrongs>, approvals: ReturnType<typeof import('./approvals.mjs').createApprovals>, log: (line: string) => void }} server
  */
-export function createPresses({ store, records, people, answers, questions, choosing, bringing, wrongs, approvals, log }) {
+export function createPresses({ store, records, people, answers, outbox, consents, choosing, bringing, wrongs, approvals, log }) {
   /** What each kind of button does. `at`: the press; `member`: who pressed, if the bot knows them as one of the team. */
   const DOES = { wrong, wrongSaid, back, let: letIn, choose, swap, later, now, drop, apart, approve, notMe }
   return { press }
@@ -45,6 +48,7 @@ export function createPresses({ store, records, people, answers, questions, choo
   // ----- an answer was wrong -----
 
   function wrong({ ask }) {
+    if (!ask.answer) return words('这一句已经作废了', 'warning')
     return ask.wrong ? shows(answers.cardOf(ask), words('已经转过去了', 'info')) : shows(answers.cardOf(ask, { isAsking: true }))
   }
 
@@ -54,17 +58,20 @@ export function createPresses({ store, records, people, answers, questions, choo
     return known ? shows(answers.cardOf(known), words(`转给 ${known.toName} 了`)) : words('写一句实际是怎样的', 'warning')
   }
 
-  function back({ ask, member, said }) {
+  /** That it was sent is said once Feishu has it; when it does not get there, they can press again. */
+  function back({ bot, ask, member, said, messageId, chatId }) {
     if (!member) return words(SAYS.whoAreYou, 'warning')
-    void wrongs.answerBack(member, ask, said).catch(({ message }) => log(`没能回到飞书里：${message}`))
-    return shows(wrongCard({ who: ask.wrongBy, where: '', said: ask.wrong, question: short(ask.words, 80), answer: short(ask.answer, 80), askId: ask.id, isOver: `你回了：${said}` }), words('发出去了'))
+    wrongs.keepBack(member, ask, said)
+    const became = (how) => outbox.quietly(() => outbox.change(bot.id, chatId, messageId, wrongs.cardFor(ask, how)))
+    void Promise.all([wrongs.bringBack(ask).then(() => ({ isOver: `你回了：${said}` }), ({ message }) => ({ why: message })), sleep(SETTLED)]).then(([how]) => became(how))
+    return shows(wrongs.cardFor(ask, { isOver: `正在发：${said}` }), words('收到，正在发', 'info'))
   }
 
   // ----- the owner's yes -----
 
   async function letIn({ ask, member, value }) {
     if (!member) return words(SAYS.whoAreYou, 'warning')
-    await questions.decide(member, ask, { how: value.how, ...(value.session === 'new' && { key: NEW }) })
+    await consents.decide(member, ask, { how: value.how, ...(value.session === 'new' && { key: NEW }) })
     const said = { always: `以后 ${ask.name} 都能直接问。`, once: `只答 ${ask.name} 这一次。`, no: `没理 ${ask.name}。` }[value.how]
     return shows(note(`${ask.name}：“${short(ask.words, 80)}”\n${said}`), words(said))
   }
@@ -84,12 +91,12 @@ export function createPresses({ store, records, people, answers, questions, choo
   }
 
   /** `ask`: a question that was not brought, and is to go to the one that is chosen now. */
-  function swap({ bot, ask, member, value }) {
+  function swap({ id, bot, ask, member, value }) {
     const place = member && records.ownOfUser(bot.id, member.id)
     if (!place) return words(SAYS.whoAreYou, 'warning')
     const isWaiting = ask && ask.userId === member.id && ['off', 'stale', 'failed'].includes(ask.how)
     if (isWaiting) records.changeAsk(ask.id, { how: 'held' })
-    choosing.askToChoose(place, SAYS.chooseOther, { thread: value.thread ?? null, held: isWaiting ? ask.id : null })
+    choosing.askToChoose(place, SAYS.chooseOther, { thread: value.thread ?? null, held: isWaiting ? ask.id : null, once: id && `swap ${id}` })
     return undefined
   }
 

@@ -13,6 +13,9 @@ const REMEMBERED = 1_000
 /** What a computer says when the agent in a terminal is at something, and may ask its owner about it at any moment. */
 const AT_WORK = 'working'
 
+/** With this code its owner's Orca is asked again before the message goes in: it goes into a chat, and by what is known here it would not. */
+const LOOK_AGAIN = 'look_again'
+
 /** What becomes of a message that has to wait on the server, or is taken out before it is in its session: `queued`, it waits in Orca from now on. @typedef {'in' | 'queued' | 'withdrawn' | 'unknown'} Fate */
 /**
  * @typedef {object} How
@@ -40,7 +43,7 @@ export function createMessenger({ store, live, noteVisit, access, queues, requir
    * waited at first, though it be in or taken out by now: under that name its author hears what became of it.
    *
    * Whoever writes from Feishu need not be in the team: then `user.stillOpen(sessionId)` gives the session as it is now, or
-   * throws why they may not write into it any more.
+   * throws why they may not write into it any more, and `user.guestOf` is the owner who has let them in.
    * @param {How} [how]
    */
   async function send(user, session, body, how) {
@@ -57,9 +60,12 @@ export function createMessenger({ store, live, noteVisit, access, queues, requir
     if (heldAs) return { repeated: false, queued: heldAs }
     requireStillAllowed(user, session) // `session` can be how it was some time ago, when its owner let this in
     const way = queues.enter(user, session, cleanTextAgain(message.text), body.messageId ?? messageId, how)
-    const requireAllowed = () => {
+    let isLookedAt = user.id === session.ownerId // nothing is held back of what they write
+    /** @param {{ into?: 'chat' | 'terminal' }} [said] what its computer says of where it puts it; one with an older program says nothing */
+    const requireAllowed = (said) => {
       way.requireWanted()
       requireStillAllowed(user, session)
+      if (!isLookedAt && said && said.into !== 'terminal' && queues.isTakenForTerminal(session.id)) throw new Refusal(409, LOOK_AGAIN, `没查到 ${session.owner} 有没有停止智能体，${WORDS.notStarted}`)
       if (queues.isHeldBack(user, session)) throw new Refusal(409, STOPPED, `${session.owner} 停止了智能体，要等他点“继续”`)
     }
     const note = (words) => isNews(messageId) && noteVisit(user, session, 'message', `${user.name} 在「${session.title}」里${words}`, `${message.text.length} 个字`)
@@ -67,7 +73,13 @@ export function createMessenger({ store, live, noteVisit, access, queues, requir
     const putIn = async (first) => {
       let waits = false
       try {
-        const answer = await typeInto(session, message, requireAllowed, way)
+        const answer = await typeInto(session, message, requireAllowed, way).catch(async (error) => {
+          if (error.code !== LOOK_AGAIN) throw error
+          await queues.lookAnew(session)
+          isLookedAt = true
+          way.sending()
+          return typeInto(session, message, requireAllowed, way)
+        })
         note('发了一条消息')
         if (answer?.repeated && !answer.queued) return { repeated: true }
         const queued = await way.arrived(answer?.queued, first) ?? (answer?.repeated ? { id: answer.queued } : null)
@@ -127,8 +139,8 @@ export function createMessenger({ store, live, noteVisit, access, queues, requir
 
   /** A closed session is opened by its owner's Orca first: once, for all messages that come meanwhile. */
   async function typeInto(session, message, requireAllowed, way) {
-    const mayStart = () => {
-      requireAllowed()
+    const mayStart = (said) => {
+      requireAllowed(said ?? {})
       way.goesIn()
     }
     // `mustClaim` tells the computer to ask before it types; older servers do not have that, and one with an older program does not ask: so it is looked at each time that one is told to type, too.

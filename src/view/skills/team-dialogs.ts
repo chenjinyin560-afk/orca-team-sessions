@@ -61,7 +61,7 @@ export function GoBack({ app, own: { state, acts }, about }: Given) {
 export function SetNeeded({ app, own: { state, acts }, about }: Given) {
   const one = teamsOwn(state, (about as { id: string }).id)
   if (!one) return html`<${NotThere} app=${app} />`
-  const runs = one.kind === 'mcp' || ('scripts' in one && (one.scripts.length > 0 || one.runsAtOnce || one.asksNothingFor !== ''))
+  const runs = one.kind === 'mcp' || ('isWords' in one && !one.isWords)
   const go = () => {
     app.acts.closeDialog()
     void acts.setNeeded(one, true)

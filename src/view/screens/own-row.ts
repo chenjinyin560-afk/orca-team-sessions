@@ -9,7 +9,7 @@ import { inWorkspace } from '../logic/groups'
 import { offersOf, sharing, showing, whereElse } from '../logic/offers'
 import { computerOf, isHere, lookedAt } from '../logic/own-computers'
 import { isShared, type Rec } from '../logic/records'
-import { passedOnWords, sharedWith } from '../logic/shared-with'
+import { passedOnWords, sharedWith, twinWords } from '../logic/shared-with'
 import { isOpen, isRunning, shortModel } from '../logic/states'
 import { waitsHint, waitsWords } from '../logic/waiting'
 import { whyNotOpened } from '../logic/what-is-listed'
@@ -76,7 +76,8 @@ function About({ app, rec }: { app: App; rec: Rec }) {
     ${elsewhere && html`<div class="small">${elsewhere}。</div>`}
     ${offers.length > 0 && html`<div class="row gap6 wrap">${offers.map((offer) => html`<${OfferButton} key=${offer.name} offer=${offer} />`)}</div>`}
     <${Reading} read=${state.own.about[rec.key] ?? unread()} what="这个会话的内容" retry=${() => acts.readAbout(rec.key)}>${(about: AboutSession) => html`<${Known} rec=${rec} about=${about} />`}<//>
-    ${passedOn && html`<div class="tiny muted mt8">${passedOn}。</div>`}`
+    ${passedOn && html`<div class="tiny muted mt8">${passedOn}。</div>`}
+    ${twinWords(rec) && html`<div class="tiny warnfg mt4">${twinWords(rec)}。</div>`}`
 }
 
 function Known({ rec, about: { folder, first, last, model } }: { rec: Rec; about: AboutSession }) {

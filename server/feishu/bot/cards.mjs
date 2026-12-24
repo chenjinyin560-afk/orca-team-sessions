@@ -187,13 +187,16 @@ export function consentCard({ who, where, words, name, askId }) {
   })
 }
 
-/** To whoever knows better: an answer was wrong. They can say something under it, in their own name. */
-export function wrongCard({ who, where, said, question, answer, askId, isOver }) {
+/**
+ * To whoever knows better: an answer was wrong. They can say something under it, in their own name.
+ * @param {{ who: string, where?: string, said: string, question: string, answer: string, askId: string, isOver?: string, why?: string }} what `isOver`: what they did about it; `why`: that this did not work, and why
+ */
+export function wrongCard({ who, where = '', said, question, answer, askId, isOver, why }) {
   return card({
     title: `${who} 说机器人${where}答错了`, color: isOver ? 'grey' : 'orange', summary: `${who}：${said}`,
     elements: [
       markdown(asMarkdown(`“${said}”`)), grey(`他问的是：“${question}”\n机器人答的是：“${answer}”`),
-      ...(isOver ? [grey(isOver)] : [{
+      ...(isOver ? [grey(isOver)] : [...(why ? [markdown(asMarkdown(why))] : []), {
         tag: 'form', name: 'back', elements: [
           { tag: 'input', name: 'said', required: true, max_length: 500, placeholder: { tag: 'plain_text', content: '例如：苹果的还没改好，改好会在单子上写' } },
           button('以我的名义回他', { do: 'back', ask: askId }, 'primary', { name: 'send', form_action_type: 'submit' })

@@ -10,10 +10,14 @@ export function triedWords(tried) {
     case 'key': return { text: '密钥不对，对方说没有权限', isGood: false }
     case 'unreachable': return { text: `连不上${tried.said ? `（${tried.said}）` : ''}，可能要连 VPN`, isGood: false }
     case 'ended': return { text: `启动以后马上退出了${tried.said ? `。它最后说：${tried.said}` : ''}`, isGood: false }
+    case 'unfit': return { text: '这条命令里有 Windows 会当成别的意思的符号，在这台电脑上用不了', isGood: false }
     case 'silent': return { text: '等了一分半钟，它没有回答', isGood: false }
     default: return { text: `没有走通${tried.said ? `：${tried.said}` : ''}`, isGood: false }
   }
 }
+
+/** Whether one may be put there although it does not work now: not with a key that is wrong, and not what cannot be started safely. @param {{ kind: string } | null} tried @param {boolean} anyway this person has said so */
+export const mayBePut = (tried, anyway) => tried === null || ['works', 'login', 'checked'].includes(tried.kind) || (anyway && !['key', 'unfit'].includes(tried.kind))
 
 function howToGet(program) {
   if (['npx', 'npm', 'node'].includes(program)) return '先装 Node.js（nodejs.org），再试一次'

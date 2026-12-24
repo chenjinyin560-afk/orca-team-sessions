@@ -64,10 +64,12 @@ export function createApp({ store, setupCode, log = () => {}, times, maxBody, li
   const { takeOver, handOut } = createTakeovers({ store, live, noteVisit })
   const { register, replace, change, report, awaitedFrom } = createContents({ store, holders, tell, tellOf, giveAccess, sharingSaidBy, heardFrom: presence.heardFrom, isCollected, limits, requireTaken })
 
-  blocks = createBlocks({ features, store, live, access, send, tell, tellOf, noteDeed, inbox, setSharing, requireTaken, log })
+  blocks = createBlocks({ features, store, live, access, send, fateOf: queues.fateOf, followQueue: queues.follow, tell, tellOf, noteDeed, inbox, setSharing, requireTaken, log })
 
   const joining = [
     ['POST', '/api/join', { open: true }, ({ body }) => members.join(body)],
+    // The code stands in the body: an address is written down by whatever is on the way.
+    ['POST', '/api/join/whose', { open: true }, ({ body }) => members.whose(body)],
     ['POST', '/api/host-login', { open: true }, ({ body }) => computers.signIn(body)],
     ['POST', '/api/logout', {}, ({ user }) => computers.signOut(user)],
     ['GET', '/api/me', {}, ({ user }) => ({ id: user.id, name: user.name, isAdmin: user.isAdmin })],
@@ -135,7 +137,9 @@ export function createApp({ store, setupCode, log = () => {}, times, maxBody, li
       if (body.method === 'share') return { value: await share(user, params.id, body.params ?? {}) }
       const method = oneOf(body.method, [...OWNER_CALLS, ...blocks.ownerCalls], 'method')
       blocks.requireOn(method)
-      const value = await live.call(`host:${params.id}`, method, body.params ?? {})
+      const isClaimed = blocks.isClaimed(method)
+      const how = isClaimed ? { mayStart: () => requireStillIn(user), words: { notStarted: '没有做', unsure: '不确定做了没有' } } : {}
+      const value = await live.call(`host:${params.id}`, method, { ...body.params, ...(isClaimed && { mustClaim: true }) }, how)
       requireStillIn(user)
       return { value }
     }],

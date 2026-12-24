@@ -6,10 +6,12 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { cardFrom, filledIn, lacking, markOfCard } from '../mcp/card.mjs'
+import { orcaOf, putAside, putBack } from '../mcp/aside.mjs'
+import { cardFrom, cardOf, filledIn, isSameTarget, lacking, lineOf, markOfCard, startOf } from '../mcp/card.mjs'
 import { agentsWithServers, removeServer, serverForOnce, serverNamed, writeServer } from '../mcp/install.mjs'
 import { newLock } from '../mcp/sealed.mjs'
 import { tryServer } from '../mcp/try.mjs'
+import { mayBePut } from '../mcp/tried-words.mjs'
 import { isInGit } from './git-exclude.mjs'
 import { SkillInstaller } from './install.mjs'
 import { SkillNotes } from './notes.mjs'
@@ -96,11 +98,12 @@ export class SkillsComputer {
 
   /**
    * Into the files of the agents here. It is tried first: what does not work is put nowhere, unless its owner says so.
-   * @param {{ skill: FromTeam, card: unknown, name: string, how: How, values?: Record<string, string>, sealed?: { to: string, lock: string, words: string }, anyway?: boolean }} what
-   *   `values`: what was filled in, on the computer that this person sits at; `sealed`: the same for another one
+   * @param {{ skill: FromTeam, card: unknown, name: string, how: How, values?: Record<string, string>, sealed?: { to: string, lock: string, words: string }, anyway?: boolean, replaces?: boolean }} what
+   *   `values`: what was filled in, on the computer that this person sits at; `sealed`: the same for another one. `replaces`: what
+   *   this person has of that name themselves is put by
    * @returns {Promise<{ tried: import('../mcp/try.mjs').Tried | null, written: string[], skipped: { agent: string, why: string }[] }>}
    */
-  async installServer({ skill, card: sent, name, how, values = {}, sealed, anyway = false }) {
+  async installServer({ skill, card: sent, name, how, values = {}, sealed, anyway = false, replaces = false }) {
     const card = cardFrom(sent)
     if (markOfCard(card) !== skill.shared) throw new Error('你看的时候和现在不一样了，再看一眼')
     const open = sealed && this.#locks.get(sealed.to)
@@ -111,44 +114,95 @@ export class SkillsComputer {
     const onlyNames = how.where !== 'everywhere' && how.where.git === 'code'
     if (!onlyNames && lacking(card, known).length > 0) throw new Error(`还没有填 ${lacking(card, known).join('、')}`)
     const tried = lacking(card, known).length > 0 ? null : await tryServer(filledIn(card, known))
-    if (tried && !['works', 'login'].includes(tried.kind) && !(anyway && tried.kind !== 'key')) return { tried, written: [], skipped: [] }
-    const { how: settled, written, skipped } = await writeServer({ name, card, values: known, how, before: before?.files })
-    if (written.length > 0) await this.noteServer({ skill, card, name, how: settled, files: written, way: 'files' })
+    if (!mayBePut(tried, anyway)) return { tried, written: [], skipped: [] }
+    const aside = replaces && !before ? await putAside(name, how) : ''
+    const { how: settled, written, skipped } = await writeServer({ name, card, values: known, how, before: before?.files }).catch(async (error) => {
+      if (aside) await putBack(aside)
+      throw error
+    })
+    // Whoever does not have the new one keeps their own.
+    if (aside && skipped.length > 0) await putBack(aside, written.length > 0 ? { agents: skipped.map(({ agent }) => agent) } : {})
+    if (written.length > 0) await this.noteServer({ skill, card, name, how: settled, files: written, way: 'files', aside })
     return { tried, written: written.map(({ agent }) => agent), skipped }
   }
 
-  /** @param {{ skill: FromTeam, card: import('../mcp/card.mjs').Card, name: string, how: How, way: InstalledServer['way'], files?: InstalledServer['files'], inOrca?: string }} what */
-  noteServer({ skill: { shared, name: _, ...from }, card, name, how, way, files, inOrca }) {
+  /** @param {{ skill: FromTeam, card: import('../mcp/card.mjs').Card, name: string, how: How, way: InstalledServer['way'], files?: InstalledServer['files'], inOrca?: string, inOrcaIs?: string, aside?: string }} what */
+  noteServer({ skill: { shared, name: _, ...from }, card, name, how, way, files, inOrca, inOrcaIs, aside }) {
     return this.notes.change((notes) => {
       const before = notes.servers.find((one) => one.id === from.id && isSameWhere(one.how, how))
-      const one = { ...from, key: before?.key ?? randomUUID(), name, fingerprint: shared, at: Date.now(), keys: card.keys.map((key) => key.name), how, way, ...(files && { files }), ...(inOrca && { inOrca }) }
+      const kept = aside || before?.aside
+      const one = { ...from, key: before?.key ?? randomUUID(), name, fingerprint: shared, start: startOf(card), at: Date.now(), keys: card.keys.map((key) => key.name), how, way, ...(files && { files }), ...(inOrca && { inOrca, inOrcaIs }), ...(kept && { aside: kept }) }
       notes.servers = [...notes.servers.filter((other) => other !== before), one]
       notes.taken = notes.taken.filter((other) => other.id !== from.id)
       return one
     })
   }
 
-  /** What was filled in before, where it stands in the files of the agents. */
+  /**
+   * How a newer version of a server compares with what is on this computer now, which can be another version than on any
+   * other computer. `isSame`: it starts just the same, so that nothing has to be looked at. `kept`: the keys that need not
+   * be filled in again; none where it would start something else or go somewhere else with them.
+   * @param {{ id: string, card: unknown }} what
+   * @returns {Promise<{ before: string, isSame: boolean, kept: string[] }[]>} one for each place that it was put into here
+   */
+  async compareServer({ id, card: sent }) {
+    const card = cardFrom(sent)
+    const all = (await this.notes.read()).servers.filter((one) => one.id === id && one.way === 'files')
+    return Promise.all(all.map(async (one) => {
+      const now = await serverNamed(one.name, one.files ?? [])
+      return { before: now ? lineOf(cardOf(now).card) : '', isSame: now !== null && one.start === startOf(card), kept: Object.keys(await this.keptFor(card, one)) }
+    }))
+  }
+
+  /** Only the words of it are others: nothing is started, and no file is touched. @param {{ id: string, version: number, shared: string, start: string }} what `start`: what it is the same with */
+  renoteServer({ id, version, shared, start }) {
+    return this.notes.change((notes) => {
+      for (const one of notes.servers) if (one.id === id && one.start === start) Object.assign(one, { version, fingerprint: shared })
+    })
+  }
+
+  /** What was filled in before, where it stands in the files of the agents: for the same program or address alone. */
   async keptFor(card, { name, files = [] }) {
     const before = await serverNamed(name, files)
-    if (!before) return {}
+    if (!before || !isSameTarget(cardOf(before).card, card)) return {}
     const all = 'url' in before ? before.headers : before.env
     return Object.fromEntries(card.keys.flatMap(({ name: key, where, shape }) => ((where === 'env' || where === 'header') && all[key] ? [[key, shape ? all[key].replace(/^\w+\s+/, '') : all[key]]] : [])))
+  }
+
+  /** What this person had of that name themselves, out of the way of what goes into Orca's list. `orca`: what stood in that. @param {string} name @param {How} how @param {import('../mcp/card.mjs').McpServer | null} [orca] */
+  putServerAside(name, how, orca = null) {
+    return putAside(name, how, { orca })
+  }
+
+  /** What stood in Orca's list, as far as it is known: that is not put back from here. @param {string} aside where it lies */
+  asideInOrca(aside) {
+    return orcaOf(aside)
+  }
+
+  /** Into the files of the agents. @param {string} aside where it lies @returns {Promise<{ left: string[] }>} */
+  putServerBack(aside) {
+    return putBack(aside)
   }
 
   serverForOnce(name, card, values) {
     return serverForOnce(name, card, values)
   }
 
-  /** Out of the files that it was put into. @param {{ id?: string, key?: string }} which @returns {Promise<InstalledServer[]>} */
+  /**
+   * Out of the files that it was put into. What has its place there by now stays, and is told.
+   * @param {{ id?: string, key?: string }} which @returns {Promise<{ was: InstalledServer[], others: string[] }>} `others`: the agents in whose file something else has its name now
+   */
   async takeAwayServer(which) {
+    /** @type {string[]} */
+    const others = []
     const was = (await this.notes.read()).servers.filter((one) => (which.key === undefined ? one.id === which.id : one.key === which.key))
     for (const one of was.filter(({ way }) => way === 'files')) {
-      const { left } = await removeServer(one.name, one.files ?? [], one.how)
+      const { left, others: kept } = await removeServer(one.name, one.files ?? [], one.how)
       if (left.length > 0) throw new Error(`有的配置文件里没能去掉：${left[0].why}`)
+      others.push(...kept)
     }
     await this.notes.change((notes) => { notes.servers = notes.servers.filter((one) => !was.some(({ key }) => key === one.key)) })
-    return was
+    return { was, others }
   }
 
   // ----- what goes on by itself -----
@@ -157,10 +211,12 @@ export class SkillsComputer {
    * Takes away what was taken back, and forgets what its owner has deleted by hand.
    * @param {(ids: string[]) => Promise<Standing[]>} ask what the team server says of these
    * @param {(id: string, version: number, state: 'installed' | 'removed' | 'withdrawn') => Promise<unknown>} tell
-   * @param {(taken: { standing: Standing, to: string, was: InstalledServer[] }) => Promise<unknown>} [told] once something was taken away
-   * @param {(was: InstalledServer) => Promise<unknown>} [fromOrca] takes one out of Orca's list, where this computer has one
+   * @param {(taken: { standing: Standing, to: string, was: InstalledServer[], others: string[] }) => Promise<unknown>} [told] once something was taken away; `others`: where something else has its name by now, and was left
+   * @param {(was: InstalledServer) => Promise<boolean>} [fromOrca] takes one out of Orca's list, where this computer has one; false when it is another one by now
    */
-  async settle(server, ask, tell, told = async () => {}, fromOrca = async () => {}) {
+  async settle(server, ask, tell, told = async () => {}, fromOrca = async () => true) {
+    // One that this server says it never gave is no reason to leave the others as they are.
+    const say = (...what) => tell(...what).catch((error) => { if (error.code !== 'not_handed') throw error })
     const notes = await this.notes.read()
     const [installed, servers] = [notes.installed, notes.servers].map((all) => all.filter((one) => one.server === server))
     const ids = [...new Set([...installed, ...servers].map(({ id }) => id))]
@@ -171,17 +227,18 @@ export class SkillsComputer {
       const version = Math.min(...[...installed, ...servers].filter((one) => one.id === id).map((one) => one.version))
       if (now?.state === 'withdrawn') {
         const { to } = await this.installer.takeAway({ id }, 'withdrawn')
-        for (const one of servers.filter((each) => each.id === id && each.way === 'orca')) await fromOrca(one)
-        const was = await this.takeAwayServer({ id })
-        await told({ standing: now, to, was })
-        await tell(id, version, 'withdrawn')
+        const others = []
+        for (const one of servers.filter((each) => each.id === id && each.way === 'orca')) if (!await fromOrca(one)) others.push('Orca')
+        const taken = await this.takeAwayServer({ id })
+        await told({ standing: now, to, was: taken.was, others: [...others, ...taken.others] })
+        await say(id, version, 'withdrawn')
         continue
       }
       for (const one of installed.filter((each) => each.id === id)) {
         if (await this.installer.stateOf(one) === 'gone') await this.notes.change((all) => { all.installed = all.installed.filter(({ key }) => key !== one.key) })
       }
       const isStill = (await this.installer.installations({ id })).length > 0 || servers.some((one) => one.id === id)
-      await tell(id, version, isStill ? 'installed' : 'removed')
+      await say(id, version, isStill ? 'installed' : 'removed')
     }
     await this.installer.tidyAside(7 * DAY)
   }

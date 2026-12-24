@@ -41,6 +41,8 @@ export type Along = {
   files?: string[]
   /** It cannot be taken off. */
   stays?: true
+  /** Another one as soon as anything of it is something else; the box gives it. */
+  version?: string
 }
 
 /** What somebody else said, with their name: this person sees all of it over their own words. */
@@ -88,6 +90,9 @@ export type Ready = Omit<Handing, 'into' | 'send' | 'along'> & {
 }
 /** What this person changes in the box before it is sent. `along`: what still goes along, each by its kind and id with a space between them. `start`: another agent, model or workspace for a new session, and then the same is proposed the next time. */
 export type Changed = { words?: string; along?: string[]; into?: Into; start?: Start }
+/** What the panel shows of it besides the words, when 发送 is pressed: whether it was sent already, where it goes, and of what goes along the `version` of each. */
+export type Seen = { state: Ready['state']; goes: Goes; along: string[] }
+export const seenOf = ({ state, goes, along }: Ready): Seen => ({ state, goes, along: along.map(({ version = '' }) => version) })
 
 /** What is done with one kind of thing right before it is sent, as installing a skill. What is thrown is why it was not sent, in words for this person. */
 export type Prepare = (one: Along, goes: Goes) => Promise<Pick<Along, 'text' | 'files'> | void>
@@ -123,8 +128,8 @@ declare module 'orca' {
     /** What is in the box, the newest first, and which sessions got something, by what that was about. */
     'hands.list': { output: Answer<{ ready: Ready[]; places: Record<string, Place> }> }
     'hands.change': { input: { id: string } & Changed; output: Answer<Ready> }
-    /** Sends it. The answer is that it is on its way; what became of it is in the list, `sent` as well, until it is dropped. `seen`: what the panel shows of it; where that is not so any more, nothing is sent. The session comes to the front in Orca. */
-    'hands.send': { input: { id: string; seen?: Ready['state'] } & Changed; output: Answer<Ready> }
+    /** Sends it. The answer is that it is on its way; what became of it is in the list, `sent` as well, until it is dropped. `seen`: what the panel shows of it; where that is not so any more, nothing is sent, and the answer is what it is now. The session comes to the front in Orca. */
+    'hands.send': { input: { id: string; seen?: Seen } & Changed; output: Answer<Ready> }
     /** Throws it away. */
     'hands.drop': { input: { id: string }; output: Answer<null> }
     /** To the session that got something about this. */

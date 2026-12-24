@@ -190,7 +190,8 @@ const lackedBy = (title) => countFromEnv(title) + Number(endsInHalf(title))
 /**
  * Whether a title is the one that was `known`, with something else in the place of a password from a `.env`: that is the
  * password. A computer that has no such `.env` any more, and where it was said nowhere but in the title, does not know
- * it. Titles are cut, so the words behind it can be missing at the end of either.
+ * it. Titles are cut, so the words behind it can be missing at the end of either. A name that begins alike and is another
+ * one looks the same: whether it is, only the computer can tell that has the session.
  */
 export function isFilledIn(title, known) {
   if (lackedBy(title) >= lackedBy(known)) return false
@@ -198,15 +199,12 @@ export function isFilledIn(title, known) {
   if (!title.startsWith(first) || title.length < first.length + MIN_PASSWORD) return false
   let at = first.length
   for (const words of rest.filter((_, nth) => nth % 2 === 1)) {
-    if (words === '') return isLikePassword(title.slice(at)) || title.length >= MAX_TITLE // nothing stands behind it to go by, or it was cut there
+    if (words === '') return true // whatever stands at its end now: another name is told as one, see `isRenamed` in sync.mjs
     at = title.indexOf(words.slice(0, ALIKE), at + MIN_PASSWORD)
     if (at === -1) return title.length >= MAX_TITLE
   }
   return true
 }
-
-/** What a title ends with, where a password was: whoever gives a session another name writes words there, and those are left alone as in a `.env`. */
-const isLikePassword = (text) => /^[!-~]{8,}$/.test(text) && !/^(?:[A-Za-z]+|\d{1,11})$/.test(text)
 
 /** How long that was at least, for which these markers stand. */
 const shortest = (markers) => markers.split(']').slice(0, -1).reduce((length, marker) => length + (FROM_ENV.test(`${marker}]`) ? MIN_PASSWORD : 1), 0)

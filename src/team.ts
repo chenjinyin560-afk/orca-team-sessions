@@ -24,7 +24,7 @@ const LEFT = 'left'
  * the released plugin, when it is put back, connects the computer of whatever login it finds there, and looks nowhere else.
  */
 const UNCONNECTED = 'unconnected'
-/** A login that turned out to be somebody else's than was said, until whoever joined has said whether it is theirs. The released plugin does not know of it, and so does nothing with it. */
+/** From a server that does not say before whose login a code gives: one that turned out to be somebody's with another name than was given, until whoever joined has said whether it is theirs. The released plugin does not know of it, and so does nothing with it. */
 const SOMEBODYS = 'somebodys'
 /** Under what a login is kept: that says whether this computer connects. */
 const keyFor = (connects: boolean) => (connects ? LOGIN : UNCONNECTED)
@@ -44,7 +44,10 @@ const UNSURE = ['timeout', 'unsure']
 
 type Login = { server: string; token: string; me: NonNullable<Status['me']> }
 type Left = Pick<Login, 'server' | 'token'>
-type Unsure = Login & { connect: boolean }
+/** Whose login a code gives; `isNamed`: the name that was given is theirs, as the server compares names. */
+type Whose = { id: string; name: string; isNamed: boolean }
+/** What nobody has said yet to be theirs: a code that was not used, or a login from a server that could not be asked before. */
+type Unsure = { server: string; connect: boolean; name: string } & ({ code: string; id: string } | { login: Login })
 export type HostCall = { callId: string; method: string; params: Record<string, string> }
 type ServerEvent = { type: string; data: Record<string, string> }
 /** What is neither told of sessions nor of computers, for whichever page knows it. */
@@ -101,7 +104,7 @@ export class Team {
   }
 
   get status(): Status {
-    return { me: this.#login?.me ?? null, server: this.#login?.server ?? '', online: this.#online, problem: this.#problem, connects: this.#connects, ...(this.#blocks && { blocks: this.#blocks }), ...(!this.#login && this.#before && { before: this.#before }), ...(!this.#login && this.#unsure && { unsure: { name: this.#unsure.me.name, server: this.#unsure.server, connect: this.#unsure.connect } }) }
+    return { me: this.#login?.me ?? null, server: this.#login?.server ?? '', online: this.#online, problem: this.#problem, connects: this.#connects, ...(this.#blocks && { blocks: this.#blocks }), ...(!this.#login && this.#before && { before: this.#before }), ...(!this.#login && this.#unsure && { unsure: { name: this.#unsure.name, server: this.#unsure.server, connect: this.#unsure.connect } }) }
   }
 
   get link(): ServerLink {
@@ -112,6 +115,11 @@ export class Team {
   /** What the server calls this computer; null until it is connected. */
   get hostId(): string | null {
     return this.#host?.id ?? null
+  }
+
+  /** What the server calls it besides, where another Orca of this person's reaches it as well. */
+  get alsoHere(): string[] {
+    return this.#host?.alsoHere ?? []
   }
 
   /** Whether the server can reach this computer now, which takes a moment longer than getting an id. */
@@ -204,7 +212,7 @@ export class Team {
     this.#connects = saved === connecting
     // Stopped while this was read: nothing would ever end what is begun now.
     if (saved && !this.#end.signal.aborted) return this.#connect(saved)
-    this.#unsure = await this.#vault.read<Unsure>(SOMEBODYS).catch(() => null)
+    this.#unsure = await this.#vault.read<Unsure>(SOMEBODYS).then((one) => (one && 'login' in one ? one : null), () => null)
     await this.#readBefore()
   }
 
@@ -215,12 +223,24 @@ export class Team {
 
   /**
    * `connect`: false to only see what colleagues share; this computer's sessions are not read then, until `connectHere`.
-   * Whom the team knows by the code keeps the name that they have there. If that is not the one that was given here, they
-   * may have somebody else's code, and are asked first: see `Status.unsure`.
+   * Whom the team knows by the code keeps the name that they have there. `as`: whose login they have said that it is, by the
+   * id. It may be somebody else's code, which ends that person's other logins once it is used: so where they have neither
+   * said that nor given that very name, they are asked first, and nothing is done until then: see `Status.unsure`.
    */
-  async join({ server: typed, name, code, connect = true }: { server: string; name: string; code: string; connect?: boolean }): Promise<Status> {
+  async join({ server: typed, name, code, as, connect = true }: { server: string; name: string; code: string; as?: string; connect?: boolean }): Promise<Status> {
     const server = addressFrom(typed)
-    const { token } = await new ServerLink({ server, token: '' }).call('POST', '/api/join', { name, code }).catch((error: ServerError) => {
+    const whose = await whoseCode(server, code, name)
+    if (whose && whose.id !== as && !whose.isNamed) {
+      this.#unsure = { server, code, connect, name: whose.name, id: whose.id }
+      this.#statusChanged()
+      return this.status
+    }
+    return this.#signIn(server, { name, code, ...(whose !== undefined && { as: whose?.id ?? as ?? null }) }, connect)
+  }
+
+  /** Uses the code. Without `as`, the server is one from before and could not be asked whose it is: then that is only known by now. */
+  async #signIn(server: string, said: { name: string; code: string; as?: string | null }, connect: boolean): Promise<Status> {
+    const { token } = await new ServerLink({ server, token: '' }).call('POST', '/api/join', said).catch((error: ServerError) => {
       if (!mayHaveArrived(error) || error.code === 'no_server') throw error
       throw new Error(`${error.message}。也可能已经加入了，只是没收到回音：再试一次，如果说这个码不能用，请管理员在“成员”里给你“重新登录码”`, { cause: error })
     })
@@ -228,8 +248,8 @@ export class Team {
       throw new Error('你已经加入了，但接着就连不上服务器了，登录信息没能保存。请管理员在“成员”里给你“重新登录码”，用它再加入一次', { cause })
     })
     const login = { server, token, me }
-    if (name && !isSameName(name, me.name)) {
-      this.#unsure = { ...login, connect }
+    if (said.as === undefined && said.name.trim() !== me.name) {
+      this.#unsure = { server, connect, name: me.name, login }
       await this.#vault.save(SOMEBODYS, this.#unsure)
       this.#statusChanged()
       return this.status
@@ -239,20 +259,29 @@ export class Team {
     return this.status
   }
 
-  /** Whether the login is theirs that `Status.unsure` asks about. If it is not, it ends, and nothing was done with it. */
+  /** Whether the login is theirs that `Status.unsure` asks about. If it is not, nothing was done with it: the code was not used, or, from a server from before, the login ends. */
   async settle(isMine: boolean): Promise<Status> {
-    if (!this.#unsure) return this.status
-    const { connect, ...login } = this.#unsure
+    const unsure = this.#unsure
+    if (!unsure) return this.status
+    const { server, connect, name } = unsure
+    if ('code' in unsure) {
+      if (isMine) return this.#signIn(server, { name, code: unsure.code, as: unsure.id }, connect)
+      this.#unsure = null
+      this.#problem = `没有登录成 ${name}，那个码还能用。请告诉发码的人贴错了`
+      this.#statusChanged()
+      return this.status
+    }
+    const { login } = unsure
     if (isMine) {
       await this.#keep(login, connect)
       this.#connect(login)
       return this.status
     }
-    const left = { server: login.server, token: login.token }
+    const left = { server, token: login.token }
     await this.#keepLeft([...this.#left, left])
     await this.#vault.forget(SOMEBODYS)
     this.#unsure = null
-    this.#problem = `已经退出 ${login.me.name} 的登录，这台电脑上的会话一个都没有读。那个码已经用掉了：请告诉发码的人贴错了，给 ${login.me.name} 再生成一个`
+    this.#problem = `已经退出 ${name} 的登录，这台电脑上的会话一个都没有读。那个码已经用掉了：请告诉发码的人贴错了，给 ${name} 再生成一个`
     void this.#leaveThere(left)
     this.#statusChanged()
     return this.status
@@ -472,19 +501,13 @@ export function mayBeDone(error: unknown): boolean {
   return error instanceof ServerError && (UNSURE.includes(error.code) || mayHaveArrived(error))
 }
 
-/** Whose login a code gives: their name. null: it is for somebody new, or the server does not say, as one from before does not, or does not know it. */
-export async function whoseCode(server: string, code: string): Promise<string | null> {
-  const { name = null } = await new ServerLink({ server: addressFrom(server), token: '' }).call('POST', '/api/joining/check', { code }).catch((error: ServerError) => {
-    if (error.code === 'no_route') return {}
-    throw error
-  })
-  return name
-}
-
-/** The server writes a name in its own way: wide letters as narrow ones, and without what cannot be seen. */
-function isSameName(one: string, other: string): boolean {
-  const [first, second] = [one, other].map((name) => name.normalize('NFKC').replace(/[\s\p{C}\u2800【】]/gu, ''))
-  return first === second
+/** Without using it up. null: it is for somebody new, or for nothing; undefined: the server is one from before, and does not say. `name`: what whoever has it says that they are called. */
+export async function whoseCode(server: string, code: string, name = ''): Promise<Whose | null | undefined> {
+  const answer = await new ServerLink({ server: addressFrom(server), token: '' }).call('POST', '/api/join/whose', { code, name }).catch((error: ServerError) => {
+    if (error.code !== 'no_route') throw error
+  }) as ({ kind: string | null } & Whose) | undefined
+  if (!answer) return undefined
+  return answer.kind === 'known' ? { id: answer.id, name: answer.name, isNamed: answer.isNamed } : null
 }
 
 /** People type it with or without what comes before the name, and with a slash or a space at the end. */

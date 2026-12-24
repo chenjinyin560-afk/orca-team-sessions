@@ -85,16 +85,18 @@ export class Needed {
     return { ...left, did: isNew ? `装上了团队的技能“${one.title}”` : `团队的技能“${one.title}”换成第 ${one.version} 版了${one.note && `：${one.note}`}${isEdited ? '。你改过的那份存到旁边了，找得回来' : ''}` }
   }
 
-  /** To add one is to start a program or go to an address with each new session. So only another version of just the same goes in by itself. */
+  /** To add one is to start a program or go to an address with each new session. So only one that does just the same, and says it in other words, goes in by itself; and that starts nothing. */
   async #server(one: ServerThere, { missing, behind }: Found, isAgreed: boolean): Promise<{ waits?: Wanted; did?: string }> {
     const waits = { id: one.id, kind: 'mcp' as const, name: one.name, title: one.title, about: one.about, isUpdate: missing.length === 0, isFirst: !isAgreed, computers: (missing.length > 0 ? missing : behind).map(({ place }) => place), folders: [] }
     if (missing.length > 0) return { waits: { ...waits, why: one.card.type === 'command' ? '会在电脑上启动一个程序' : '会连到一个地址' } }
-    const { before, line, newKeys } = await this.#servers.changes(one.id)
-    if (before !== line || newKeys.length > 0) return { waits: { ...waits, why: before !== line ? (one.card.type === 'command' ? '启动的命令变了' : '连到的地址变了') : `多了要填的 ${newKeys.map(({ name }) => name).join('、')}` } }
-    const done = await this.#servers.update(one.id, { fingerprint: one.fingerprint, values: {}, anyway: true })
-    const bad = done.find(({ put }) => !put)
-    if (bad) throw new Error(bad.text ?? '没有换上')
-    return {}
+    // On each computer against what is there: one of them can be several versions behind another.
+    const { isSame, on, line, newKeys } = await this.#servers.changes(one.id)
+    if (isSame && newKeys.length === 0) {
+      await this.#servers.renote(one.id)
+      return {}
+    }
+    const isOther = on.some(({ before }) => before !== line)
+    return { waits: { ...waits, why: isOther ? (one.card.type === 'command' ? '启动的命令变了' : '连到的地址变了') : newKeys.length > 0 ? `多了要填的 ${newKeys.map(({ name }) => name).join('、')}` : '启动时带的东西变了' } }
   }
 
   async #tell(texts: string[]): Promise<void> {

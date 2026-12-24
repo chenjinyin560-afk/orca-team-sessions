@@ -30,7 +30,7 @@ export function createAfterStop({ store, isOn, rules, told, fates, authors, log 
   /** The sessions into which these are being put right now, one after the other. */
   const sending = new Set()
   let looking = null
-  return { isStopped, isHeldBack, mustWait, requireCanWait, hold, heldAs, holds, goOn, heard, takeOut, giveAllBack, recheck, personLeft }
+  return { isStopped, isHeldBack, isTakenForTerminal, lookAnew, mustWait, requireCanWait, hold, heldAs, holds, goOn, heard, takeOut, giveAllBack, recheck, personLeft }
 
   /** Which stop is in force there, as far as their Orca told; null when none is. */
   function stopOf(sessionId) {
@@ -53,13 +53,25 @@ export function createAfterStop({ store, isOn, rules, told, fates, authors, log 
     return !rules.isOwner(user, session) && isStopped(session.id)
   }
 
+  /**
+   * By what was told a while ago it goes on in a terminal, where nobody says of anything that it was stopped. Its owner can have it
+   * in a chat again since, and have stopped it there: where a message goes, only its computer knows, once it is about to put it there.
+   */
+  function isTakenForTerminal(sessionId) {
+    return told.get(sessionId)?.kind === 'terminal'
+  }
+
+  function lookAnew(session) {
+    return told.follow(session, { evenOff: true })
+  }
+
   /** Whether what this person writes there now has to wait: for the owner, or behind what waited for them and goes in right now. */
   async function mustWait(user, session) {
     if (rules.isOwner(user, session)) return false
     if (isOn() && (holds(session.id) || sending.has(session.id))) return true
     const known = told.get(session.id)
-    // Their Orca is asked each time, also when the agent was at work a moment ago: they can have stopped it since. In a terminal nothing says so.
-    if (!(known?.isThere && known.until > now() && known.kind === 'terminal')) await told.follow(session, { evenOff: true })
+    // Their Orca is asked each time, also when the agent was at work a moment ago: they can have stopped it since. In a terminal nothing says so, and if it is in a chat after all, see `isTakenForTerminal`.
+    if (!(known?.isThere && known.until > now() && known.kind === 'terminal')) await lookAnew(session)
     // While their Orca is away nothing is kept for them: whoever writes reads at once that it did not get there.
     // An Orca of theirs that only does not find the chat is no reason to have a stopped agent go on.
     const { isThere = false, isElsewhere = false } = told.get(session.id) ?? {}
@@ -179,8 +191,22 @@ export function createAfterStop({ store, isOn, rules, told, fates, authors, log 
   /** Who may write there may have changed. */
   function recheck(session) {
     for (const one of held.get(session.id) ?? []) {
+      const why = whyNotAnyMore(one.user, session)
+      if (why) giveBack(one, why)
+    }
+  }
+
+  /** '' for whoever may. Of somebody who writes from Feishu and is not in the team, whoever let them in says it: see `send` in messenger.mjs. */
+  function whyNotAnyMore(user, session) {
+    if (!user.stillOpen) {
       const today = store.getSession(session.id)
-      if (!today || !rules.mayWrite(one.user.id, today)) giveBack(one, rules.whyNot(one.user.id, session))
+      return today && rules.mayWrite(user.id, today) ? '' : rules.whyNot(user.id, session)
+    }
+    try {
+      user.stillOpen(session.id)
+      return ''
+    } catch ({ message }) {
+      return withoutEnd(message)
     }
   }
 
@@ -193,10 +219,13 @@ export function createAfterStop({ store, isOn, rules, told, fates, authors, log 
   }
 }
 
+/** That it did not go in, is said beside it. */
+const withoutEnd = (why) => why.replace(/，这条没有送进去$/, '')
+
 /** Why it did not go in, as its author reads it. */
 function fateFrom(error) {
   const { code, message } = error
   if (code === STOPPED) return { fate: STOPPED }
   if (code === 'taken_back') return { fate: 'withdrawn', error }
-  return UNSURE.includes(code) ? { fate: 'unknown', why: message, error } : { fate: 'withdrawn', why: message.replace(/，这条没有送进去$/, ''), error }
+  return UNSURE.includes(code) ? { fate: 'unknown', why: message, error } : { fate: 'withdrawn', why: withoutEnd(message), error }
 }

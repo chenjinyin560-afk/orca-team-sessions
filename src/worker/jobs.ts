@@ -20,6 +20,8 @@ const MOST_ENDED = 30
 const INTERRUPTED = 'Orca 在中途关掉了，不知道这件事做完没有'
 /** Of a message that was still waiting then. */
 const NEVER_LEFT = '还没等到能送的时候，Orca 就关掉了，这句话没有送出去'
+/** Added to why a message came back that Orca did not write down here. */
+const NOT_KEPT = '。没能在这台电脑上记下来，关掉 Orca 以前先把它重发，或者复制走'
 
 /** `at`: called with each step that is reached, for what has any. For work that may wait: `waits` says whether it does so now, and nothing of it has left then; `signal` takes it back meanwhile, and says later that nobody wants to hear of it any more. */
 export type Waiting = { at: (step: ConnectStep) => void; waits: (isSo: boolean) => void; signal: AbortSignal }
@@ -49,6 +51,8 @@ export class Jobs {
   #isClosed = false
   /** Counts the logins that have ended: what came back of a message of one of them is nothing to the next. */
   #ended = 0
+  /** The jobs of messages that came back, since this Orca runs. */
+  readonly #back = new Set<string>()
   /** What was kept from before Orca was closed has been read. */
   readonly ready: Promise<void>
   #saved: Promise<unknown> = Promise.resolve()
@@ -109,18 +113,31 @@ export class Jobs {
   /**
    * A message that had arrived where it waits did not go in after all: its author has it back, as one that was not sent. It
    * gets a new name with that. Under the old one, its computer would take it for what it has had already. One of which nobody
-   * knows keeps its name for that very reason: sent once more, it does not get in twice. Done once it is written down.
+   * knows keeps its name for that very reason: sent once more, it does not get in twice.
+   * @param from what it was called where it waited: it is here once, however often that is told, also by an Orca that starts anew
+   * @returns whether it can be forgotten there: it is written down here, or its author is through with it
    */
-  async cameBack(work: Extract<Work, { kind: 'say' }>, failure: Failure): Promise<void> {
+  async cameBack(work: Extract<Work, { kind: 'say' }>, failure: Failure, from: string): Promise<boolean> {
     const ended = this.#ended
     await this.ready
-    if (ended !== this.#ended) return
+    if (ended !== this.#ended) return true
+    const id = `back ${from}`
+    const there = this.#jobs.find((one) => one.id === id)
+    if (!there && this.#back.has(id)) return true
+    if (there && this.#written.get(id) === there) return true
+    this.#back.add(id)
     const now = Date.now()
-    const again = failure.kind === 'unsure' ? work : { ...work, messageId: newId() }
+    const again = there?.work ?? (failure.kind === 'unsure' ? work : { ...work, messageId: newId() })
     const about = aboutOf(again)
-    this.#jobs = [...this.#jobs.filter((one) => one.state === 'running' || !isSame(one, again, about)), { id: newId(), about, work: again, startedAt: now, state: 'failed', endedAt: now, failure, result: { outcome: failure.kind === 'unsure' ? 'unsure' : 'not_sent', why: failure.text } }]
-    this.#changed()
-    await this.#saved
+    const put = (why: string) => {
+      const job: Job = { id, about, work: again, startedAt: now, state: 'failed', endedAt: now, failure: { ...failure, text: why }, result: { outcome: failure.kind === 'unsure' ? 'unsure' : 'not_sent', why } }
+      this.#jobs = [...this.#jobs.filter((one) => one.id !== id && (one.state === 'running' || !isSame(one, again, about))), job]
+      this.#changed()
+      return this.#saved.then(() => this.#written.has(id) || !this.#jobs.some((one) => one.id === id))
+    }
+    const isKept = await put(failure.text)
+    if (!isKept) void put(`${failure.text}${NOT_KEPT}`)
+    return isKept
   }
 
   /** Not any more once this Orca is being closed, or the login is gone, and with it what it was doing. */

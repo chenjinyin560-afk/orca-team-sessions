@@ -10,16 +10,17 @@ import { Install, Many, Share, TakeBack, TellTrouble, Update } from './dialogs'
 import { Body, Head, Tools } from './lists'
 import { menuOf } from './menus'
 import { Beside } from './one'
-import { AddServer, OtherAddress, UpdateServer } from './server-dialogs'
+import { AddServer, LostKeys, OtherAddress, UpdateServer } from './server-dialogs'
 import { initial, isAdminIn, localOf, teamOf, waitingOf, type SkillsState } from './state'
 import { GiveBack, GoBack, SetNeeded, WantedByAll } from './team-dialogs'
-import { suggestedWhat, wordFor } from './words'
+import { TellGroup } from './tell-group'
+import { suggestedIn, wordFor, wordIn } from './words'
 
 const KINDS: Kind[] = ['skill', 'mcp']
 
 const DIALOGS = {
-  share: Share, install: Install, many: Many, update: Update, takeBack: TakeBack, trouble: TellTrouble, addServer: AddServer, updateServer: UpdateServer, address: OtherAddress,
-  giveBack: GiveBack, goBack: GoBack, needed: SetNeeded, wanted: WantedByAll
+  share: Share, install: Install, many: Many, update: Update, takeBack: TakeBack, trouble: TellTrouble, addServer: AddServer, updateServer: UpdateServer, address: OtherAddress, lostKeys: LostKeys,
+  giveBack: GiveBack, goBack: GoBack, needed: SetNeeded, wanted: WantedByAll, tellGroup: TellGroup
 }
 
 /** For 待办: what somebody waits for comes first; that there is a newer version is only told. */
@@ -50,7 +51,7 @@ function decisions(own: Own<SkillsState, SkillsActs>, app: App): Row[] {
     const open = goTo(own, app, 'suggestion', 'team', one.id, one.kind)
     return {
       id: `skills suggestion ${one.id}`, urgency: 'asked', ...(one.by && { who: one.by }), at: one.at, quote: `“${one.why}”`, acts: [{ name: '看一眼', isMain: true, act: open }], open,
-      text: one.by ? `提了${suggestedWhat(one)} ${one.title}` : `${one.isTeams ? `“${one.title}”有新的一版` : `整理会话时提了一个技能 ${one.title}`}，等你发布`
+      text: one.by ? `提了${suggestedIn(one)} ${one.title}` : `${one.isTeams ? `“${one.title}”有新的一版` : `整理会话时提了一个技能 ${one.title}`}，等你发布`
     }
   })
 }
@@ -61,7 +62,7 @@ function answers(own: Own<SkillsState, SkillsActs>, app: App): Row[] {
   return [...state.skills.value?.own ?? [], ...state.servers.value?.own ?? []].filter((one) => one.state === 'returned').map((one): Row => {
     const local = localOf(state, one.kind).find(({ suggestion }) => suggestion === one.id)
     return {
-      id: `skills returned ${one.id}`, urgency: 'returned', at: one.at, text: `${one.decider ?? '管理员'} 没有发布你提的${wordFor(one.kind)} ${one.title}`, quote: `“${one.said}”`,
+      id: `skills returned ${one.id}`, urgency: 'returned', at: one.at, text: `${one.decider ?? '管理员'} 没有发布你提的${wordIn(one.kind)} ${one.title}`, quote: `“${one.said}”`,
       acts: [...(local ? [{ name: '去改', isMain: true, act: () => void acts.useNow({ kind: one.kind, key: local.key }, one) }] : []), { name: '知道了', act: () => void acts.takeBackSuggestion(one.id, true) }] as Row['acts'],
       ...(local && { open: goTo(own, app, one.kind, 'local', local.key) })
     }
@@ -94,7 +95,7 @@ function ofEach(own: Own<SkillsState, SkillsActs>, app: App): Row[] {
     const team = teamOf(state, kind)
     return [
       ...team.flatMap((one) => (one.troubles ?? []).map((trouble): Row => ({
-        id: `skills trouble ${trouble.id}`, urgency: 'returned', who: { id: trouble.userId, name: trouble.by }, at: trouble.at, text: `用${wordFor(kind)} ${one.title}，不好用`, quote: `“${trouble.text}”`,
+        id: `skills trouble ${trouble.id}`, urgency: 'returned', who: { id: trouble.userId, name: trouble.by }, at: trouble.at, text: `用${wordIn(kind)} ${one.title}，不好用`, quote: `“${trouble.text}”`,
         acts: [
           { name: '去改', isMain: true, act: () => void acts.useNow({ kind, id: one.id }, one) },
           ...(isAdminIn(state) ? [{ name: '看它', act: goTo(own, app, kind, 'team', one.id) }] : [])
@@ -102,7 +103,7 @@ function ofEach(own: Own<SkillsState, SkillsActs>, app: App): Row[] {
         open: goTo(own, app, kind, 'team', one.id)
       }))),
       ...localOf(state, kind).filter(({ state: at }) => at === 'taken').map((one): Row => ({
-        id: `skills taken ${one.id}`, urgency: 'update', isNews: true, ...(one.by && { who: one.by }), text: `收回了${wordFor(kind)} ${one.name}：${one.why}。开着的对话可能用过它，请关掉重开`, acts: [], known: () => acts.known(one.id!)
+        id: `skills taken ${one.id}`, urgency: 'update', isNews: true, ...(one.by && { who: one.by }), text: `收回了${wordIn(kind)} ${one.name}：${one.why}。开着的对话可能用过它，请关掉重开`, acts: [], known: () => acts.known(one.id!)
       })),
       // What everybody is to have goes to its new version by itself, or has a line of its own.
       ...localOf(state, kind).filter(({ state: at, id }) => at === 'update' && !team.some((one) => one.id === id && one.needed)).map((one): Row => {
@@ -126,9 +127,9 @@ function news({ state, acts }: Own<SkillsState, SkillsActs>, app: App): Row[] {
 }
 
 export const skills = definePage<SkillsState, SkillsActs>({
-  id: 'skills', name: '技能', block: 'skills', label: '技能还是外部工具',
+  id: 'skills', name: '技能', block: 'skills', label: '技能还是 MCP',
   halves: () => [{ id: 'skills', name: '技能' }, { id: 'mcp', name: wordFor('mcp') }],
-  initial, kept: ['side', 'folded'],
+  initial, kept: ['side', 'folded', 'group'],
   createActs,
   read: ({ acts }, half) => acts.read(half),
   readTodo: ({ acts }) => Promise.all([acts.readSkills(), acts.readServers()]),

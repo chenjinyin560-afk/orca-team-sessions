@@ -9,28 +9,29 @@ import { now } from '../../clock.mjs'
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS feishu_bots (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, app_id TEXT UNIQUE, secret TEXT, open_id TEXT, made_by TEXT NOT NULL, made_at INTEGER NOT NULL,
-    is_on INTEGER NOT NULL DEFAULT 1, setup TEXT, others TEXT NOT NULL DEFAULT 'ask', others_by TEXT, tells_off INTEGER NOT NULL DEFAULT 1, lacks TEXT, is_own_app INTEGER NOT NULL DEFAULT 0, picture TEXT, picture_from TEXT);
+    is_on INTEGER NOT NULL DEFAULT 1, setup TEXT, others TEXT NOT NULL DEFAULT 'ask', others_by TEXT, tells_off INTEGER NOT NULL DEFAULT 1, lacks TEXT, is_own_app INTEGER NOT NULL DEFAULT 0, picture TEXT, picture_from TEXT, pressed_by TEXT, pressed_name TEXT);
   CREATE TABLE IF NOT EXISTS feishu_bot_places (
     id TEXT PRIMARY KEY, bot_id TEXT NOT NULL REFERENCES feishu_bots ON DELETE CASCADE, kind TEXT NOT NULL, chat_id TEXT, user_id TEXT, open_id TEXT,
-    name TEXT NOT NULL DEFAULT '', people INTEGER NOT NULL DEFAULT 0, is_external INTEGER NOT NULL DEFAULT 0, has_topics INTEGER NOT NULL DEFAULT 1,
-    session_id TEXT, session_title TEXT, session_owner TEXT, tied_by TEXT, reply TEXT NOT NULL, style TEXT NOT NULL, head TEXT NOT NULL, color TEXT NOT NULL,
-    hands INTEGER NOT NULL DEFAULT 0, strangers INTEGER NOT NULL DEFAULT 1, made_at INTEGER NOT NULL);
+    name TEXT NOT NULL DEFAULT '', people INTEGER NOT NULL DEFAULT 0, is_external INTEGER, has_topics INTEGER NOT NULL DEFAULT 1, reply TEXT NOT NULL, style TEXT NOT NULL, head TEXT NOT NULL, color TEXT NOT NULL, strangers INTEGER NOT NULL DEFAULT 1, made_at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS feishu_bot_ties (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, place_id TEXT NOT NULL REFERENCES feishu_bot_places ON DELETE CASCADE, thread_id TEXT NOT NULL DEFAULT '',
+    session_id TEXT NOT NULL, session_title TEXT, session_owner TEXT, tied_by TEXT, hands INTEGER NOT NULL DEFAULT 0, UNIQUE (place_id, thread_id));
   CREATE UNIQUE INDEX IF NOT EXISTS feishu_bot_groups ON feishu_bot_places (bot_id, chat_id) WHERE kind = 'group';
   CREATE UNIQUE INDEX IF NOT EXISTS feishu_bot_members ON feishu_bot_places (bot_id, user_id) WHERE kind = 'own' AND user_id IS NOT NULL;
   CREATE UNIQUE INDEX IF NOT EXISTS feishu_bot_strangers ON feishu_bot_places (bot_id, open_id) WHERE kind = 'own' AND open_id IS NOT NULL;
   CREATE TABLE IF NOT EXISTS feishu_bot_people (bot_id TEXT NOT NULL REFERENCES feishu_bots ON DELETE CASCADE, open_id TEXT NOT NULL, user_id TEXT, how TEXT, name TEXT NOT NULL DEFAULT '', PRIMARY KEY (bot_id, open_id));
   CREATE TABLE IF NOT EXISTS feishu_bot_not_them (bot_id TEXT NOT NULL REFERENCES feishu_bots ON DELETE CASCADE, open_id TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY (bot_id, open_id, user_id));
   CREATE TABLE IF NOT EXISTS feishu_bot_let_in (session_id TEXT NOT NULL, bot_id TEXT NOT NULL REFERENCES feishu_bots ON DELETE CASCADE, open_id TEXT NOT NULL, by_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (session_id, bot_id, open_id));
-  CREATE TABLE IF NOT EXISTS feishu_bot_topics (bot_id TEXT NOT NULL REFERENCES feishu_bots ON DELETE CASCADE, thread_id TEXT NOT NULL, session_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (bot_id, thread_id));
   CREATE TABLE IF NOT EXISTS feishu_bot_chats (place_id TEXT NOT NULL REFERENCES feishu_bot_places ON DELETE CASCADE, thread_id TEXT NOT NULL, answerer TEXT NOT NULL, chat TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (place_id, thread_id, answerer));
   CREATE TABLE IF NOT EXISTS feishu_bot_said (message_id TEXT PRIMARY KEY, bot_id TEXT NOT NULL REFERENCES feishu_bots ON DELETE CASCADE, ask_id TEXT, session_id TEXT, text TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS feishu_bot_approvals (key TEXT PRIMARY KEY, session_id TEXT NOT NULL, bot_id TEXT NOT NULL REFERENCES feishu_bots ON DELETE CASCADE, open_id TEXT NOT NULL,
     title TEXT NOT NULL, what TEXT NOT NULL, code TEXT, message_id TEXT, chat_id TEXT);
-  CREATE TABLE IF NOT EXISTS feishu_bot_heard (id TEXT PRIMARY KEY, at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS feishu_bot_heard (id TEXT PRIMARY KEY, at INTEGER NOT NULL, bot_id TEXT, event TEXT);
   CREATE TABLE IF NOT EXISTS feishu_bot_asks (
     id TEXT PRIMARY KEY, bot_id TEXT NOT NULL REFERENCES feishu_bots ON DELETE CASCADE, place_id TEXT NOT NULL, chat_id TEXT, message_id TEXT NOT NULL, thread_id TEXT, open_id TEXT NOT NULL, user_id TEXT, name TEXT NOT NULL, at INTEGER NOT NULL,
     words TEXT NOT NULL, quoted TEXT, brought TEXT, session_id TEXT, session_title TEXT, owner_id TEXT, how TEXT NOT NULL, why TEXT NOT NULL DEFAULT '', way TEXT, after_seq INTEGER, answer TEXT, steps TEXT, took INTEGER,
-    ticket_no TEXT, ticket_link TEXT, to_id TEXT, to_name TEXT, wrong TEXT, wrong_by TEXT, wrong_done INTEGER NOT NULL DEFAULT 0, thread_made TEXT, orca_chat TEXT, reply_id TEXT, card_id TEXT, until INTEGER);
+    ticket_no TEXT, ticket_link TEXT, to_id TEXT, to_name TEXT, wrong TEXT, wrong_by TEXT, wrong_done INTEGER NOT NULL DEFAULT 0, thread_made TEXT, orca_chat TEXT, reply_id TEXT, card_id TEXT, until INTEGER,
+    tie_id INTEGER, open_to TEXT, is_allowed INTEGER NOT NULL DEFAULT 0, queued_as TEXT, back TEXT, back_by TEXT);
   CREATE INDEX IF NOT EXISTS feishu_bot_asks_by_bot ON feishu_bot_asks (bot_id, at);
   CREATE INDEX IF NOT EXISTS feishu_bot_asks_open ON feishu_bot_asks (how);
 `
@@ -52,6 +53,7 @@ const SCHEMA = `
  * @property {boolean} tellsOff whether it says that something was not brought, as a computer is off
  * @property {string | null} lacks what the app is not allowed to do and should be, as a list in JSON
  * @property {boolean} isOwnApp somebody had the app before, and set it up by hand
+ * @property {string | null} pressedBy, pressedName who agreed in Feishu that it is made, as long as nobody knows whether that was whoever wanted it here; the name is null until Feishu was asked for it, and '' where it does not say it
  */
 /**
  * @typedef {object} Place where somebody speaks with a bot: a group, or the private chat of one person
@@ -63,9 +65,10 @@ const SCHEMA = `
  * @property {string | null} openId of a private chat: what Feishu calls them
  * @property {string} name
  * @property {number} people
- * @property {boolean} isExternal
+ * @property {boolean | null} isExternal of a group: whether people of other companies are in it; null as long as Feishu has not said
  * @property {boolean} hasTopics false once Feishu has said that a group has none
- * @property {string | null} sessionId who answers there: a session by its id, or what `answerers.mjs` calls another
+ * @property {number | null} tieId, sessionId who answers there, in the whole place or in the topic that was asked for (`placeIn`): a session by its id, or what `answerers.mjs` calls another.
+ *   Each time that this changes, `tieId` is another number, and never one of before
  * @property {string | null} sessionTitle, sessionOwner as they were when it was tied, for when it is gone
  * @property {string | null} tiedBy
  * @property {'thread' | 'quote'} reply
@@ -80,9 +83,13 @@ const SCHEMA = `
  * @property {string} how
  *   `no`: it waits for the owner of the session to say yes. `held`: for whoever asked to choose a session. `off`: it was not brought, as the
  *   computer is off. `later`: it is to be brought once that is there. `stale`: that took so long that somebody has to say it again.
- *   `sending`, `going`: it is on its way; it is in the session, or at a copy of it (`way`), and the answer is not there yet.
- *   `ok`, `ticket`: answered. `unsent`: likewise, but Feishu could not be reached with it. `left`: not to be answered, `why` says it.
+ *   `line`: it waits behind others. `sending`, `going`: it is on its way; it is in the session, or at a copy of it (`way`), and the answer is not there yet.
+ *   `ok`, `ticket`: answered. `unsent`: likewise, but it does not stand in Feishu yet. `left`: not to be answered, `why` says it.
  *   `unsure`: it may be in the session. `failed`: it is not
+ * @property {number | null} tieId by which tie it went to whoever answers; null where somebody chose that for this question alone. `openTo`: with whom that session was shared then
+ * @property {boolean} isAllowed whoever answers it has said yes to this one
+ * @property {string | null} queuedAs its name in the queue of Orca's chat, while it waits there
+ * @property {string | null} back, backBy what somebody who knows better answers in their own name, from when they said so until it stands in Feishu
  * @property {string | null} quoted what they had quoted with it, for whoever answers
  * @property {string | null} brought the words as they were put into the session
  * @property {number | null} afterSeq the last thing in the session when it was brought
@@ -91,15 +98,19 @@ const SCHEMA = `
  * @property {string | null} replyId the message with the answer; `cardId` as well, if that is one that grows
  */
 const ROWS = {
-  bots: ['id', 'name', 'appId', 'secret', 'openId', 'madeBy', 'madeAt', 'isOn', 'setup', 'others', 'othersBy', 'tellsOff', 'lacks', 'isOwnApp'],
-  places: ['id', 'botId', 'kind', 'chatId', 'userId', 'openId', 'name', 'people', 'isExternal', 'hasTopics', 'sessionId', 'sessionTitle', 'sessionOwner', 'tiedBy', 'reply', 'style', 'head', 'color', 'hands', 'strangers', 'madeAt'],
-  asks: ['id', 'botId', 'placeId', 'chatId', 'messageId', 'threadId', 'openId', 'userId', 'name', 'at', 'words', 'quoted', 'brought', 'sessionId', 'sessionTitle', 'ownerId', 'how', 'why', 'way', 'afterSeq', 'answer', 'steps', 'took', 'ticketNo', 'ticketLink', 'toId', 'toName', 'wrong', 'wrongBy', 'wrongDone', 'threadMade', 'orcaChat', 'replyId', 'cardId', 'until']
+  bots: ['id', 'name', 'appId', 'secret', 'openId', 'madeBy', 'madeAt', 'isOn', 'setup', 'others', 'othersBy', 'tellsOff', 'lacks', 'isOwnApp', 'pressedBy', 'pressedName'],
+  places: ['id', 'botId', 'kind', 'chatId', 'userId', 'openId', 'name', 'people', 'isExternal', 'hasTopics', 'reply', 'style', 'head', 'color', 'strangers', 'madeAt'],
+  asks: ['id', 'botId', 'placeId', 'chatId', 'messageId', 'threadId', 'openId', 'userId', 'name', 'at', 'words', 'quoted', 'brought', 'sessionId', 'sessionTitle', 'ownerId', 'how', 'why', 'way', 'afterSeq', 'answer', 'steps', 'took', 'ticketNo', 'ticketLink', 'toId', 'toName', 'wrong', 'wrongBy', 'wrongDone', 'threadMade', 'orcaChat', 'replyId', 'cardId', 'until', 'tieId', 'openTo', 'isAllowed', 'queuedAs', 'back', 'backBy']
 }
 const TABLES = { bots: 'feishu_bots', places: 'feishu_bot_places', asks: 'feishu_bot_asks' }
-const YES_OR_NO = new Set(['isOn', 'tellsOff', 'isExternal', 'hasTopics', 'hands', 'strangers', 'wrongDone', 'isOwnApp'])
+const YES_OR_NO = new Set(['isOn', 'tellsOff', 'isExternal', 'hasTopics', 'hands', 'strangers', 'wrongDone', 'isOwnApp', 'isAllowed'])
 const columnOf = (name) => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)
 const listed = (table) => ROWS[table].map((name) => `${columnOf(name)} AS ${name}`).join(', ')
 const written = (value) => (typeof value === 'boolean' ? Number(value) : value)
+/** A place with whoever answers there, `t`. */
+const PLACES = `SELECT ${ROWS.places.map((name) => `p.${columnOf(name)} AS ${name}`).join(', ')}, t.id AS tieId, t.session_id AS sessionId, t.session_title AS sessionTitle,
+  t.session_owner AS sessionOwner, t.tied_by AS tiedBy, coalesce(t.hands, 0) AS hands FROM feishu_bot_places p LEFT JOIN feishu_bot_ties t ON`
+const TIED = '(SELECT id FROM feishu_bot_ties WHERE place_id = p.id AND thread_id = ?)'
 
 const CARD = 'key, session_id AS sessionId, bot_id AS botId, open_id AS openId, title, what, code, message_id AS messageId, chat_id AS chatId'
 
@@ -112,9 +123,10 @@ export const OPEN = ['no', 'held', 'later', 'line', 'sending', 'going', 'unsent'
 /** @param {import('../../store.mjs').Store} store @param {() => void} [onChange] hears that somebody may see something new: of a bot, a place, or a question */
 export function createRecords(store, onChange = () => {}) {
   const { get, all, run, together } = store.tables(SCHEMA)
-  const read = (row) => row && Object.fromEntries(Object.entries(row).map(([name, value]) => [name, YES_OR_NO.has(name) ? value === 1 : value]))
+  const read = (row) => row && Object.fromEntries(Object.entries(row).map(([name, value]) => [name, YES_OR_NO.has(name) && value !== null ? value === 1 : value]))
   const find = (table, rest, ...params) => all(`SELECT ${listed(table)} FROM ${TABLES[table]} ${rest}`, ...params).map(read)
-  const one = (table) => (id) => find(table, 'WHERE id = ?', id)[0]
+  const places = (rest, ...params) => all(`${PLACES} t.place_id = p.id AND t.thread_id = '' ${rest}`, ...params).map(read)
+  const one = (table) => (id) => (table === 'places' ? places('WHERE p.id = ?', id) : find(table, 'WHERE id = ?', id))[0]
 
   function add(table, row) {
     const names = ROWS[table].filter((name) => row[name] !== undefined)
@@ -142,21 +154,52 @@ export function createRecords(store, onChange = () => {}) {
       run('UPDATE feishu_bots SET picture = ?, picture_from = ? WHERE id = ?', picture, from, id)
       onChange()
     },
-    dropBot: (id) => run('DELETE FROM feishu_bots WHERE id = ?', id),
+    dropBot(id) {
+      together(() => {
+        run('DELETE FROM feishu_bot_heard WHERE bot_id = ? AND event IS NOT NULL', id)
+        run('DELETE FROM feishu_bots WHERE id = ?', id)
+      })
+    },
 
     place: one('places'), addPlace: (row) => add('places', { id: randomUUID(), madeAt: now(), ...row }), changePlace: (id, part) => change('places', id, part),
     /** Groups first, in the order in which the bot came into them. */
-    placesOf: (botId) => find('places', `WHERE bot_id = ? ORDER BY kind = 'own', made_at`, botId),
-    allPlaces: () => find('places', ''),
-    placesWith: (sessionId) => find('places', 'WHERE session_id = ?', sessionId),
-    group: (botId, chatId) => find('places', `WHERE kind = 'group' AND bot_id = ? AND chat_id = ?`, botId, chatId)[0],
-    ownOfUser: (botId, userId) => find('places', `WHERE kind = 'own' AND bot_id = ? AND user_id = ?`, botId, userId)[0],
-    ownOfPerson: (botId, openId) => find('places', `WHERE kind = 'own' AND bot_id = ? AND open_id = ?`, botId, openId)[0],
+    placesOf: (botId) => places(`WHERE p.bot_id = ? ORDER BY p.kind = 'own', p.made_at`, botId),
+    allPlaces: () => places(''),
+    placesWith: (sessionId) => places('WHERE t.session_id = ?', sessionId),
+    group: (botId, chatId) => places(`WHERE p.kind = 'group' AND p.bot_id = ? AND p.chat_id = ?`, botId, chatId)[0],
+    ownOfUser: (botId, userId) => places(`WHERE p.kind = 'own' AND p.bot_id = ? AND p.user_id = ?`, botId, userId)[0],
+    ownOfPerson: (botId, openId) => places(`WHERE p.kind = 'own' AND p.bot_id = ? AND p.open_id = ?`, botId, openId)[0],
+    /** A place as it is for one topic: with whoever answers in that, and where nobody was chosen for it, in the whole place. */
+    placeIn: (id, threadId) => all(`${PLACES} t.id = coalesce(${TIED}, ${TIED}) WHERE p.id = ?`, threadId ?? '', '', id).map(read)[0],
     dropPlace: (id) => run('DELETE FROM feishu_bot_places WHERE id = ?', id),
+
+    /** From now on, this one answers in a place, or in one topic of it, and whoever did before does not. @param {{ sessionId: string, sessionTitle: string | null, sessionOwner: string | null, tiedBy: string | null, hands?: boolean }} who */
+    tie(placeId, threadId, { sessionId, sessionTitle, sessionOwner, tiedBy, hands = false }) {
+      run('INSERT OR REPLACE INTO feishu_bot_ties (place_id, thread_id, session_id, session_title, session_owner, tied_by, hands) VALUES (?, ?, ?, ?, ?, ?, ?)', placeId, threadId ?? '', sessionId, sessionTitle, sessionOwner, tiedBy, Number(hands))
+      onChange()
+    },
+    untie(placeId, threadId = null) {
+      run('DELETE FROM feishu_bot_ties WHERE place_id = ? AND thread_id = ?', placeId, threadId ?? '')
+      onChange()
+    },
+    untieAll: (placeId) => run('DELETE FROM feishu_bot_ties WHERE place_id = ?', placeId),
+    tieRow: (placeId, threadId = null) => get('SELECT * FROM feishu_bot_ties WHERE place_id = ? AND thread_id = ?', placeId, threadId ?? ''),
+    /** As it was, with its number: what still waits by it goes on. @param {string} placeId @param {object | undefined} row as `tieRow` gave it; none where nobody answered */
+    putBack(placeId, row) {
+      run(`DELETE FROM feishu_bot_ties WHERE place_id = ? AND thread_id = ''`, placeId)
+      if (row) run(`INSERT INTO feishu_bot_ties (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`, ...Object.values(row))
+      onChange()
+    },
+    setHands(placeId, hands) {
+      run(`UPDATE feishu_bot_ties SET hands = ? WHERE place_id = ? AND thread_id = ''`, Number(hands), placeId)
+      onChange()
+    },
 
     ask: one('asks'), addAsk: (row) => add('asks', { id: randomUUID(), at: now(), ...row }), changeAsk: (id, part) => change('asks', id, part),
     /** The newest first. */
     asksOf: (botId, limit) => find('asks', 'WHERE bot_id = ? ORDER BY at DESC, rowid DESC LIMIT ?', botId, limit),
+    /** What somebody answers in their own name, and what does not stand in Feishu yet. */
+    asksWithBack: () => find('asks', 'WHERE back IS NOT NULL AND wrong_done = 0'),
     asksThat: (...hows) => find('asks', 'WHERE how IN (SELECT value FROM json_each(?)) ORDER BY at, rowid', JSON.stringify(hows)),
     /** Whose answer somebody said is wrong, and who has not done anything about it yet. */
     wrongFor: (userId) => find('asks', 'WHERE wrong IS NOT NULL AND wrong_done = 0 AND to_id = ? ORDER BY at DESC', userId),
@@ -193,11 +236,6 @@ export function createRecords(store, onChange = () => {}) {
     letInto: (sessionId) => all('SELECT l.open_id AS openId, p.name FROM feishu_bot_let_in l JOIN feishu_bot_people p ON p.bot_id = l.bot_id AND p.open_id = l.open_id WHERE l.session_id = ?', sessionId),
     putOut: (sessionId, botId, openId) => run('DELETE FROM feishu_bot_let_in WHERE session_id = ? AND bot_id = ? AND open_id = ?', sessionId, botId, openId),
 
-    topic: (botId, threadId) => get('SELECT session_id AS sessionId FROM feishu_bot_topics WHERE bot_id = ? AND thread_id = ?', botId, threadId)?.sessionId,
-    keepTopic: (botId, threadId, sessionId) => run('INSERT INTO feishu_bot_topics VALUES (?, ?, ?, ?) ON CONFLICT (bot_id, thread_id) DO UPDATE SET session_id = excluded.session_id, at = excluded.at', botId, threadId, sessionId, now()),
-
-    dropTopic: (botId, threadId) => run('DELETE FROM feishu_bot_topics WHERE bot_id = ? AND thread_id = ?', botId, threadId),
-
     /** An Orca Bot has a chat of its own for each topic, and for each place that has none. */
     chatFor: (placeId, threadId, answerer) => get('SELECT chat FROM feishu_bot_chats WHERE place_id = ? AND thread_id = ? AND answerer = ?', placeId, threadId ?? '', answerer)?.chat,
     keepChat: (placeId, threadId, answerer, chat) => run('INSERT INTO feishu_bot_chats VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET chat = excluded.chat, at = excluded.at', placeId, threadId ?? '', answerer, chat, now()),
@@ -209,8 +247,14 @@ export function createRecords(store, onChange = () => {}) {
     noteSaid: ({ messageId, botId, askId = null, sessionId = null, text = '' }) => messageId && run('INSERT INTO feishu_bot_said VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', messageId, botId, askId, sessionId, text, now()),
     said: (messageId) => get('SELECT message_id AS messageId, bot_id AS botId, ask_id AS askId, session_id AS sessionId, text FROM feishu_bot_said WHERE message_id = ?', messageId),
 
-    /** @returns {boolean} whether this is the first time: Feishu can bring the same thing again, also after the server was started anew */
-    isNew: (id) => run('INSERT INTO feishu_bot_heard (id, at) VALUES (?, ?) ON CONFLICT DO NOTHING', id, now()).changes > 0,
+    /**
+     * All of what somebody wrote, before Feishu is told that it was heard: it does not bring it again after that, whatever becomes of this server.
+     * @returns {boolean} whether this is the first time: Feishu can bring the same thing again, also after the server was started anew
+     */
+    hear: (id, botId, event) => run('INSERT INTO feishu_bot_heard (id, at, bot_id, event) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING', id, now(), botId, JSON.stringify(event)).changes > 0,
+    /** It is a question by now, or was answered in a word: the words are not kept twice. */
+    handled: (id) => run('UPDATE feishu_bot_heard SET event = NULL WHERE id = ?', id),
+    unhandled: (botId) => all('SELECT event FROM feishu_bot_heard WHERE bot_id = ? AND event IS NOT NULL ORDER BY at, rowid', botId).map(({ event }) => JSON.parse(event)),
 
     /** The cards that ask an owner to allow a step, as long as it is waited for. The first time all of one is given, then where it is. */
     keepCard({ key, sessionId, botId, openId, title, what, code = null, messageId, chatId = null }) {
@@ -242,7 +286,7 @@ export function createRecords(store, onChange = () => {}) {
         run('UPDATE feishu_bot_people SET user_id = NULL WHERE user_id = ?', userId)
         run('DELETE FROM feishu_bot_not_them WHERE user_id = ?', userId)
         run(`DELETE FROM feishu_bot_places WHERE kind = 'own' AND user_id = ?`, userId)
-        run('UPDATE feishu_bots SET made_by = ? WHERE made_by = ?', successorId, userId)
+        run('UPDATE feishu_bots SET made_by = ?, pressed_by = NULL, pressed_name = NULL WHERE made_by = ?', successorId, userId)
       })
     }
   }

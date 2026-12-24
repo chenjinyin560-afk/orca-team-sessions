@@ -2,6 +2,7 @@
  * What the Orcas of sessions' owners tell of the queues in their chats: each for as long as somebody looks. Nothing of it
  * is written down; a server that starts anew is told all of it again.
  */
+import { createHash } from 'node:crypto'
 import { cleanTextAgain } from '../host/clean.mjs'
 import { now } from './clock.mjs'
 import { readable, Refusal } from './http.mjs'
@@ -122,8 +123,9 @@ export function createTold({ store, live, tell, log, isOn, rules, fates, authors
       const author = known.find((card) => card.id === id)?.by ?? authors.of(id, session.id)
       onGone(id)
       if (!author || fates.isKnown(id)) continue
+      const expected = fates.whyExpected(id)
       const isOwners = author.id === session.ownerId
-      const whyOut = why === 'cleared' ? `${isOwners ? '你' : `${session.owner} `}${cleared}` : isOwners ? '' : `${session.owner} 在 Orca 里把它删掉了`
+      const whyOut = expected ?? (why === 'cleared' ? `${isOwners ? '你' : `${session.owner} `}${cleared}` : isOwners ? '' : `${session.owner} 在 Orca 里把它删掉了`)
       fates.settle(session, id, author.id, fate === 'in' ? 'in' : fate === 'withdrawn' ? 'withdrawn' : 'unknown', fate === 'withdrawn' ? whyOut : '')
     }
     for (const card of cards) if (card.by && card.by.id !== session.ownerId && !rules.mayWrite(card.by.id, session)) putOut(session, card)
@@ -162,7 +164,7 @@ export function createTold({ store, live, tell, log, isOn, rules, fates, authors
    * all of them, the owner hears how it went, as the agent can have been faster.
    */
   function putOut(session, card) {
-    if (fates.isKnown(card.id)) return
+    if (fates.isKnown(card.id) || fates.whyExpected(card.id) !== undefined) return
     const all = puttingOut.get(session.id) ?? { going: 0, out: [], in: [], not: [] }
     puttingOut.set(session.id, all)
     all.going++
@@ -177,11 +179,11 @@ export function createTold({ store, live, tell, log, isOn, rules, fates, authors
   /** @returns {Promise<'out' | 'in' | 'not'>} `not`: that could not be done now, and is tried again when their Orca tells of this message */
   async function takeOut(session, { id, by }) {
     const why = rules.whyNot(by.id, session)
-    fates.expect(id, by.id, why)
+    fates.expect(id, why)
     const answer = await ask(session, { act: 'delete', id }).catch(() => null)
     const how = !answer ? 'not' : !answer.refused || answer.refused === 'removed' ? 'out' : answer.refused === 'gone' ? 'in' : 'not'
-    if (how === 'not') fates.takeBack(id)
-    else fates.settle(session, id, by.id, how === 'in' ? 'in' : 'withdrawn', how === 'in' ? '' : why)
+    if (how === 'not') fates.expectNoMore(id)
+    else if (!fates.isKnown(id)) fates.settle(session, id, by.id, how === 'in' ? 'in' : 'withdrawn', how === 'in' ? '' : why)
     if (answer?.queue) take(session, answer.queue)
     return how
   }
@@ -234,6 +236,9 @@ export function createTold({ store, live, tell, log, isOn, rules, fates, authors
     }
   }
 }
+
+/** Another one as soon as a message says something else, or somebody else says it. Orca's own mark of its words, only their Orca can make. */
+export const versionOf = ({ by, text }) => createHash('sha256').update(JSON.stringify([by?.id, text])).digest('base64url').slice(0, 12)
 
 /** What is to be seen of a queue: whoever looks hears when it is another one. */
 const pictureOf = (known) => known && [known.kind, known.cards, known.more, known.outside, known.paused, known.stopped, known.isThere]

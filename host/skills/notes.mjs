@@ -28,16 +28,19 @@ export const ownFolder = (home = homedir()) => path.join(home, '.orca-team-sessi
  * after it is told of again.
  * @typedef {{ key: string, id: string, server: string, name: string, by: { id: string, name: string }, version: number, shared: string, fingerprint: string, at: number, how: How, puts: Put[], leftAt?: number }} Installed
  * `way`: it is in Orca's own list, as `inOrca` there; or in these files of the agents; or somebody pasted it themselves, so
- * that nothing here can take it away. `keys`: the names of what was filled in, never what that was.
- * @typedef {{ key: string, id: string, server: string, name: string, by: { id: string, name: string }, version: number, fingerprint: string, at: number, keys: string[], how: How,
- *   way: 'orca' | 'files' | 'paste', inOrca?: string, files?: import('../mcp/agent-files.mjs').AgentFile[], leftAt?: number }} InstalledServer
+ * that nothing here can take it away. `start`: all that decides what it does here, as this person agreed to it. `inOrcaIs`:
+ * the mark of what was put into Orca's list, see `outOfOrca` in src/skills/servers-here.ts. `aside`: where that lies which this person had under its name before. `keys`: the names of what was filled in, never what that was.
+ * @typedef {{ key: string, id: string, server: string, name: string, by: { id: string, name: string }, version: number, fingerprint: string, start: string, at: number, keys: string[], how: How,
+ *   way: 'orca' | 'files' | 'paste', inOrca?: string, inOrcaIs?: string, files?: import('../mcp/agent-files.mjs').AgentFile[], leftAt?: number, aside?: string }} InstalledServer
  * What was taken away or replaced at one moment: where each part lies now, and what was noted of it, for putting it back.
  * @typedef {{ at: number, name: string, was: Installed | null, parts: { from: string, to: string }[] }} Moved
+ * `tried`: how it went the last time that somebody had an MCP server started, by its key: another command is another key.
+ * `lastChange`: the last change to folders that came to its end, see undo.mjs.
  * `agreed`: the team servers of which this person takes what is for everybody. `news`: what was done by itself, until it was read.
  * `computer`: what this one calls itself towards the team server. `settled`: the lines of which their owner has said that
  * they are no passwords. `taken`: what was taken back, as it stands in the list until it was read.
  * @typedef {{ computer: string, installed: Installed[], servers: InstalledServer[], settled: string[], moved: Moved[],
- *   taken: { id: string, kind: 'skill' | 'mcp', name: string, about: string, by: string, why: string, at: number, to: string }[], counted: Record<string, number>, untold: { id: string, day: number, count: number }[], agreed: string[], news: { id: string, text: string, at: number }[] }} Notes
+ *   taken: { id: string, kind: 'skill' | 'mcp', name: string, about: string, by: string, why: string, at: number, to: string }[], counted: Record<string, number>, untold: { id: string, day: number, count: number }[], agreed: string[], tried: Record<string, { at: number, text: string, isGood: boolean }>, news: { id: string, text: string, at: number }[], lastChange: string }} Notes
  */
 
 const MOST_SETTLED = 2_000
@@ -55,23 +58,31 @@ export class SkillNotes {
 
   /** @returns {Promise<Notes>} */
   async read() {
-    const { computer, installed = [], servers = [], settled = [], moved = [], taken = [], counted = {}, untold = [], agreed = [], news = [] } = await readState(this.#file, this.#log)
-    return { computer: computer ?? '', installed, servers, settled, moved, taken, counted, untold, agreed, news }
+    const { computer, installed = [], servers = [], settled = [], moved = [], taken = [], counted = {}, untold = [], agreed = [], tried = {}, news = [], lastChange = '' } = await readState(this.#file, this.#log)
+    return { computer: computer ?? '', installed, servers, settled, moved, taken, counted, untold, agreed, tried, news, lastChange }
   }
 
   /**
    * One change after the other, each made to what the file says then: another Orca on this computer has the same file.
    * @template T
    * @param {(notes: Notes) => T | Promise<T>} change
+   * @param {{ saved?: () => Promise<unknown>, failed?: () => Promise<unknown> }} [then] before anybody else's turn: once it stands in the file, or when it did not come to that
    * @returns {Promise<T>}
    */
-  change(change) {
+  change(change, { saved = async () => {}, failed = async () => {} } = {}) {
     const made = this.#last.then(async () => {
-      const notes = await this.read()
-      notes.computer ||= randomUUID()
-      const result = await change(notes)
-      notes.settled = notes.settled.slice(-MOST_SETTLED)
-      await saveState(this.#file, notes)
+      let result
+      try {
+        const notes = await this.read()
+        notes.computer ||= randomUUID()
+        result = await change(notes)
+        notes.settled = notes.settled.slice(-MOST_SETTLED)
+        await saveState(this.#file, notes)
+      } catch (error) {
+        await failed()
+        throw error
+      }
+      await saved()
       return result
     })
     this.#last = made.then(() => {}, () => {})

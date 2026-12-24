@@ -19,13 +19,13 @@ const NO_TITLE = '没有标题'
 
 export class WaitingInOrca {
   readonly #orca: OrcaWorkerApi
-  readonly #team: Pick<Team, 'hostId' | 'aboutWaiting'>
+  readonly #team: Pick<Team, 'hostId' | 'alsoHere' | 'aboutWaiting'>
   readonly #sessions: Pick<OrcaSessions, 'waiting' | 'waitsIn'>
   readonly #computers: Pick<Computers, 'rows' | 'hostIds'>
   /** Since when one was seen to wait, where nothing else says so. */
   #since = new Map<string, number>()
 
-  constructor(orca: OrcaWorkerApi, team: Pick<Team, 'hostId' | 'aboutWaiting'>, sessions: Pick<OrcaSessions, 'waiting' | 'waitsIn'>, computers: Pick<Computers, 'rows' | 'hostIds'>) {
+  constructor(orca: OrcaWorkerApi, team: Pick<Team, 'hostId' | 'alsoHere' | 'aboutWaiting'>, sessions: Pick<OrcaSessions, 'waiting' | 'waitsIn'>, computers: Pick<Computers, 'rows' | 'hostIds'>) {
     this.#orca = orca
     this.#team = team
     this.#sessions = sessions
@@ -84,7 +84,7 @@ export class WaitingInOrca {
     const doing = new Map(read.map((one) => [one.id, one.doing]))
     const others = waiting.filter((one) => !isRead.has(sourceIdOf(one.agent, one.id)))
     const rowsOf = await this.#computers.rows(hostId ?? '', { mayBeAway: true })
-    const rows = rowsOf({ files: read, untold: [] }, others.map(({ id, agent, title, since, workspaceId, terminalId }) => (
+    const rows = rowsOf({ files: read, untold: [], alsoHere: this.#team.alsoHere }, others.map(({ id, agent, title, since, workspaceId, terminalId }) => (
       { id, agent, title: title || NO_TITLE, state: 'waiting' as const, updatedAt: since, workspaceId, inChat: terminalId === null }
     )))
     const at = new Map(waiting.map((one) => [sourceIdOf(one.agent, one.id), one]))
@@ -95,7 +95,7 @@ export class WaitingInOrca {
       const there = row.hostId === null ? null : hostId
       // Orca goes to a terminal by itself. A chat, and what Orca named no place of, the way through that computer finds.
       const isAt = workspaceId !== null && (terminalId !== null || there === null) ? { workspaceId, terminalId } : null
-      return { ...row, state: 'waiting', doing: doing.get(row.id) ?? row.doing, hostId: (there ?? row.hostId) || null, here: there !== null, isAt, waitsFrom: since, ...(workspaceId !== null && { workspaceId }), ...(place !== 'local' && hostId !== null && row.sharedId === null && { awayOn: hostId }), ...(isRead.has(row.id) && { ownId: unsharedId({ hostId: null, sourceId: row.id }) }) }
+      return { ...row, state: 'waiting', doing: doing.get(row.id) ?? row.doing, hostId: (there ?? row.hostId) || null, here: there !== null, isAt, waitsFrom: since, ...(workspaceId !== null && { workspaceId }), ...(place !== 'local' && hostId !== null && row.sharedId === null && { onlyOn: hostId }), ...(isRead.has(row.id) && { ownId: unsharedId({ hostId: null, sourceId: row.id }) }) }
     })
   }
 

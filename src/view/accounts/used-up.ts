@@ -2,7 +2,7 @@
 import type { App } from '../acts'
 import { html } from '../lib/preact-htm.mjs'
 import type { Rec } from '../logic/records'
-import { keyOfOwn } from '../logic/records'
+import { recordHere } from '../logic/own-keys'
 import { OfferButton } from '../parts/offer-button'
 import { passing } from '../session-circle/offers'
 import { switching } from './offers'
@@ -10,7 +10,7 @@ import { whenComes } from './words'
 
 export function UsedUp({ app, rec }: { app: App; rec: Rec }) {
   const { state, acts } = app
-  const short = rec.mine ? state.accounts.shorts.find(({ left, sessions }) => left <= 0 && sessions.some(({ id }) => keyOfOwn(rec.ownerId, id) === rec.key)) : undefined
+  const short = rec.mine ? state.accounts.shorts.find(({ left, sessions }) => left <= 0 && sessions.some(({ id }) => recordHere(state, rec.ownerId, id)?.key === rec.key)) : undefined
   if (!short) return null
   const [pass, other] = [passing(app, rec), switching(app, short, '换个账号接着做')]
   return html`

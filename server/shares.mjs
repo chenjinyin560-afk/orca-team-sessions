@@ -64,7 +64,7 @@ export function createShares({ store, live, holders, tell, tellOf, limit = SHARE
     if (!isAsked()) throw new Refusal(409, 'not_asked', '已经不需要共享这个会话了')
     const about = {
       ...aboutFrom({ ...body, hostId: call.channel.slice('host:'.length), sourceId: call.params.sessionId }),
-      state: oneOf(body.state, STATES, 'state'), envMissing: Boolean(body.envMissing), inChat: Boolean(body.inChat), behind
+      state: oneOf(body.state, STATES, 'state'), envMissing: Boolean(body.envMissing), inChat: Boolean(body.inChat), isRenamed: body.isRenamed === true, behind
     }
     if (items.length === 0) throw new Refusal(409, 'empty', '这个会话还没有内容')
     requireTaken(about.sourceId) // that can have been turned off since it was asked for

@@ -92,6 +92,10 @@ export function createBotActs({ get, set, ask, openLink, clock, tell, panel, isS
     const made = await press('new', { do: 'new' })
     if (made?.id) await show(made.id)
   }
+  /** Whether it was this person who agreed to it in Feishu. If not, they show it now who they are. */
+  async function sayWhoPressed(id: string, isMe: boolean): Promise<void> {
+    if (await press(`maker ${id}`, { do: 'maker', bot: id, isMe }) && !isMe) await signIn(id)
+  }
   /** Another link for making it, or for allowing it what it lacks. */
   const askLink = (id: string) => press(`link ${id}`, { do: 'link', bot: id })
   /** `bot`: whose secret is replaced; without one, it becomes a new bot. @returns why not; '' when it is done */
@@ -167,8 +171,14 @@ export function createBotActs({ get, set, ask, openLink, clock, tell, panel, isS
 
   // ----- who this person is there -----
 
-  const signIn = (bot: string) => press('sign in', { do: 'signIn', bot })
-  const stopSignIn = () => press('sign in', { do: 'stopSignIn' })
+  function signIn(bot: string): Promise<Done | null> {
+    set(({ declined }) => ({ declined: declined.filter((one) => one !== bot) }))
+    return press('sign in', { do: 'signIn', bot })
+  }
+  function stopSignIn(bot: string): Promise<Done | null> {
+    set(({ declined }) => ({ declined: [...declined, bot] }))
+    return press('sign in', { do: 'stopSignIn' })
+  }
   /** For whoever is only known to the bots: who is signed in to 飞书项目 ends both there. */
   async function signOut(): Promise<void> {
     if (await press('sign in', { do: 'signOut' })) tell('ok', '退出了飞书。')
@@ -179,7 +189,7 @@ export function createBotActs({ get, set, ask, openLink, clock, tell, panel, isS
   }
 
   return {
-    readAll, readTodo, readOne, readChoices, readAnew, hear, show, open, make, askLink, keepSecret, remove, change, tie, untie, likeThis, takeBack, look, decide, again, later, leave, wrongDone, answerBack, signIn, stopSignIn, signOut,
+    readAll, readTodo, readOne, readChoices, readAnew, hear, show, open, make, sayWhoPressed, askLink, keepSecret, remove, change, tie, untie, likeThis, takeBack, look, decide, again, later, leave, wrongDone, answerBack, signIn, stopSignIn, signOut,
     /** Unfolds a row, and folds it away again. */
     toggleRow(id: string) {
       set(({ row }) => ({ row: row === id ? '' : id, isFine: false }))

@@ -57,8 +57,8 @@ export function answerBots(parts: Parts & Telling): BotsAtWork {
       else void team.link.call('DELETE', `${AT}/me`).catch((error: Error) => orca.log(`没能让机器人忘掉这个人：${error.message}`))
     },
     calls: {
-      'feishu.bot.askOrcaBot': ({ bot, chat, title, text }) => orcaBots.ask({ bot: String(bot), chat: chat ? String(chat) : null, title: String(title), text: String(text) }),
-      'feishu.bot.begin': ({ title, text }) => beginning.begin({ title: String(title), text: String(text) }),
+      'feishu.bot.askOrcaBot': ({ bot, chat, title, text }, _, claim) => orcaBots.ask({ bot: String(bot), chat: chat ? String(chat) : null, title: String(title), text: String(text) }, claim),
+      'feishu.bot.begin': ({ title, text }, _, claim) => beginning.begin({ title: String(title), text: String(text) }, claim),
       'feishu.bot.canApprove': ({ hostId, sessionId }) => approving.canApprove(String(hostId), String(sessionId)),
       'feishu.bot.approve': ({ hostId, sessionId, code, yes }) => approving.approve({ hostId: String(hostId), sessionId: String(sessionId), code: String(code ?? ''), yes: yes === true })
     }
@@ -93,6 +93,7 @@ function askedFor(act: Exclude<Act, { do: 'tie' | 'decide' | 'again' }>): Asked 
   switch (act.do) {
     case 'new': return ['POST', '/new']
     case 'existing': return ['POST', '/existing', { appId: act.appId, secret: act.secret }]
+    case 'maker': return ['POST', `/one/${id(act.bot)}/maker`, { isMe: act.isMe }]
     case 'link': return ['POST', `/one/${id(act.bot)}/link`]
     case 'remove': return ['DELETE', `/one/${id(act.bot)}`]
     case 'secret': return ['PUT', `/one/${id(act.bot)}/secret`, { appId: act.appId, secret: act.secret }]

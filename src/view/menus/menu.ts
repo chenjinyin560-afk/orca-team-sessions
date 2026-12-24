@@ -71,7 +71,7 @@ export function Menus({ app }: { app: App }) {
     // Where the panel is narrow, the open session lies over the list.
     if (entry.goesTo === 'list' && areListsHidden()) acts.closeSession()
     if (entry.goesTo !== 'box') return
-    const box = document.querySelector<HTMLTextAreaElement>('.msg')
+    const box = document.querySelector<HTMLTextAreaElement>('.foot > .msg')
     box?.focus()
     box?.setSelectionRange(box.value.length, box.value.length)
   }

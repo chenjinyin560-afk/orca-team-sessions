@@ -1,12 +1,13 @@
 /**
  * The one card of 账号: signed in to Feishu, somebody reads and changes defects as themselves, and the bots know who they
- * are. Agreeing once is for both. The bots find them by the address that Feishu has of them; only where that does not work
- * they agree once more, to the app of that bot.
+ * are. The bots find them by the address that Feishu has of them. Where that does not work, which is so with all addresses
+ * of Feishu's own mail, they agree once more, to the app of a bot: the square for that comes by itself in the same place,
+ * and says that one step is left, not that something went wrong.
  */
 import type { BotBrief, WhyUnknown } from '../../feishu/bot/protocol'
 import type { Account } from '../../feishu/project/protocol'
 import type { App } from '../acts'
-import { html, useState, type Child } from '../lib/preact-htm.mjs'
+import { html, useEffect, useState, type Child } from '../lib/preact-htm.mjs'
 import { atTime } from '../logic/time'
 import { Avatar } from '../parts/avatar'
 import { NotRead } from '../parts/reading'
@@ -30,6 +31,8 @@ export function AccountCard({ app, project, bots, isOnward = true }: { app: App;
   const ready = all?.bots.filter(isReady) ?? []
   const [knowing, others] = [ready.filter(({ knowsMe }) => knowsMe), ready.filter(({ knowsMe }) => !knowsMe)]
   const isIn = value?.is === 'in'
+  // Of several bots, the first one goes on by itself, their own before those of others; the rest is there to be pressed.
+  const next = isIn && knowing.length === 0 ? others.find(({ by }) => by.id === app.state.status.value?.me?.id) ?? others[0] : undefined
   const isScanning = value?.is === 'asked' || value?.is === 'getting' || Boolean(all?.signIn)
   const items = (): MenuItem[] => [
     ...(isIn ? [{ label: '换一个账号', act: () => void project.acts.signIn() }, { isLine: true as const }] : []),
@@ -45,7 +48,7 @@ export function AccountCard({ app, project, bots, isOnward = true }: { app: App;
         ? failure ? html`<${NotRead} what="登录状态" failure=${failure} reading=${reading} retry=${() => project.acts.readAccount(true)} />` : html`<div class="muted small mt8" role="status">正在看有没有登录……</div>`
         : html`
           ${value.is === 'in' && html`<${SignedIn} account=${value} isKnown=${knowing.length > 0} now=${app.state.now} />`}
-          ${bots && (isIn || all?.signIn) && !isLeaving && others.map((bot) => html`<${NotKnown} key=${bot.id} app=${app} bots=${bots} bot=${bot} isIn=${isIn} isOnly=${ready.length === 1} />`)}
+          ${bots && (isIn || all?.signIn) && !isLeaving && others.map((bot) => html`<${NotKnown} key=${bot.id} app=${app} bots=${bots} bot=${bot} isIn=${isIn} isOnly=${ready.length === 1} isNext=${bot === next} />`)}
           ${isLeaving ? html`<${Leaving} isIn=${isIn} onStay=${() => setLeaving(false)} onLeave=${() => {
               setLeaving(false)
               // Both end together: the worker tells the bots when the login of 飞书项目 has ended.
@@ -101,23 +104,30 @@ function ToSignIn({ app, account, project: { state, acts }, only, bots }: { app:
     <div class="tiny muted mt4">登录只在这台电脑上。团队服务器只拿到你的邮箱，用来让机器人认出你，不存下来。</div>`
 }
 
+/** With these nothing is wrong: the address was not enough, and agreeing once more is. */
+const ONE_MORE: WhyUnknown[] = ['notFound', 'notReached', 'scope']
 /** Why a bot does not know somebody who is signed in. Agreeing once more helps with all of them. */
 const WHY: Record<Exclude<WhyUnknown, ''>, (one: BotBrief) => string> = {
-  notFound: () => '飞书里没有填邮箱，或者和这里的对不上。',
-  notReached: () => '它在飞书里私聊不到你，可能这个应用没有开放给你。',
+  notFound: () => '按邮箱没有对上你，再扫一次就好。',
+  notReached: () => '它在飞书里还私聊不到你，再扫一次就好。',
   taken: ({ unknown }) => `你的飞书号已经连到 Orca 里的 ${unknown.by}。连错了的话，你自己同意一次，就换成你。`,
   refused: () => '那个飞书号的人说他不是你，断开了。',
-  scope: () => '它没有按邮箱找人的权限。',
+  scope: () => '它不能按邮箱找人，再扫一次就好。',
   away: () => '刚才连不上飞书，没有查成。'
 }
-function NotKnown({ app, bots: { state, acts }, bot, isIn, isOnly }: { app: App; bots: OfBots; bot: BotBrief; isIn: boolean; isOnly: boolean }) {
+/** `isNext`: what is left to be done after signing in, and so it begins without a press; not again once they called it off. */
+function NotKnown({ app, bots: { state, acts }, bot, isIn, isOnly, isNext }: { app: App; bots: OfBots; bot: BotBrief; isIn: boolean; isOnly: boolean; isNext: boolean }) {
   const asked = state.all.value?.signIn
   const { id, name, unknown: { why } } = bot
   const isBusy = state.doing.includes('sign in')
+  const isOneMore = ONE_MORE.includes(why)
+  const begins = isNext && !asked && isOneMore && !state.declined.includes(id)
+  useEffect(() => { if (begins) void acts.signIn(id) }, [begins])
+  const left = html`<b>还差一步：让机器人${isOnly ? '' : `「${name}」`}认得出你</b>`
   if (asked?.bot === id) {
-    return html`<${ScanToAgree} app=${app} link=${asked.link} until=${asked.until} state=${asked.state} isBusy=${isBusy} openLink=${(link: string) => void acts.open(link)} copied=${acts.copied} onAgain=${() => void acts.signIn(id)} onCancel=${() => void acts.stopSignIn()} />`
+    return html`${isIn && html`<div class="mt12">${left}<div class="small muted">看迭代和跟机器人说话，是飞书里的两个应用，各要你同意一次。</div></div>`}<${ScanToAgree} app=${app} link=${asked.link} until=${asked.until} state=${asked.state} isBusy=${isBusy} openLink=${(link: string) => void acts.open(link)} copied=${acts.copied} onAgain=${() => void acts.signIn(id)} onCancel=${() => void acts.stopSignIn(id)} />`
   }
   // It is found within a moment after signing in: until then there is nothing to do about it.
   if (!isIn || asked || why === '') return null
-  return html`<div class="note warn mt8"><b>机器人${isOnly ? '' : `「${name}」`}还认不出你。</b>${WHY[why](bot)}<div class="mt4"><button class="btn sm pri" disabled=${isBusy} onClick=${() => void acts.signIn(id)}>${isBusy ? '正在拿二维码…' : '再同意一次'}</button></div></div>`
+  return html`<div class=${`note mt8 ${isOneMore ? 'plain' : 'warn'}`}>${isOneMore ? html`${left}<div>${WHY[why](bot)}</div>` : html`<b>机器人${isOnly ? '' : `「${name}」`}还认不出你。</b>${WHY[why](bot)}`}<div class="mt4"><button class="btn sm pri" disabled=${isBusy} onClick=${() => void acts.signIn(id)}>${isBusy ? '正在拿二维码…' : '再同意一次'}</button></div></div>`
 }

@@ -34,7 +34,7 @@ export function SuggestionPage({ app, own, id }: { app: App; own: Mine; id: stri
 }
 
 /** Words alone can be put right before they are published; a program is published as it came, or not at all. */
-const isWords = ({ kind, files }: SuggestionInFull) => kind === 'skill' && files.every(({ runs, text, isCut }) => !runs && text !== null && !isCut)
+const isWords = ({ kind, files }: SuggestionInFull) => kind === 'skill' && files.every(({ path, runs, text, isCut }) => /\.(?:md|txt)$/i.test(path) && !runs && text !== null && !isCut)
 
 function InFull({ app, own: { state, acts }, one }: { app: App; own: Mine; one: SuggestionInFull }) {
   const { id, kind, title, by, at, why, note, about, before, changes, files, from, others } = one

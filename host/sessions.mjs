@@ -113,8 +113,12 @@ export function stateNow(sourceId, running, said) {
  */
 export const momentOf = (time, id) => Math.floor(time) + createHash('sha1').update(id).digest().readUInt16BE() % 4096 / 4096
 
-/** The newest sessions of an agent that people had, leaving out what programs ran on their own. */
-export const listSessions = async (kind, limit) => described(await newest([kind]), limit)
+/**
+ * The newest sessions of an agent that people had, leaving out what programs ran on their own. In this list and in the
+ * others here, `isWanted` says of each session whether it counts at all: as many as are asked for are found of those.
+ * @param {string} kind @param {number} limit @param {{ isWanted?: (session: { id: string, usedAt: number }) => boolean }} [how]
+ */
+export const listSessions = async (kind, limit, how) => described(await newest([kind]), limit, how)
 
 /** Whoever goes further and further back is told of the files as they were found this long ago at most. */
 const LATELY = 10_000
@@ -126,11 +130,11 @@ let last = null
  * their own are among them, and each says so. To look through thousands of files takes longer than to read those of one
  * batch, so it is done once for the batches that follow on each other; whoever begins anew is told of what there is now.
  */
-export async function listOlder(kinds, before, limit) {
+export async function listOlder(kinds, before, limit, how) {
   const now = performance.now() // no clock that somebody sets
   const goesOn = last !== null && last.kinds === kinds.join() && before < last.before && now - last.at < LATELY
   last = goesOn ? { ...last, before } : { kinds: kinds.join(), before, at: now, files: await newest(kinds) }
-  return described(last.files.filter(({ usedAt }) => usedAt < before), limit, { byPrograms: true })
+  return described(last.files.filter(({ usedAt }) => usedAt < before), limit, { ...how, byPrograms: true })
 }
 
 /**
@@ -139,7 +143,7 @@ export async function listOlder(kinds, before, limit) {
  * @param {string[]} kinds
  * @returns {Promise<{ sessions: object[], counted: Record<string, { unreadable: number, isLacking: boolean }> }>}
  */
-export async function listNewest(kinds, limit) {
+export async function listNewest(kinds, limit, how) {
   const all = await newest(Object.keys(READERS))
   const kindOf = ({ id }) => sourceOf(id).agent.kind
   const counted = {}
@@ -149,7 +153,7 @@ export async function listNewest(kinds, limit) {
     if (its.length > 0 || isLacking) counted[kind] = { unreadable: its.filter(({ isUnreadable }) => isUnreadable).length, isLacking }
   }
   last = { kinds: kinds.join(), before: Infinity, at: performance.now(), files: all.filter((file) => kinds.includes(kindOf(file))) }
-  return { sessions: await described(last.files, limit, { byPrograms: true }), counted }
+  return { sessions: await described(last.files, limit, { ...how, byPrograms: true }), counted }
 }
 
 /** The files of all sessions of these agents, the one that was used last first. What one is called can stand inside alone, and is known only once it was read: its place stays the same. */
@@ -159,12 +163,12 @@ async function newest(kinds) {
 }
 
 /** One session can be there twice, in the homes of two accounts. */
-async function described(files, limit, { byPrograms = false } = {}) {
+async function described(files, limit, { byPrograms = false, isWanted = (_session) => true } = {}) {
   const found = new Map()
   for (const file of files) {
     if (found.size === limit) break
     const session = await describeSession(file, { byPrograms }).catch(() => null) // one that cannot be read does not hide the others
-    if (session && (byPrograms || !session.byProgram) && !found.has(session.id)) found.set(session.id, { ...session, usedAt: file.usedAt })
+    if (session && (byPrograms || !session.byProgram) && !found.has(session.id) && isWanted({ id: session.id, usedAt: file.usedAt })) found.set(session.id, { ...session, usedAt: file.usedAt })
   }
   return [...found.values()]
 }

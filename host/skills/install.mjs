@@ -9,15 +9,15 @@
  * was installed from the team is taken away, whatever the server asks for.
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, lstatSync } from 'node:fs'
-import { chmod, cp, lstat, mkdir, readdir, realpath, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { chmod, lstat, mkdir, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import { setTimeout as sleep } from 'node:timers/promises'
 import { isInGit, leaveOut, letIn } from './git-exclude.mjs'
 import { ownFolder } from './notes.mjs'
 import { fingerprintOf, isInside, isSkillName, readPackage } from './package.mjs'
 import { placesFor } from './places.mjs'
+import { isThere, move, UndoLog } from './undo.mjs'
 
 /** @typedef {import('./notes.mjs').Installed} Installed */
 /** @typedef {import('./notes.mjs').How} How */
@@ -29,28 +29,6 @@ import { placesFor } from './places.mjs'
  * @typedef {{ state: 'free' | 'same' | 'ours' | 'changed' | 'other' | 'blocked', folders: string[], why: string, mark: string, goes: string[] }} Clash
  */
 
-/** Windows says for a moment that a folder is in use, whenever a scanner or an editor looks at it. */
-const WAITS = [50, 100, 200, 400, 800]
-const IN_USE = ['EPERM', 'EACCES', 'EBUSY']
-
-async function move(from, to) {
-  await mkdir(path.dirname(to), { recursive: true })
-  for (let tried = 0; ; tried++) {
-    try {
-      return await rename(from, to)
-    } catch (error) {
-      if (error.code === 'EXDEV') {
-        await cp(from, to, { recursive: true, verbatimSymlinks: true, errorOnExist: true, force: false })
-        return rm(from, { recursive: true, force: true })
-      }
-      if (process.platform !== 'win32' || !IN_USE.includes(error.code) || tried === WAITS.length) throw error
-      await sleep(WAITS[tried])
-    }
-  }
-}
-
-/** Also a link that leads to nothing from where it lies now. */
-const isThere = (at) => lstatSync(at, { throwIfNoEntry: false }) !== undefined
 /** The folder itself, whatever links lead there; '' where there is none. */
 const realOf = (folder) => realpath(folder).catch(() => '')
 
@@ -90,6 +68,7 @@ export class SkillInstaller {
   #env
   #home
   #platform
+  #undo
 
   /** @param {{ notes: import('./notes.mjs').SkillNotes, env?: NodeJS.ProcessEnv, home?: string, platform?: NodeJS.Platform }} given */
   constructor({ notes, env = process.env, home = homedir(), platform = process.platform }) {
@@ -97,6 +76,29 @@ export class SkillInstaller {
     this.#env = env
     this.#home = home
     this.#platform = platform
+    this.#undo = new UndoLog(path.join(ownFolder(home), 'unfinished.json'), () => this.#kept('replaced', 'unfinished'))
+  }
+
+  /** Takes back what was begun and never finished, as when the computer went off in the middle of it. */
+  async recover() {
+    if (this.#undo.isOpen()) await this.#change(async () => {})
+  }
+
+  /**
+   * Every change to folders goes by this: all of it is done and stands in the notes, or nothing of it is.
+   * @template T
+   * @param {(notes: import('./notes.mjs').Notes) => Promise<T>} work
+   * @returns {Promise<T>}
+   */
+  #change(work) {
+    const id = randomUUID()
+    return this.#notes.change(async (notes) => {
+      await this.#undo.settle(notes.lastChange)
+      this.#undo.begin(id)
+      const result = await work(notes)
+      notes.lastChange = id
+      return result
+    }, { saved: () => this.#undo.end(), failed: () => this.#undo.takeBack() })
   }
 
   /** @param {How} how @param {string} name */
@@ -146,7 +148,7 @@ export class SkillInstaller {
     if (clash.state === 'blocked') throw new ClashError(clash, clash.why)
     if (seen !== undefined && seen !== clash.mark && clash.state !== 'free' && clash.state !== 'same') throw new ClashError(clash, '你看的时候和现在不一样了，再看一眼')
     if (!replaces && (clash.state === 'changed' || clash.state === 'other')) throw new ClashError(clash, `你已经有一个叫 ${name} 的，内容不一样`)
-    return this.#notes.change(async (notes) => {
+    return this.#change(async (notes) => {
       const was = notes.installed.find((one) => one.name === name && isSameWhere(one.how.where, how.where)) ?? null
       const moved = this.#moving(notes, name, was)
       const puts = await this.#putAll(this.#places(how, name), files, fingerprint, moved)
@@ -174,7 +176,7 @@ export class SkillInstaller {
     let one = null
     return async (from) => {
       const to = this.#kept(why, name)
-      await move(from, to)
+      await this.#undo.move(from, to)
       if (!one) notes.moved = [...notes.moved, one = { at: Date.now(), name, was, parts: [] }].slice(-200)
       one.parts.push({ from, to })
       return to
@@ -190,9 +192,11 @@ export class SkillInstaller {
     return puts
   }
 
-  /** All of it is written beside its place first, and looked at once more: half a skill is never there. */
-  async #put(folder, files, fingerprint, putAway) {
+  /** All of it is written beside its place first, and looked at once more: half a skill is never there. `isNoted`: it can be taken back. */
+  async #put(folder, files, fingerprint, putAway, isNoted = true) {
     const beside = path.join(path.dirname(folder), `.${path.basename(folder)}.orca-team-${randomUUID().slice(0, 8)}`)
+    const comes = (at, work) => (isNoted ? this.#undo.put(at, work) : work())
+    await comes(beside, async () => {})
     try {
       for (const { path: name, data, mayRun } of files) {
         const at = path.join(beside, ...name.split('/'))
@@ -203,7 +207,7 @@ export class SkillInstaller {
       }
       if (fingerprintOf(await readPackage(beside)) !== fingerprint) throw new Error('写到电脑上的和共享的不一样，没有装。看看磁盘有没有满')
       if ((await whatIsAt(folder)).kind !== 'none') await putAway(folder)
-      await move(beside, folder)
+      await comes(folder, () => move(beside, folder))
     } finally {
       await rm(beside, { recursive: true, force: true }).catch(() => {})
     }
@@ -215,10 +219,10 @@ export class SkillInstaller {
     const canLink = !isCopy && this.#platform !== 'win32'
     if (there.kind === 'link' && there.real === await realOf(main) && canLink) return 'link'
     if (there.kind === 'folder' && there.mark === fingerprint) return 'copy'
-    if (there.kind === 'link' && (there.real === '' || there.real === await realOf(main))) await unlink(folder)
+    if (there.kind === 'link' && (there.real === '' || there.real === await realOf(main))) await this.#undo.unlink(folder)
     else if (there.kind !== 'none') await putAway(folder)
     await mkdir(path.dirname(folder), { recursive: true })
-    const isLinked = canLink && await realpath(path.dirname(folder)).then((parent) => symlink(path.relative(parent, main), folder, 'dir')).then(() => true, () => false)
+    const isLinked = canLink && await this.#undo.put(folder, async () => symlink(path.relative(await realpath(path.dirname(folder)), main), folder, 'dir')).then(() => true, () => false)
     if (isLinked) return 'link'
     await this.#put(folder, files, fingerprint, putAway)
     return 'copy'
@@ -230,8 +234,8 @@ export class SkillInstaller {
     for (const { folder, way } of [...puts].sort((one, other) => Number(one.way === 'original') - Number(other.way === 'original'))) {
       const there = await whatIsAt(folder)
       if (there.kind === 'none' || there.kind === 'file') continue
-      if (there.kind === 'link') await unlink(folder)
-      else if (way === 'copy' && there.mark === fingerprint) await rm(folder, { recursive: true, force: true })
+      if (there.kind === 'link') await this.#undo.unlink(folder)
+      else if (way === 'copy' && there.mark === fingerprint) await this.#undo.move(folder, this.#kept('dropped', path.basename(folder)))
       else first = await putAway(folder)
     }
     return first
@@ -255,7 +259,7 @@ export class SkillInstaller {
    * @returns {Promise<{ to: string, was: Installed[] }>} `to`: where the last of it lies now
    */
   takeAway(which, why) {
-    return this.#notes.change(async (notes) => {
+    return this.#change(async (notes) => {
       const was = notes.installed.filter((one) => (which.key === undefined ? one.id === which.id : one.key === which.key))
       let to = ''
       for (const one of was) {
@@ -278,7 +282,7 @@ export class SkillInstaller {
     const other = await Promise.all(wanted.filter(({ folder }) => !was.puts.some((put) => put.folder === folder)).map(({ folder }) => whatIsAt(folder)))
     const inTheWay = other.find(({ kind, mark }) => kind !== 'none' && mark !== fingerprint)
     if (inTheWay) throw new Error(`${inTheWay.folder} 那里已经有一个同名的，没有动`)
-    return this.#notes.change(async (notes) => {
+    return this.#change(async (notes) => {
       const moved = this.#moving(notes, was.name, was)
       const puts = await this.#putAll(wanted, files, fingerprint, moved)
       const left = was.puts.filter(({ folder }) => !puts.some((put) => put.folder === folder))
@@ -292,12 +296,12 @@ export class SkillInstaller {
 
   /** Puts back what was replaced or taken away last under this name. What has its place by now is put away in turn. @returns {Promise<Installed | null>} */
   putBack(name) {
-    return this.#notes.change(async (notes) => {
+    return this.#change(async (notes) => {
       const last = notes.moved.filter((one) => one.name === name && one.parts.some(({ to }) => isThere(to))).at(-1)
       if (!last) throw new Error('没有找到原来那一份')
       for (const { from, to } of last.parts.filter((part) => isThere(part.to))) {
-        if (isThere(from)) await move(from, this.#kept('replaced', name))
-        await move(to, from)
+        if (isThere(from)) await this.#undo.move(from, this.#kept('replaced', name))
+        await this.#undo.move(to, from)
       }
       notes.moved = notes.moved.filter((one) => one !== last)
       const { was } = last
@@ -316,17 +320,18 @@ export class SkillInstaller {
     if (!isSkillName(name)) throw new Error('这个技能的名字不能用作文件夹')
     const folder = path.join(ownFolder(this.#home), 'once', randomUUID().slice(0, 8), name)
     await mkdir(path.dirname(folder), { recursive: true, mode: 0o700 })
-    await this.#put(folder, files, fingerprintOf(files), async () => {})
+    await this.#put(folder, files, fingerprintOf(files), async () => {}, false)
     return folder
   }
 
-  /** What was put aside for one session is gone after some days: long after that session has read it. */
+  /** What was put aside for one session is gone after some days: long after that session has read it. So is what was dropped, as it is here a second time. */
   async tidyAside(keptFor) {
-    const root = path.join(ownFolder(this.#home), 'once')
-    for (const name of await readdir(root).catch(() => [])) {
-      const at = path.join(root, name)
-      const info = await lstat(at).catch(() => null)
-      if (info?.isDirectory() && Date.now() - info.mtimeMs > keptFor) await rm(at, { recursive: true, force: true }).catch(() => {})
+    for (const root of ['once', 'dropped'].map((name) => path.join(ownFolder(this.#home), name))) {
+      for (const name of await readdir(root).catch(() => [])) {
+        const at = path.join(root, name)
+        const info = await lstat(at).catch(() => null)
+        if (info?.isDirectory() && Date.now() - info.mtimeMs > keptFor) await rm(at, { recursive: true, force: true }).catch(() => {})
+      }
     }
   }
 }

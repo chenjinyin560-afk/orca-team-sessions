@@ -5,6 +5,8 @@ import { isNew } from './answerers.mjs'
 import { readOnlyWay } from './rules.mjs'
 import { headWords, short } from './words.mjs'
 
+/** In the place of what says which session it is, for whoever may not open it. */
+const HIDDEN = { key: '', title: '', project: '', isHidden: true }
 /** So many of the last questions are shown of one bot. */
 const MOST_ASKS = 60
 const [MOST_ANSWER, MOST_CHOICES] = [240, 40]
@@ -53,7 +55,7 @@ export function createBotListing({ store, records, rules, answerers, people, cho
     const asks = records.asksOf(bot.id, MOST_ASKS).map((ask) => ({ ask, place: records.place(ask.placeId) })).filter(({ ask, place }) => rules.maySee(user, ask, place, bot))
     const chosen = ['ask', 'no'].includes(bot.others) ? null : answerers.find(bot.others)
     return {
-      ...about(user, bot), isOwnApp: bot.isOwnApp, tellsOff: bot.tellsOff, others: chosen ? briefOf(user, chosen) : bot.others === 'no' ? 'no' : 'ask', setup: setupFor(user, bot), makersLink: bot.appId && rules.mayLookAfter(user, bot) ? api.makersPage(bot.appId) : null,
+      ...about(user, bot), isOwnApp: bot.isOwnApp, tellsOff: bot.tellsOff, others: chosen ? { ...briefOf(user, chosen), ...(!seenBy(user, chosen, false) && HIDDEN) } : bot.others === 'no' ? 'no' : 'ask', setup: setupFor(user, bot), makersLink: bot.appId && rules.mayLookAfter(user, bot) ? api.makersPage(bot.appId) : null,
       groups: places.filter(({ kind }) => kind === 'group'), people: places.filter(({ kind }) => kind === 'own'),
       waiting: asks.filter(({ ask }) => ask.how === 'no').map(({ ask, place }) => ({ ...askFor(user, ask, place), may: rules.mayDecide(user, ask), whom: nameOf(ask.ownerId) })),
       log: asks.filter(({ ask }) => !['no', 'held'].includes(ask.how)).map(({ ask, place }) => askFor(user, ask, place))
@@ -65,19 +67,22 @@ export function createBotListing({ store, records, rules, answerers, people, cho
     if (!rules.mayLookAfter(user, bot)) return bot.setup && { step: bot.setup }
     const missing = JSON.parse(bot.lacks ?? '[]')
     const link = bots.linkOf(bot.id)
-    if (!bot.setup && missing.length === 0 && !link) return null
+    const pressed = bot.madeBy === user.id ? people.whoPressed(bot) : null
+    if (!bot.setup && missing.length === 0 && !link && !pressed) return null
     return {
-      step: bot.setup, link: link ?? null, lacks: SCOPES.filter(([scope]) => missing.includes(scope)).map(([, without]) => without),
+      step: bot.setup, link: link ?? null, pressed, lacks: SCOPES.filter(([scope]) => missing.includes(scope)).map(([, without]) => without),
       ...(bot.appId && { adminLink: api.adminPage(bot.appId), scopesLink: api.makersPage(bot.appId, 'auth'), byHand: bot.isOwnApp && bot.setup ? BY_HAND.map(([part, what]) => ({ what, link: api.makersPage(bot.appId, part) })) : [] })
     }
   }
 
   function placeFor(user, place, bot) {
     const answerer = answerers.find(place.sessionId, { title: place.sessionTitle, ownerId: place.tiedBy })
+    const isSeen = seenBy(user, answerer, place.kind === 'group') !== null
     const { id, kind, name, people: count, isExternal, reply, style, head, color, hands, strangers, chatId, userId } = place
     return {
-      id, kind, name, people: count, isExternal, reply, style, head, color, hands, strangers, link: kind === 'group' && chatId ? api.groupChat(chatId) : null, may: rules.mayChange(user, place, bot),
-      isTold: kind === 'group' && toldIn().some(({ chat }) => chat === chatId), by: place.tiedBy && nameOf(place.tiedBy), answerer: answerer && briefOf(user, answerer), headNow: headWords(head, answerer ?? { owner: user.name, title: '会话名', project: '项目', agent: 'AI' }),
+      id, kind, name, people: count, isExternal, reply, style, head, color, hands, strangers, link: kind === 'group' && chatId ? api.groupChat(chatId) : null, may: rules.mayChange(user, place, bot), mayHands: rules.mayGiveHands(user, place),
+      isTold: kind === 'group' && toldIn().some(({ chat }) => chat === chatId), by: place.tiedBy && nameOf(place.tiedBy), answerer: answerer && { ...briefOf(user, answerer), ...(!isSeen && HIDDEN) },
+      headNow: headWords(head, isSeen ? answerer : { owner: user.name, title: '会话名', project: '项目', agent: 'AI' }),
       ...(kind === 'own' && { who: userId ? { id: userId, name: nameOf(userId), isMe: userId === user.id } : { id: null, name: records.person(bot.id, place.openId)?.name || name || '飞书里的同事', isMe: false } })
     }
   }
@@ -93,12 +98,17 @@ export function createBotListing({ store, records, rules, answerers, people, cho
     }
   }
 
+  /** @returns {import('./answerers.mjs').Answerer | null} null also where this person is not to know which one it is */
+  function seenBy(user, answerer, isInGroup) {
+    return answerer && rules.maySeeAnswerer(user, answerer, isInGroup) ? answerer : null
+  }
+
   function askFor(user, ask, place) {
-    const session = ask.sessionId ? answerers.find(ask.sessionId, { title: ask.sessionTitle, ownerId: ask.ownerId }) : null
+    const session = seenBy(user, ask.sessionId && answerers.find(ask.sessionId, { title: ask.sessionTitle, ownerId: ask.ownerId }), place?.kind === 'group')
     return {
       id: ask.id, at: ask.at, where: place ? (place.kind === 'group' ? place.name : '私聊') : '已经不在的地方', isGroup: place?.kind === 'group', who: { id: ask.userId, name: ask.name }, words: ask.words, how: ask.how, why: ask.why,
       answer: ask.answer && short(ask.answer, MOST_ANSWER), ticket: ask.ticketNo && { no: ask.ticketNo, link: ask.ticketLink }, wrong: ask.wrong && { by: ask.wrongBy, words: ask.wrong, isMine: ask.toId === user.id && !ask.wrongDone },
-      answerer: session && { key: session.key, title: session.title, owner: session.owner, isMine: session.ownerId === user.id, isSession: session.kind === 'session' }, isMine: ask.ownerId === user.id
+      answerer: session && { key: session.key, title: session.title, owner: session.owner, isMine: session.ownerId === user.id, isSession: session.kind === 'session' }, isMine: ask.ownerId === user.id, mayBegin: place?.kind !== 'group' || place.hands
     }
   }
 
@@ -113,7 +123,7 @@ export function createBotListing({ store, records, rules, answerers, people, cho
   /** Every group in which something can be answered, for the page of a session: whether it answers there, or could. */
   function groupsFor(user) {
     return records.bots().filter(({ setup }) => !setup || ['group', 'answer'].includes(setup)).flatMap((bot) => records.placesOf(bot.id).filter(({ kind, isExternal }) => kind === 'group' && !isExternal).map((place) => {
-      const answerer = answerers.find(place.sessionId, { title: place.sessionTitle, ownerId: place.tiedBy })
+      const answerer = seenBy(user, answerers.find(place.sessionId, { title: place.sessionTitle, ownerId: place.tiedBy }), true)
       return { id: place.id, name: place.name, bot: { id: bot.id, name: bot.name }, may: rules.mayChange(user, place, bot), by: answerer && { key: answerer.key, title: answerer.title, owner: answerer.owner, isMine: answerer.ownerId === user.id } }
     }))
   }

@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import { isOrcasOwn, ownFiles, projectFiles, serverIn } from './agent-files.mjs'
+import { isOrcasOwn, markOfServer, ownFiles, projectFiles, serverIn } from './agent-files.mjs'
 import { readSettings, under } from './edit.mjs'
 
 /** @typedef {import('./card.mjs').McpServer} McpServer */
@@ -17,7 +17,7 @@ import { readSettings, under } from './edit.mjs'
  */
 
 /** @param {{ name: string, server: McpServer }} one */
-const keyOf = ({ name, server }) => createHash('sha256').update(JSON.stringify([name, 'url' in server ? [server.url, Object.entries(server.headers).sort()] : [server.command, server.args, Object.entries(server.env).sort()]])).digest('hex').slice(0, 16)
+const keyOf = ({ name, server }) => createHash('sha256').update(`${name} ${markOfServer(server)}`).digest('hex').slice(0, 16)
 
 /** What a file says, by the time and size that it had then: Claude Code's is large, and is asked for with every look. */
 const read = new Map()

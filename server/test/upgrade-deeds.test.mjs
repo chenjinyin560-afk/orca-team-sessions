@@ -121,6 +121,8 @@ test('the update adds tables and leaves those of the released server as they are
     if (mayGrow.includes(name)) assert.ok(updated[name].startsWith(before), name)
     else assert.equal(updated[name], before, `${name}: the released server writes its rows without naming the columns`)
   }
-  assert.deepEqual(Object.keys(updated).filter((name) => !(name in released)).sort(), ['continued', 'deeds', 'features_off', 'host_programs', 'keepers_grants', 'logins', 'session_content'], 'what this server added; the released one knows nothing of these')
+  /** Each block has tables of its own, which are called after it: how many those are is its own affair, see server/blocks.mjs. */
+  const isOfBlock = (name) => /^(circle|feishu|knowledge|queue|skill)_|^(inbox|my_computers|skills)$/.test(name)
+  assert.deepEqual(Object.keys(updated).filter((name) => !(name in released) && !isOfBlock(name)).sort(), ['continued', 'deeds', 'features_off', 'host_programs', 'keepers_grants', 'logins', 'session_content'], 'what this server added; the released one knows nothing of these')
   await onReleased(people, async () => assert.equal((await people[0].call('GET', '/api/me')).name, '安', 'and that one still runs on it'))
 })

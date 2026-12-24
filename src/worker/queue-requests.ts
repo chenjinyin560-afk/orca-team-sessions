@@ -21,7 +21,7 @@ export function answerQueues({ orca, team }: Parts): void {
 }
 
 /** The server answers this at once, or not at all. */
-const CLAIM_LIMIT = 10_000
+export const CLAIM_LIMIT = 10_000
 
 /** @returns whether it was a question about queues */
 export const isAboutQueues = (method: string): boolean => method === 'queue.follow' || method === 'queue.act'

@@ -10,6 +10,7 @@ import { handOver } from '../hand-over'
 import { fromDetails, isOnlyListed, isCalled, sessionIdOf, withoutServer, withRecords, type Rec } from '../logic/records'
 import { beforeSaving, requestOf, sharingOf, stopped, stopRequest, type ShareForm, type Target } from '../logic/share-form'
 import type { LastCopy } from '../logic/take-over-form'
+import { unsharedIn } from '../../unshared'
 import { pageIn } from '../shell/pages'
 import type { Notice, Read, State, Store } from '../store'
 
@@ -188,7 +189,7 @@ export function createDialogActs({ store: { get, set }, asker, clock, tell, begi
     set(({ showing }) => ({ showing: showing.filter((one) => one !== key) }))
     if (answer.ok) {
       // On another computer nobody knows for a while that it is open: asked again, Orca might open it a second time.
-      const isHere = !own || own.hostId === get().computers.value?.find(({ place }) => place === 'local')?.hostId
+      const isHere = !own || unsharedIn(rec.ownId ?? '')?.hostId === null || own.hostId === get().computers.value?.find(({ place }) => place === 'local')?.hostId
       if (isHere) void handOver(clock, ask)
       return answer.value
     }

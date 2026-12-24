@@ -45,11 +45,12 @@ export function PlaceRow({ place, ...given }: Given & { place: Place | null }) {
   const isOpen = at !== null && state.row === id
   const isBusy = state.doing.includes(`tie ${id}`)
   const may = place?.may ?? true
-  const bare = place?.isExternal ? '有公司外面的人，先不能接' : place?.isTold ? '只说迭代的变化' : '还没有接会话'
+  const isUnclear = isGroup && place!.isExternal === null
+  const bare = place?.isExternal ? '有公司外面的人，先不能接' : isUnclear ? '正在问飞书，群里有没有公司外面的人' : place?.isTold ? '只说迭代的变化' : '还没有接会话'
   /** The one that this person most likely means. */
   const usual = isMine || isGroup ? state.choices.value?.sessions.find((one) => one.isMine && !(isGroup && one.answersIn)) : undefined
   const items = () => itemsFor(given, place)
-  const isPressable = may && !place?.isExternal
+  const isPressable = may && !place?.isExternal && !isUnclear
   const face = isGroup ? html`<span class="tool big"><${Group} /></span>` : html`<${Avatar} id=${isMine ? me.id : place!.who!.id ?? place!.id} name=${isMine ? me.name : nameOf(place!)} />`
   return html`
     <div class=${`item feishu-place ${isOpen ? 'cur' : ''} ${at ? '' : 'plain'}`} ...${at ? { ...pressed(() => acts.toggleRow(id)), 'aria-expanded': isOpen } : {}}>
@@ -57,7 +58,7 @@ export function PlaceRow({ place, ...given }: Given & { place: Place | null }) {
       <div class="col grow">
         <div class="row gap6"><span class="t cut grow">${place ? nameOf(place) : '我的私聊'}</span>${at && html`<span class="tiny muted noshrink">${REPLIES[place!.reply].name}</span>`}</div>
         ${at ? html`<div class="row gap4 small"><${AnswererMark} one=${at} /><span class="cut" title=${at.title}>${at.kind === 'new' ? at.title : whose(at)}</span><span class="muted noshrink">${stateWords(at)}</span></div>`
-          : html`<div class=${`small ${place?.isTold ? 'muted' : 'warnfg'}`}>${bare}</div>`}
+          : html`<div class=${`small ${place?.isTold || isUnclear ? 'muted' : 'warnfg'}`}>${bare}</div>`}
       </div>
       ${at ? html`<span class=${`muted mid feishu-turn ${isOpen ? 'on' : ''}`}><${Chevron} /></span>`
         : isPressable && html`<span class="feishu-split mid">
@@ -87,21 +88,21 @@ function Unfolded({ place, ...given }: Given & { place: Place }) {
     <div class="feishu-opened">
       <div class="row gap6"><span class="small muted noshrink">谁来答</span>
         <div class="grow">${may ? html`<${MenuButton} label="换一个来答" look="feishu-pull" side="left" disabled=${state.doing.includes(`tie ${place.id}`)} items=${() => itemsFor(given, place)}><span class="t cut">${at.kind === 'new' ? at.title : whose(at, 16)}</span><${Down} /><//>` : html`<span class="t">${whose(at, 16)}</span>`}</div>
-        ${go ? html`<button class="btn sm" onClick=${() => void acts.open(go)}>去飞书看</button>` : !isGroup && !isMine && at.kind === 'session' && html`<button class="btn sm" onClick=${() => acts.openSession(at.key)}>看他问了什么</button>`}
+        ${go ? html`<button class="btn sm" onClick=${() => void acts.open(go)}>去飞书看</button>` : !isGroup && !isMine && at.kind === 'session' && !at.isHidden && html`<button class="btn sm" onClick=${() => acts.openSession(at.key)}>看他问了什么</button>`}
       </div>
       ${!may ? html`<div class="small muted mt8">${place.who?.id && !isMine ? `${place.who.name} 自己在面板里改。` : `${by ?? at.owner} 接的，只有他和管理员能改。`}</div>` : html`
         <div class="lbl">怎么回</div>
         <div class="feishu-pics two" role="radiogroup" aria-label="怎么回">${(['thread', 'quote'] as const).map((one) => html`
           <${Pictured} key=${one} isOn=${reply === one} name=${REPLIES[one].name} about=${isGroup ? REPLIES[one].about : REPLIES[one].inOwn} disabled=${isBusy} onPick=${() => put({ reply: one })}><${Exchange} of=${bot} isGroup=${isGroup} reply=${one} /><//>`)}</div>
         ${isGroup && at.kind === 'session' && html`
-          <div class="row gap6 mt12"><div class="col grow"><span class="small">群里能叫它动手</span><span class="tiny muted">${place.hands ? (at.isMine ? `能叫的：${lets.join('、')}` : `能叫的：${at.owner} 让他发话的人`) : at.onlyAnswers === 'asked' ? '现在只回答：每一句后面都叮嘱它别动代码，这种 AI 关不掉工具，不敢保证' : '现在只回答，不动代码'}</span></div>
-            <${Toggle} on=${place.hands} label="群里能叫它动手" isBusy=${isBusy} onChange=${(hands: boolean) => put({ hands })} /></div>`}
+          <div class="row gap6 mt12"><div class="col grow"><span class="small">群里能叫它动手</span><span class="tiny muted">${place.hands ? (at.isMine ? `能叫的：${lets.join('、')}` : `能叫的：${at.owner} 让他发话的人`) : `${at.onlyAnswers === 'asked' ? '现在只回答：每一句后面都叮嘱它别动代码，这种 AI 关不掉工具，不敢保证' : '现在只回答，不动代码'}${place.mayHands ? '' : `。要开的话，只有 ${at.owner} 能开`}`}</span></div>
+            ${(place.mayHands || place.hands) && html`<${Toggle} on=${place.hands} label="群里能叫它动手" isBusy=${isBusy} onChange=${(hands: boolean) => put({ hands })} />`}</div>`}
         ${isGroup && html`
           <div class="row gap6 mt8"><div class="col grow"><span class="small">${at.isMine ? '你' : ` ${at.owner} `}没同意过的人来问，先问${at.isMine ? '你' : '他'}</span><span class="tiny muted">认得出的人问单子到哪了、能不能测，直接照单子答，不用问${at.isMine ? '你' : '他'}</span></div>
             <${Toggle} on=${place.strangers} label="没同意过的人先问主人" isBusy=${isBusy} onChange=${(strangers: boolean) => put({ strangers })} /></div>`}
         <button class="fold mt12" aria-expanded=${state.isFine} onClick=${acts.toggleFine}><span class="tri">${state.isFine ? '▾' : '▸'}</span>细调：样式、消息头</button>
         ${state.isFine && html`<${Fine} key=${place.id} ...${given} place=${place} isBusy=${isBusy} />`}`}
-      ${!isGroup && !isMine && html`<div class="small muted mt12">他在飞书里只看得到自己的。会话是同一个：你和能看它的人都看得到他问了什么；接到同一个会话的人，AI 会记得彼此说过的话。</div>`}
+      ${!isGroup && !isMine && !at.isHidden && html`<div class="small muted mt12">他在飞书里只看得到自己的。会话是同一个：你和能看它的人都看得到他问了什么；接到同一个会话的人，AI 会记得彼此说过的话。</div>`}
     </div>`
 }
 

@@ -3,8 +3,10 @@
  * is from; and it is remembered which session got what. It is kept in Orca's storage, on this computer alone: it can have
  * the words of colleagues in it, and goes with the login.
  */
+import { createHash } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import { agentOf, isBotRun } from '../agents'
-import type { Along, Changed, Goes, Handing, Hands, Into, Place, Prepare, Ready, Sent, Start } from '../hand-to-session'
+import { seenOf, type Along, type Changed, type Goes, type Handing, type Hands, type Into, type Place, type Prepare, type Ready, type Seen, type Sent, type Start } from '../hand-to-session'
 import { asJson, changing, reading } from '../worker/answers'
 import type { Parts } from '../worker/parts'
 import { Delivery, type Delivered } from './deliver'
@@ -99,7 +101,7 @@ export class HandToSession implements Hands {
     // What takes a moment is behind it: this is as it is now. What is sent by itself leaves alone what this person has in
     // the box, and what is on its way, or there, is that: what is said about the same after it is another one.
     const before = send ? undefined : this.#kept.ready.find((one) => one.about === what.about && !isUnderWay(one))
-    const unique = along.filter(({ kind, id }, at) => along.findIndex((one) => one.kind === kind && one.id === id) === at)
+    const unique = along.filter(({ kind, id }, at) => along.findIndex((one) => one.kind === kind && one.id === id) === at).map((one) => ({ ...one, version: versionOf(one) }))
     const ready: Ready = { ...what, id: before?.id ?? newId(), at: Date.now(), along: unique, goes, state: 'ready', ...(before?.isChanged && { words: before.words, isChanged: true }) }
     this.#put(ready)
     if (!send) await this.#requireKept() // whoever hands it over may forget it now
@@ -135,15 +137,17 @@ export class HandToSession implements Hands {
 
   /**
    * This person pressed: it is on its way, which can take a minute, as an agent is started for it. What becomes of it is
-   * in the box, also that it is there, until the panel has told them. Two panels can show the same: whoever presses
-   * second gets what became of the first, and so does one that shows something older than there is (`seen`).
+   * in the box, also that it is there, until the panel has told them. What goes is what they had before them, with the words
+   * as they stand there: where it goes, or what goes along, can have been changed meanwhile by whoever handed over more
+   * about the same, or in another panel. Then nothing goes, and they get what there is now (`seen`); so does whoever presses second.
    */
-  async send(id: string, { seen, ...changed }: Changed & { seen?: Ready['state'] }): Promise<Ready> {
+  async send(id: string, { seen, ...changed }: Changed & { seen?: Seen }): Promise<Ready> {
     await this.#read
-    if (seen && this.#at(id).state !== seen) return this.#at(id)
+    const isSeen = () => !seen || isDeepStrictEqual(asJson(seenOf(this.#at(id))), seen)
+    if (!isSeen()) return this.#at(id)
     await this.#change(id, changed)
     const ready = this.#at(id)
-    if (!isUnderWay(ready) && (!seen || ready.state === seen)) void this.#send(ready, false) // says at once that it is
+    if (!isUnderWay(ready) && isSeen()) void this.#send(ready, false) // says at once that it is
     return this.#at(id)
   }
 
@@ -268,6 +272,9 @@ export class HandToSession implements Hands {
     this.#tell()
   }
 }
+
+/** Of all that stands above the box for it, and that is in it. */
+const versionOf = ({ version: _, ...one }: Along): string => createHash('sha256').update(JSON.stringify(one)).digest('base64url').slice(0, 12)
 
 /** Nobody sends it once more. */
 const isUnderWay = ({ state }: Ready) => state === 'sending' || state === 'sent'

@@ -9,11 +9,11 @@ export type OnlyAnswers = 'tools' | 'sandbox' | 'asked'
 
 /**
  * Who answers somewhere: a session, somebody's Orca Bot, or a session that is begun with the first question. `isAway`: its
- * computer is not connected. Only for its owner: `lets`, whom it answers without asking, by name; `isForTeam`, whether all of the team can open it.
+ * computer is not connected. `isHidden`: this person may not open that session, and is not told which one it is. Only for its owner: `lets`, whom it answers without asking, by name; `isForTeam`, whether all of the team can open it.
  */
 export type Answerer = {
   key: string; kind: 'session' | 'bot' | 'new'; title: string; owner: string; ownerId: string; project: string; isMine: boolean; agent: Agent; state: SessionState | null; isAway: boolean; onlyAnswers: OnlyAnswers
-  lets?: string[]; isForTeam?: boolean
+  lets?: string[]; isForTeam?: boolean; isHidden?: true
 }
 /** One that this person can choose. `answersIn`: the group where it answers already. `isLocal`: it is on this computer only, and is shared when it is chosen. */
 export type Choice = Answerer & { answersIn?: { id: string; name: string } | null; isLocal?: true }
@@ -24,17 +24,17 @@ export type Choices = { sessions: Choice[]; bots: OrcaBot[] | null; whyNoBots: s
 export type Who = { session: string } | { local: string } | { orcaBot: OrcaBot }
 
 export type Look = { reply: Reply; style: Style; head: string; color: Color }
-/** Where people speak with a bot. `isTold`: it is said there what changes in an iteration. `headNow`: what stands over its answers. `may`: whether this person can change it. `who`: only of a private chat; without an id, they are not in the team. */
+/** Where people speak with a bot. `isTold`: it is said there what changes in an iteration. `headNow`: what stands over its answers. `isExternal`: null as long as Feishu has not said it. `may`: whether this person can change it; `mayHands`: whether they can let it do something for whoever asks there. `who`: only of a private chat; without an id, they are not in the team. */
 export type Place = Look & {
-  id: string; kind: 'group' | 'own'; name: string; people: number; isExternal: boolean; hands: boolean; strangers: boolean; isTold: boolean; link: string | null; may: boolean; by: string | null
+  id: string; kind: 'group' | 'own'; name: string; people: number; isExternal: boolean | null; hands: boolean; strangers: boolean; isTold: boolean; link: string | null; may: boolean; mayHands: boolean; by: string | null
   answerer: Answerer | null; headNow: string; who?: { id: string | null; name: string; isMe: boolean }
 }
 
 export type BotState = { is: 'connecting' | 'online' | 'away' | 'stopped' | 'refused' | 'locked'; why: string }
 export type Step = 'confirm' | 'refused' | 'expired' | 'check' | 'admin' | 'hello' | 'group' | 'answer'
-/** What is still to be done until a bot is in use, and what it lacks. `link`: the page where somebody confirms it; `isForMore`: where they allow it what it lacks. */
+/** What is still to be done until a bot is in use, and what it lacks. `link`: the page where somebody confirms it; `isForMore`: where they allow it what it lacks. `pressed`: who has agreed to it in Feishu, as long as whoever made it has not said whether that was them; the name is '' where Feishu does not say it. Left out while it is still being looked up. */
 export type Setup = {
-  step: Step | null; link?: { link: string; until: number; isForMore: boolean } | null; lacks?: string[]; adminLink?: string; scopesLink?: string; byHand?: { what: string; link: string }[]
+  step: Step | null; link?: { link: string; until: number; isForMore: boolean } | null; pressed?: { name: string } | null; lacks?: string[]; adminLink?: string; scopesLink?: string; byHand?: { what: string; link: string }[]
 }
 /** Why a bot does not know a member, as `people.mjs` at the server has it. Empty: it was not tried yet. */
 export type WhyUnknown = '' | 'notFound' | 'notReached' | 'taken' | 'refused' | 'scope' | 'away'
@@ -42,11 +42,11 @@ export type WhyUnknown = '' | 'notFound' | 'notReached' | 'taken' | 'refused' | 
 export type BotBrief = { id: string; name: string; picture: string | null; by: Person; state: BotState; step: Step | null; lacking: number; may: boolean; knowsMe: boolean; unknown: { why: WhyUnknown; by: string }; chatLink: string | null; answers: number; bare: number; says: number }
 
 export type How = 'no' | 'held' | 'off' | 'later' | 'line' | 'stale' | 'sending' | 'going' | 'ok' | 'ticket' | 'unsent' | 'left' | 'unsure' | 'failed'
-/** One question, and what became of it. `isMine`: it is for this person to say what becomes of it. */
+/** One question, and what became of it. `isMine`: it is for this person to say what becomes of it. `mayBegin`: a new session could answer it there: not where it is only to answer. */
 export type Asked = {
   id: string; at: number; where: string; isGroup: boolean; who: { id: string | null; name: string }; words: string; how: How; why: string; answer: string | null
   ticket: { no: string; link: string | null } | null; wrong: { by: string; words: string; isMine: boolean } | null
-  answerer: { key: string; title: string; owner: string; isMine: boolean; isSession: boolean } | null; isMine: boolean
+  answerer: { key: string; title: string; owner: string; isMine: boolean; isSession: boolean } | null; isMine: boolean; mayBegin: boolean
 }
 /** One that waits for an owner's yes. `may`: this person is the one. */
 export type Waiting = Asked & { may: boolean; whom: string }
@@ -70,6 +70,8 @@ export type Act =
   | { do: 'new' }
   | { do: 'existing'; appId: string; secret: string }
   | { do: 'link' | 'remove'; bot: string }
+  /** Whether it was this person who agreed to it in Feishu. */
+  | { do: 'maker'; bot: string; isMe: boolean }
   | { do: 'secret'; bot: string; appId: string; secret: string }
   | { do: 'change'; bot: string; isOn?: boolean; tellsOff?: boolean; others?: string }
   | { do: 'look'; place: string } & Partial<Look & { hands: boolean; strangers: boolean }>

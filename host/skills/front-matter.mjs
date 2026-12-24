@@ -8,6 +8,38 @@ const NAMED = /^([A-Za-z][\w-]*):[ \t]*(.*)$/
 /** Claude Code runs what stands so when the skill is opened, without asking. */
 const RUNS_AT_ONCE = /(?:^|[^\w`])!`[^`\n]+`/m
 const MOST = 1_024
+/** What may stand at the head of a skill that is words alone: names for people, which no agent acts upon. */
+const FOR_PEOPLE = new Set(['name', 'description', 'license', 'version', 'author'])
+/** One name and its words on one line, written so that every reader of YAML takes them for just that: in quotes that end there, or without any sign that means something else. */
+const ONE_LINE = /^([a-z]+):(?: +(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|(?![\s"'&*!|>{}[\]%@`#,?:-])(?:(?!: |:$| #).)+))? *$/
+const OVER_LINES = /^([a-z]+): +[>|][+-]?[1-9]?[+-]? *$/
+/** Signs that end a line for some and not for others, and those that nobody sees. */
+const HIDDEN_ENDS = /\r(?!\n)|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u2028\u2029]/
+/** Anything like the ways in which agents run something when they open it, also where it might be none. */
+const MAY_RUN_AT_ONCE = /!`|!\{|^[ \t]*(?:`{3,}|~{3,})[ \t]*!/m
+
+/** The lines between the two of `---`, as they stand there; null where there is no such head at the very beginning. */
+export const headIn = (text) => FENCE.exec(text)?.[1] ?? null
+
+/**
+ * Whether the head of a SKILL.md only says what the skill is, so that no agent does anything by it. It is not asked what is
+ * in the way, but whether each line is one that is known: agents read more of YAML than this program does.
+ */
+export function isPlainHead(text) {
+  const inside = headIn(text)
+  if (inside === null || HIDDEN_ENDS.test(inside)) return false
+  const lines = inside.split(/\r?\n/)
+  for (let at = 0; at < lines.length; at++) {
+    if (lines[at].trim() === '') continue
+    const [, name] = ONE_LINE.exec(lines[at]) ?? OVER_LINES.exec(lines[at]) ?? []
+    if (!FOR_PEOPLE.has(name)) return false
+    if (OVER_LINES.test(lines[at])) while (at + 1 < lines.length && (lines[at + 1].startsWith(' ') || lines[at + 1].trim() === '')) at++
+  }
+  return true
+}
+
+/** Whether something under the head may be run as soon as an agent opens the file. */
+export const mayRunAtOnce = (text) => MAY_RUN_AT_ONCE.test(text.slice(FENCE.exec(text)?.[0].length ?? 0))
 
 /** @returns {{ head: Record<string, string>, body: string }} the words behind each name; of a list, all of them with commas between */
 function read(text) {

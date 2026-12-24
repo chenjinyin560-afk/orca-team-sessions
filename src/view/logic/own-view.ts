@@ -33,33 +33,54 @@ export const BATCH = 50
 
 type Known = Pick<State, 'computers' | 'mine' | 'own' | 'ownView' | 'records'>
 
+/** What came of it the last time, as long as nothing has changed that it comes from: one drawing asks for the same many times, and there can be thousands of sessions. */
+function remembered<R>(work: (state: Known) => R, from: (state: Known) => unknown[]): (state: Known) => R {
+  let last: { from: unknown[]; is: R } | null = null
+  return (state) => {
+    const now = from(state)
+    if (!last || now.some((one, nth) => one !== last!.from[nth])) last = { from: now, is: work(state) }
+    return last.is
+  }
+}
+/** A list says from the moment after its last one, hence the one. */
+const sinceEnd = (known: Rec[], since: number | null) => known.filter(({ updatedAt }) => updatedAt >= (since ?? 0) - 1)
+const whatIsKnown = ({ computers, mine, own, ownView, records }: Known): unknown[] => [computers.value, mine, own.older, own.end, ownView.place, records]
+
 /**
  * Whatever is known, the newest first. Of one computer that is all that it said. Of several, one can be known further back
  * than another: what is from before all of them are known waits until they are, as the list would leave some out in between.
  * What only Orca lists here, and a program on another computer has read, is the same session, as one in WSL: that row counts.
  */
-export function knownOwn(state: Known): Rec[] {
+export const knownOwn = remembered((state): Rec[] => {
   const listed = listedOf(state)
   const keys = new Set(listed.flatMap(({ place }) => keysOn(state, place)))
   const isReadThere = new Set([...keys].filter((key) => sharedKeyOf(key) !== key).map(sharedKeyOf))
   const known = [...keys].map((key) => state.records[key]).filter((rec) => rec && (rec.own || rec.ownId || !isReadThere.has(rec.key))).toSorted((a, b) => b.updatedAt - a.updatedAt)
   return listed.length > 1 ? sinceEnd(known, knownSince(state)) : known
-}
-
-/** A list says from the moment after its last one, hence the one. */
-const sinceEnd = (known: Rec[], since: number | null) => known.filter(({ updatedAt }) => updatedAt >= (since ?? 0) - 1)
+}, whatIsKnown)
 
 /**
  * Those that are known for good, as far back as every session is. Orca's list goes further back than the program's: of what
  * is there before, some are missing, and of the others it is not known yet whether they can be shared, or who had them.
  */
-export const knownForGood = (state: Known): Rec[] => sinceEnd(knownOwn(state), knownSince(state))
+export const knownForGood = remembered((state): Rec[] => sinceEnd(knownOwn(state), knownSince(state)), whatIsKnown)
 
 export const isNarrowed = ({ words, agents, project, workspace, at }: OwnView): boolean => agents.length > 0 || [words, project, workspace, at].some((one) => one !== '')
 
+/** The same for what was found among these. */
+const foundIn = new WeakMap<Rec[], { view: OwnView; found: Rec[] }>()
+
 /** Those of the known ones that this person looks for. */
-export function foundOwn(state: Known, known = knownOwn(state)): Rec[] {
-  const { words, agents, project, workspace, at } = state.ownView
+export function foundOwn({ ownView: view, ...state }: Known, known = knownOwn({ ownView: view, ...state })): Rec[] {
+  const before = foundIn.get(known)
+  if (before?.view === view) return before.found
+  const found = lookedFor(view, known)
+  foundIn.set(known, { view, found })
+  return found
+}
+
+function lookedFor(view: OwnView, known: Rec[]): Rec[] {
+  const { words, agents, project, workspace, at } = view
   const wanted = wordsIn(words.toLowerCase())
   return known.filter((rec) => {
     const said = [rec.title, rec.branch, rec.project, rec.workspace?.name, rec.agent.name].join('\n').toLowerCase()

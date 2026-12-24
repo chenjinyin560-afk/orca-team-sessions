@@ -1,6 +1,6 @@
 /** Who is in the team: joining, signing in again, and leaving. */
 import { Refusal, text } from './http.mjs'
-import { nameFrom } from './names.mjs'
+import { cleanName, nameFrom } from './names.mjs'
 
 const INVITE_LIFETIME = 7 * 86_400_000
 /** Whoever has this code becomes that person, and ends their other logins: it is passed on and used right away. */
@@ -24,12 +24,34 @@ const closedWords = (count, whom) => (count > 0 ? `。没有共享的 ${count} �
 /** @param {{ store: import('./store.mjs').Store, live: import('./live.mjs').Live, setupCode: string | null, tell: Function, noteDeed: Function, giveUp: (hostId: string) => void,
  *   hasPage: () => boolean }} server `hasPage`: whether there is a page now for whoever is invited, see `joining` */
 export function createMembers({ store, live, setupCode, tell, noteDeed, giveUp, hasPage }) {
-  return { join, invite, remove, handOver, promote, relogin }
+  return { whose, join, invite, remove, handOver, promote, relogin }
 
-  /** Only someone new needs a name; whoever signs in again keeps theirs. */
-  function join({ code: typed, name }) {
+  /**
+   * What a code is good for, without using it up: `new`, whoever has it is new in the team and needs a name; `known`, it is a
+   * login of the one with this `id` and `name`, who may be somebody else than has it here: they are asked before it is used.
+   * null: for nothing, or it is none of these, as the one that the first administrator has. `isNamed`: whether `name` is
+   * theirs, by the rule for names that holds here. That somebody hears all this tells them nothing new: with the same code
+   * they could sign in as that person.
+   */
+  function whose({ code: typed, name }) {
+    const code = text(typed, 'code')
+    const found = store.findCode('invite', code) ?? store.findCode('relogin', code)
+    if (!found) return { kind: null }
+    if (!found.userId) return { kind: 'new' }
+    const person = store.findUser(found.userId)
+    return { kind: 'known', id: person.id, name: person.name, isNamed: typeof name === 'string' && cleanName(name) === person.name }
+  }
+
+  /**
+   * Only someone new needs a name; whoever signs in again keeps theirs. `as`: whose login they have said that this is, by
+   * the id, or null for somebody new. Of anybody else's nothing is done then, and the code can still be used: what it ends
+   * is that person's. A plugin from before does not say it.
+   */
+  function join({ code: typed, name, as }) {
     const code = text(typed, 'code')
     if (setupCode && !store.hasUsers() && code === setupCode) return { token: store.addToken(store.addUser(nameFrom(name), true), 'app') }
+    const { kind, id = null, name: theirs } = whose({ code })
+    if (kind && as !== undefined && as !== id) throw new Refusal(409, 'not_theirs', kind === 'known' ? `这是 ${theirs} 的登录，不是刚才确认的那个人的，所以没有登录，这个码也没有用掉。重新贴一次` : '这个码是给新成员的，不是刚才确认的那个人的，所以没有用掉。重新贴一次')
     const again = store.useCode('relogin', code)
     if (again) return { token: signInAgain(store.findUser(again.userId)) }
     const invitation = store.findCode('invite', code)

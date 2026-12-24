@@ -47,7 +47,7 @@ export class Inbox {
         return { repeated: true, ...(waited && { queued: waited }) }
       }
       if (!this.#library.sharedIdOf(sessionId) && !(own && isUnshared)) throw new Error('这个会话没有共享')
-      const claim = async () => mustClaim && this.#claim(callId)
+      const claim = async (said) => mustClaim && this.#claim(callId, said)
       const queued = await this.#say(sessionId, { text, from, own }, claim).catch((error) => {
         if (own && error instanceof DeliveryError) error.message = error.toOwner
         throw error
@@ -76,10 +76,10 @@ export class Inbox {
     return say(claudeDirs(), sessionId, message, { lastPlace: this.#library.lastPlaceOf(sessionId), claim, chats, whereIs: this.#whereIs })
   }
 
-  /** From here on, the message's author is told that it may have arrived; before, that it did not. */
-  async #claim(callId) {
+  /** From here on, the message's author is told that it may have arrived; before, that it did not. @param {{ into: 'chat' | 'terminal', again?: true }} said see `say` */
+  async #claim(callId, said) {
     try {
-      await this.#link.call('POST', `/api/calls/${callId}/claim`, {}, { timeout: CLAIM_LIMIT })
+      await this.#link.call('POST', `/api/calls/${callId}/claim`, said, { timeout: CLAIM_LIMIT })
     } catch (error) {
       if (!isUnclear(error)) throw error
       throw new DeliveryError('not_claimed', '那台电脑和服务器的连接断了，这条没有送进去', error.message)

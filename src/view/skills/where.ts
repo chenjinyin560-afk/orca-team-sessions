@@ -68,7 +68,7 @@ function Chooser({ all, acts, kind, value, onPick, button, onGo, first, isMoving
       ${typeof where === 'string' && where !== 'once' && all.computers.length > 1 && html`
         <div class="small muted mt8">哪台电脑</div>
         <div class="row gap4 wrap mt4">
-          ${all.computers.map(({ place: at, name, isReady, why }) => html`<button key=${at} class=${`chip big ${value.computers.includes(at) ? 'on' : ''}`} aria-pressed=${value.computers.includes(at)} disabled=${!isReady} title=${why} onClick=${() => toggle(at)}>${name}</button>`)}
+          ${all.computers.map(({ place: at, name, isReady, why }) => html`<button key=${at} class=${`chip big ${value.computers.includes(at) ? 'on' : ''}`} aria-pressed=${value.computers.includes(at)} disabled=${!isReady && !value.computers.includes(at)} title=${why} onClick=${() => toggle(at)}>${name}</button>`)}
         </div>
         ${all.computers.some(({ isReady }) => !isReady) && html`<div class="tiny muted mt4">${all.computers.filter(({ isReady }) => !isReady).map(({ name, why }) => `${name}：${why}`).join('；')}</div>`}`}
       <div class="small mt8">${whatFollows(value, all, kind)}</div>

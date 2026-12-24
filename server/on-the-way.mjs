@@ -35,13 +35,13 @@ export function createOnTheWay({ write, isOn, rules, told, acts, fates, authors,
   }
 
   /**
-   * A message sets out.
+   * A message sets out. One of somebody who is not in the team counts as its owner's (`user.guestOf`), who has let them in, with their name on it.
    * @param {string} words cleaned already, as far as the server can
    * @param {string} messageId what its author's program calls it @param {import('./messenger.mjs').How} [how]
    */
   function enter(user, session, words, messageId, { isAgreed = false, became = () => {} } = {}) {
     const id = `${WAY}${randomUUID()}`
-    const way = { id, messageId, nr: ++last, sessionId: session.id, by: { id: user.id, name: user.name }, words, at: now(), step: 'way', card: null, isAgreed, became, before: new Set(told.get(session.id)?.cards.map((card) => card.id)), takenBack: null }
+    const way = { id, messageId, nr: ++last, sessionId: session.id, by: { id: user.guestOf ?? user.id, name: user.name }, words, at: now(), step: 'way', card: null, isAgreed, became, before: new Set(told.get(session.id)?.cards.map((card) => card.id)), takenBack: null }
     ways.set(id, way)
     told.announce(session.id)
     const to = (step) => {
@@ -77,17 +77,19 @@ export function createOnTheWay({ write, isOn, rules, told, acts, fates, authors,
   async function arrived(user, session, way, card, first) {
     way.card = card ?? null
     if (card === null) return null // it went straight in
-    if (card) authors.note(card, session.id, user.id, way)
+    if (card) authors.note(card, session.id, way.by.id, way)
     // A computer with an older program does not say whether it waits: then only who looks at the queue is told.
     if (!isOn() || (!card && told.get(session.id)?.kind !== 'chat')) return null
     const known = await told.follow(session)
     // Its computer put it there, and the owner's Orca cannot be asked: as far as anybody knows, it waits.
     if (known?.kind !== 'chat' || !known.isThere) return card ? { id: card, ...(first && { first: 'not', why: refusal('elsewhere').message }) } : null
-    const waits = known.cards.find(({ id }) => id === card) ?? (card ? await furtherBack(session, way) : known.cards.findLast(({ id, by, text }) => by?.id === user.id && text === way.words && !way.before.has(id)))
+    const waits = known.cards.find(({ id }) => id === card) ?? (card ? await furtherBack(session, way) : known.cards.findLast(({ id, by, text }) => by?.id === way.by.id && text === way.words && !way.before.has(id)))
     if (!waits) return null // the agent has it by now
     if (waits.isUnclear) return { id: card, ...(first && { first: 'not', why: '没查到它现在排在哪里' }) }
-    const { id } = waits
+    const { id, by } = waits
     if (!first) return { id }
+    // It had arrived before, and says something else by now.
+    if (by && by.id !== way.by.id) return { id, first: 'not', why: `${by.name} 已经把它改成了自己的话` }
     try {
       const { done } = await acts.carryOut(user, session, waits, { act: 'now', id })
       if (done === 'waits') return { id, first: 'not', why: '智能体这会儿收不了插进来的话，队伍又刚变过，没能排到最前' }

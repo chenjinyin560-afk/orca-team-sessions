@@ -182,7 +182,7 @@ test('removes what teams paste, and leaves what only looks like it', async () =>
     // Said without a colon or “是”, as people write in a chat.
     ['测试账号 test01 密码 Abc12345xyz', 'Abc12345'], ['密码改成 Abc12345xyz 了', 'Abc12345'], ['新口令设置为 horse-battery', 'horse'], ['the password is Abc12345xyz.', 'Abc12345'], ['user admin password Abc12345xyz', 'Abc12345'],
     ["sshpass -p 'Abc12345xyz' ssh deploy@192.0.2.193", 'Abc12345'], ['docker login -u ci -p Abc12345xyz registry.example.com', 'Abc12345'],
-    ['临时密钥 ASIAIOSFODNN7EXAMPLE', 'IOSFODNN7'], [`sk-or-v1-${'0123456789abcdef'.repeat(4)}`, '0123456789'], [['sk', 'live', '4eC39HqLyjWDarjtT1zdp7dc'].join('_'), '4eC39HqL']
+    [`临时密钥 ${'ASIA'}IOSFODNN7EXAMPLE`, 'IOSFODNN7'], [`sk-or-v1-${'0123456789abcdef'.repeat(4)}`, '0123456789'], [['sk', 'live', '4eC39HqLyjWDarjtT1zdp7dc'].join('_'), '4eC39HqL']
   ]) assert.ok(!clean(text).includes(secret), `${text} -> ${clean(text)}`)
   const call = { id: '1', blocks: [{ t: 'use', id: 'c', name: 'login', input: { username: 'admin', password: 'Abc12345', headers: [{ api_key: 'k3y-value' }], key: 'Enter', next_page: 'token' } }] }
   assert.deepEqual(cleaner.clean(call).item.blocks[0].input, { username: 'admin', password: '[REDACTED:password]', headers: [{ api_key: '[REDACTED:password]' }], key: 'Enter', next_page: 'token' })

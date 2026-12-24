@@ -10,10 +10,10 @@ import { Refusal } from './http.mjs'
 const TIMES = { ping: 20_000, pong: 25_000, call: 50_000, late: 10 * 60_000 }
 /**
  * Answers that end the asking: it was done, or may have been. `unsure`: the computer itself cannot tell;
- * `stopped`, `agent_off`: it may not be done now, whoever is asked;
+ * `stopped`, `look_again`, `agent_off`: it may not be done now, whoever is asked;
  * `not_ready`: opened, but it takes no messages yet; `not_shared` and `not_started`: nobody waits for it any more.
  */
-const DONE = ['timeout', 'unsure', 'not_ready', 'not_shared', 'not_started', 'stopped', 'agent_off']
+const DONE = ['timeout', 'unsure', 'not_ready', 'not_shared', 'not_started', 'stopped', 'look_again', 'agent_off']
 /** For the last words on a connection to get out. */
 const CLOSE_LIMIT = 2_000
 
@@ -113,7 +113,8 @@ export class Live {
 
   /**
    * The computer is about to do it. From now on nobody can say that it was not done, unless the computer does.
-   * @param {object} [said] what it says of that with which it is about to do something, for `mayStart`
+   * @param {object} [said] what it says of that with which it is about to do something, for `mayStart`. `again`: it has begun, and
+   *   asks once more before what cannot be undone. If it may not be done any more, it says itself how far it had come
    */
   claim(callId, said) {
     const call = this.#calls.get(callId)
@@ -121,7 +122,7 @@ export class Live {
     try {
       call.mayStart(said)
     } catch (error) {
-      this.answer(callId, { error })
+      if (!(said?.again && call.isClaimed)) this.answer(callId, { error })
       throw error
     }
     call.isClaimed = true

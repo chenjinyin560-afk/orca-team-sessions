@@ -1,8 +1,13 @@
 /**
- * Where people speak with a bot, and who answers there: a group has one, and so has the private chat of each person. A
- * session answers in one group at most: of two groups neither would know what the other one spoke about, and the agent
- * would mix them up. An Orca Bot may answer in several, as it has a chat of its own for each topic.
+ * Where people speak with a bot, and who answers there: a group has one, and so has the private chat of each person, and
+ * each topic can have another one. A session answers in one group at most: of two groups neither would know what the other
+ * one spoke about, and the agent would mix them up. An Orca Bot may answer in several, as it has a chat of its own for each
+ * topic.
+ *
+ * In a group everybody reads the answers. So who answers there is chosen, and anything is answered there, only while Feishu
+ * says that there is nobody of another company in it; what it said a while ago is asked again (`lookAgain`).
  */
+import { now } from '../../clock.mjs'
 import { Refusal } from '../../http.mjs'
 import { isNew } from './answerers.mjs'
 import { COLORS } from './cards.mjs'
@@ -14,8 +19,8 @@ const CHOICES = { reply: ['thread', 'quote'], style: ['plain', 'steps', 'stream'
 /** How it answers, as opposed to who does. */
 const LOOK = ['reply', 'style', 'head', 'color']
 const MAX_HEAD = 40
-/** Nobody answers there. */
-const cut = { sessionId: null, sessionTitle: null, sessionOwner: null, tiedBy: null, hands: false }
+/** For so long it holds who is in a group; where nobody asks anything, it is looked at more seldom; and Feishu is not asked faster than this. */
+const [FRESH, SELDOM, AT_ONCE] = [60_000, 10 * 60_000, 5_000]
 
 /**
  * @param {{ store: import('../../store.mjs').Store, records: ReturnType<typeof import('./records.mjs').createRecords>, rules: ReturnType<typeof import('./rules.mjs').createRules>, answerers: ReturnType<typeof import('./answerers.mjs').createAnswerers>,
@@ -23,7 +28,9 @@ const cut = { sessionId: null, sessionTitle: null, sessionOwner: null, tiedBy: n
  *   `say`: the bot says this in a place, by itself
  */
 export function createPlaces({ store, records, rules, answerers, tell, clientOf, say, noteDeed, log }) {
-  return { group, own, claim, refresh, removed, tie, untie, change, likeThis, answererAt, watch }
+  /** Group -> when Feishu was asked about it last, and the asking. */
+  const looks = new Map()
+  return { group, lookAgain, own, claim, refresh, removed, tie, untie, change, likeThis, answererAt, watch }
 
   // ----- where -----
 
@@ -35,15 +42,33 @@ export function createPlaces({ store, records, rules, answerers, tell, clientOf,
     const like = records.placesOf(bot.id).find(({ kind }) => kind === 'group')
     const look = like ? Object.fromEntries(LOOK.map((one) => [one, like[one]])) : { ...LOOKS.group, ...SAME }
     const place = records.addPlace({ botId: bot.id, kind: 'group', chatId, name, ...look })
-    void lookAt(place)
+    void lookAgain(place)
     return place
   }
 
-  /** What it is called now, how many read it, and whether there are people from elsewhere. */
+  /**
+   * What a group is called now, how many read it, and whether there are people of other companies: Feishu tells nobody when
+   * one comes. @param {object} place @param {number} [fresh] what was heard within this time holds
+   * @returns {Promise<object | undefined>} the place as it is now; undefined when the bot is not in it any more
+   */
+  async function lookAgain(place, fresh = FRESH) {
+    if (place.kind !== 'group') return records.place(place.id)
+    const { at = 0, going = null } = looks.get(place.id) ?? {}
+    if (going) await going
+    else if (now() - at >= (place.isExternal === null ? Math.min(AT_ONCE, fresh) : fresh)) {
+      const asking = lookAt(place)
+      looks.set(place.id, { at: now(), going: asking })
+      await asking.finally(() => looks.set(place.id, { at: now(), going: null }))
+    }
+    return records.place(place.id)
+  }
+
   async function lookAt({ id, botId, chatId }) {
-    const chat = await clientOf(botId)?.chat(chatId).catch((error) => log(`没能读到群的名字：${error.message}`))
+    const chat = await Promise.resolve(clientOf(botId)?.chat(chatId)).catch((error) => log(`没能读到群里有谁：${error.message}`))
     if (chat && !chat.isOpen) return removed(botId, chatId)
-    if (chat) records.changePlace(id, { name: chat.name, people: chat.people, isExternal: chat.isExternal })
+    if (chat) return void records.changePlace(id, { name: chat.name, people: chat.people, isExternal: chat.isExternal })
+    // What was so before may not be so any more: until Feishu says it again, nobody knows.
+    if (records.place(id)?.isExternal === false) records.changePlace(id, { isExternal: null })
   }
 
   /** Each time that a bot is connected: it may have been put into groups and out of others meanwhile. */
@@ -53,7 +78,7 @@ export function createPlaces({ store, records, rules, answerers, tell, clientOf,
     const there = new Set(chats.map(({ id }) => id))
     for (const { chatId, kind } of records.placesOf(bot.id)) if (kind === 'group' && !there.has(chatId)) removed(bot.id, chatId)
     for (const { id, name } of chats) group(bot, id, name)
-    for (const place of records.placesOf(bot.id)) if (place.kind === 'group') await lookAt(place)
+    for (const place of records.placesOf(bot.id)) if (place.kind === 'group') await lookAgain(place, 0)
   }
 
   /** The bot was put out of a group. Should it come back, somebody has to say again who answers there: other people may be in it by then. */
@@ -61,6 +86,7 @@ export function createPlaces({ store, records, rules, answerers, tell, clientOf,
     const place = records.group(botId, chatId)
     if (!place) return
     records.dropPlace(place.id)
+    looks.delete(place.id)
     const answerer = whoIsAt(place)
     if (answerer) tell([answerer.ownerId], 'notice', { text: `机器人被移出了飞书群「${place.name}」，你的「${answerer.title || '新会话'}」不再在那里答` })
   }
@@ -76,8 +102,9 @@ export function createPlaces({ store, records, rules, answerers, tell, clientOf,
   function claim(botId, openId, userId) {
     const [stranger, member] = [records.ownOfPerson(botId, openId), records.ownOfUser(botId, userId)]
     if (!stranger) return
-    if (member) records.dropPlace(stranger.id)
-    else records.changePlace(stranger.id, { userId, openId: null, sessionId: null, sessionTitle: null, sessionOwner: null, tiedBy: null })
+    if (member) return records.dropPlace(stranger.id)
+    records.untieAll(stranger.id)
+    records.changePlace(stranger.id, { userId, openId: null })
   }
 
   // ----- who answers -----
@@ -108,37 +135,44 @@ export function createPlaces({ store, records, rules, answerers, tell, clientOf,
    * @returns {() => void} takes it back, as long as nothing else was changed there
    */
   function tie(user, place, answerer, { hands = false } = {}) {
-    if (!rules.mayTie(user, answerer, place)) throw new Refusal(403, 'forbidden', place.kind === 'group' ? '只有会话的主人能把它接到群里' : '你不能往这个会话里发话，所以接不了')
-    if (place.isExternal) throw new Refusal(409, 'external', '这个群里有公司外面的人，先不能接：回答会给他们看到')
     const { key, title, owner, ownerId, session } = answerer
-    const elsewhere = place.kind === 'group' && session ? records.placesWith(key).filter((one) => one.kind === 'group' && one.id !== place.id) : []
-    const before = [place, ...elsewhere].map(({ id, sessionId, sessionTitle, sessionOwner, tiedBy, hands: did }) => [id, { sessionId, sessionTitle, sessionOwner, tiedBy, hands: did }])
+    const isGroup = place.kind === 'group'
+    if (!rules.mayTie(user, answerer, place)) throw new Refusal(403, 'forbidden', isGroup ? '只有会话的主人能把它接到群里' : '你不能往这个会话里发话，所以接不了')
+    if (isGroup) requireInside(place)
+    if (isGroup && isNew(key) && !hands) throw new Refusal(409, 'only_answers', SAYS.newCanAct)
+    const elsewhere = isGroup && session ? records.placesWith(key).filter((one) => one.kind === 'group' && one.id !== place.id) : []
+    const before = [place, ...elsewhere].map(({ id }) => [id, records.tieRow(id)])
     const access = session && { visibility: session.visibility, role: session.role, grants: store.grantsOf(key) }
-    const opens = Boolean(session) && (place.kind === 'group' ? session.visibility !== 'team' : !place.userId && session.visibility === 'private')
+    const opens = Boolean(session) && (isGroup ? session.visibility !== 'team' : !place.userId && session.visibility === 'private')
     records.together(() => {
-      for (const { id } of elsewhere) records.changePlace(id, cut)
+      for (const { id } of elsewhere) records.untie(id)
       // Of a session, `tiedBy` is who did it; of anything else, whose it is, which only its owner can do.
-      records.changePlace(place.id, { sessionId: key, sessionTitle: title, sessionOwner: owner, tiedBy: session ? user.id : ownerId, ...(place.kind === 'group' && { hands: Boolean(hands) }) })
+      records.tie(place.id, null, { sessionId: key, sessionTitle: title, sessionOwner: owner, tiedBy: session ? user.id : ownerId, hands: isGroup && Boolean(hands) })
       // Those who may write there keep that: the store takes them beside a session that is for the whole team, too.
-      if (opens) store.setAccess(key, place.kind === 'group' ? { visibility: 'team', role: 'view', grants: access.grants } : { visibility: 'people', role: 'view', grants: [] })
+      if (opens) store.setAccess(key, isGroup ? { visibility: 'team', role: 'view', grants: access.grants } : { visibility: 'people', role: 'view', grants: [] })
     })
-    if (place.kind === 'group') noteDeed(user, `把「${title || '新会话'}」接到了飞书群「${place.name}」，群里 ${place.people} 人看得到回答${hands ? '，也能叫它动手' : ''}`, [], session ?? undefined)
+    if (isGroup) noteDeed(user, `把「${title || '新会话'}」接到了飞书群「${place.name}」，群里 ${place.people} 人看得到回答${hands ? '，也能叫它动手' : ''}`, [], session ?? undefined)
     if (opens) tellOf(key)
     return () => {
       if (records.place(place.id)?.sessionId !== key) return
       records.together(() => {
-        for (const [id, was] of before) if (records.place(id)) records.changePlace(id, was)
+        for (const [id, was] of before) if (records.place(id)) records.putBack(id, was)
         if (opens && store.getSession(key)) store.setAccess(key, access)
       })
       if (opens) tellOf(key)
     }
   }
 
+  function requireInside({ isExternal }) {
+    if (isExternal) throw new Refusal(409, 'external', '这个群里有公司外面的人，先不能接：回答会给他们看到')
+    if (isExternal === null) throw new Refusal(502, 'unclear', '现在问不到飞书这个群里有没有公司外面的人，先不能接。过一会儿再试')
+  }
+
   function untie(place) {
-    const { sessionId, sessionTitle, sessionOwner, tiedBy, hands } = place
-    records.changePlace(place.id, cut)
+    const was = records.tieRow(place.id)
+    records.untie(place.id)
     return () => {
-      if (records.place(place.id)?.sessionId === null) records.changePlace(place.id, { sessionId, sessionTitle, sessionOwner, tiedBy, hands })
+      if (records.place(place.id)?.tieId === null) records.putBack(place.id, was)
     }
   }
 
@@ -158,16 +192,12 @@ export function createPlaces({ store, records, rules, answerers, tell, clientOf,
       part[name] = asked[name]
     }
     if (asked.head !== undefined) part.head = headFrom(asked.head)
-    if (place.kind === 'group') for (const name of ['hands', 'strangers']) if (asked[name] !== undefined) part[name] = Boolean(asked[name])
+    if (place.kind === 'group' && asked.strangers !== undefined) part.strangers = Boolean(asked.strangers)
+    if (place.kind === 'group' && asked.hands !== undefined) {
+      if (!asked.hands && isNew(place.sessionId ?? '')) throw new Refusal(409, 'only_answers', SAYS.newCanAct)
+      records.setHands(place.id, Boolean(asked.hands))
+    }
     return records.changePlace(place.id, part)
-  }
-
-  /** On one line, and nothing in it that calls somebody or leads somewhere. */
-  function headFrom(typed) {
-    const head = String(typed).replace(/[\x00-\x1f\x7f]/g, ' ').trim()
-    if ([...head].length > MAX_HEAD) throw new Refusal(400, 'bad_input', `消息头太长了，最多 ${MAX_HEAD} 个字`)
-    if (/@|https?:|<|\]\(/i.test(head)) throw new Refusal(400, 'bad_input', '消息头里不能放 @、链接和尖括号')
-    return head
   }
 
   /** All groups of the bot answer like this one from now on. @returns {() => void} takes it back */
@@ -182,12 +212,19 @@ export function createPlaces({ store, records, rules, answerers, tell, clientOf,
   /** Sessions that may not answer any more where they did: whoever is there hears it once, and nobody answers there then. */
   function watch() {
     for (const place of records.allPlaces()) {
+      if (place.kind === 'group' && (place.sessionId || place.isExternal === null)) void lookAgain(place, SELDOM)
       if (!place.sessionId || answererAt(place)) continue
-      records.changePlace(place.id, cut)
-      if (place.kind === 'group') {
-        void say(place, SAYS.ownerCutOff(place.sessionOwner, place.sessionTitle))
-        if (place.tiedBy) tell([place.tiedBy], 'notice', { text: `「${place.sessionTitle}」不再在飞书群「${place.name}」里答：它停止共享了，或者已经删掉` })
-      } else void say(place, SAYS.goneFor(place.sessionTitle))
+      records.untie(place.id)
+      void say(place, place.kind === 'group' ? SAYS.ownerCutOff(place.sessionOwner) : SAYS.goneFor(place.sessionTitle))
+      if (place.kind === 'group' && place.tiedBy) tell([place.tiedBy], 'notice', { text: `「${place.sessionTitle}」不再在飞书群「${place.name}」里答：它停止共享了，或者已经删掉` })
     }
   }
+}
+
+/** On one line, and nothing in it that calls somebody or leads somewhere. */
+function headFrom(typed) {
+  const head = String(typed).replace(/[\x00-\x1f\x7f]/g, ' ').trim()
+  if ([...head].length > MAX_HEAD) throw new Refusal(400, 'bad_input', `消息头太长了，最多 ${MAX_HEAD} 个字`)
+  if (/@|https?:|<|\]\(/i.test(head)) throw new Refusal(400, 'bad_input', '消息头里不能放 @、链接和尖括号')
+  return head
 }

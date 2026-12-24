@@ -10,8 +10,8 @@ import type { AgentList, ListedSession, OlderList, OwnSession, Session } from '.
 
 /** A session as the program on a computer lists it. `folder`: where it began; a program from before it gave its owner those that are not shared does not say that. `inChat`: it is open in one of Orca's chats, as far as that program knows. */
 export type FileSession = Omit<OwnSession, 'visibility'> & { folder?: string; inChat?: boolean }
-/** What the program on a computer says of the newest sessions there. `workspaces`: those of the Orca on that computer, if one runs there. The rest is as in `OwnList`. */
-export type FromProgram = { sessions: FileSession[]; agents: string[]; others: Record<string, AgentList>; workspaces?: Told[]; isOld?: true; allSince?: number }
+/** What the program on a computer says of the newest sessions there. `workspaces`: those of the Orca on that computer, if one runs there. `alsoHere`: what the server calls that very computer besides; a program that does not say it is one from before. The rest is as in `OwnList`. */
+export type FromProgram = { sessions: FileSession[]; agents: string[]; others: Record<string, AgentList>; workspaces?: Told[]; alsoHere?: string[]; isOld?: true; allSince?: number }
 /** What one says from before it read those of every agent. */
 export type FromBefore = Pick<FromProgram, 'sessions' | 'agents' | 'allSince'> & { codex: AgentList }
 /** A row, with the folder that the program told of. */
@@ -68,7 +68,7 @@ export function joined({ hostId, files, untold, shared, withSharing }: Known, li
  * What the program on a computer answers when it is asked for the sessions before a moment, and whose they can be. One from
  * before it could be asked that has no `older` in its answer, but the newest ones.
  */
-export type OlderFromProgram = { older?: FileSession[]; agents: string[]; workspaces?: Told[] }
+export type OlderFromProgram = { older?: FileSession[]; agents: string[]; workspaces?: Told[]; alsoHere?: string[] }
 
 /** The first `limit` of these, which are one batch. Two of the very same moment are not parted, as the next batch begins after the last moment of this one. */
 export function batchOf(sessions: ListedSession[], limit: number): OlderList {

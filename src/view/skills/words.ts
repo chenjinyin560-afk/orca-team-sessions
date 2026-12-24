@@ -5,8 +5,9 @@ import type { Choices, How, Kind, LocalSkill, OnComputer, Suggestion, TeamSkill 
 import type { Person } from '../../protocol'
 import { isServer, type Local, type Shared } from './state'
 
-/** Whoever does not program knows no MCP. Where Orca's own settings are meant, they are called what Orca calls them. */
-export const wordFor = (kind: Kind): string => (kind === 'mcp' ? '外部工具' : '技能')
+export const wordFor = (kind: Kind): string => (kind === 'mcp' ? 'MCP' : '技能')
+/** In the middle of a sentence, with the words that follow: a Latin word stands apart from Chinese ones. */
+export const wordIn = (kind: Kind, after = ''): string => (kind === 'mcp' ? ` MCP${after && ' '}${after}` : `技能${after}`)
 
 /** The one state that stands at the end of a row, and in which colour. */
 export function markOf(one: Local): { text: string; tone: string } | null {
@@ -47,14 +48,16 @@ export function hereMark(one: Shared): { text: string; tone: string } | null {
   return one.here === 'no' ? null : { text: isServer(one) ? '已添加' : '已安装', tone: 'ok' }
 }
 
-/** What somebody wants of the team with it. */
-export const suggestedWhat = ({ kind, against, isTeams, by }: Suggestion): string => (against > 0 ? `${wordFor(kind)}的新版` : isTeams ? '团队自带的技能' : by ? `新的${wordFor(kind)}` : '整理时提的技能')
+/** What somebody wants of the team with it, in the middle of a sentence; and at the beginning of one. */
+export const suggestedIn = ({ kind, against, isTeams, by }: Suggestion): string => (against > 0 ? wordIn(kind, '的新版') : isTeams ? '团队自带的技能' : by ? `新的${wordIn(kind)}` : '整理时提的技能')
+
+export const suggestedWhat = (one: Suggestion): string => suggestedIn(one).trimStart()
 
 /** What came from the team goes off this computer again, but for what everybody is to have. */
 export const canRemove = (one: Local, team: Shared[]): boolean => ['installed', 'update', 'edited', 'stopped'].includes(one.state) && one.group === 'team' && !team.some(({ id, needed }) => id === one.id && needed)
 
 /** Whether something of it runs by itself or on this computer, so that it is looked at before it is installed. */
-export const isToBeSeen = (one: TeamSkill): boolean => one.scripts.length > 0 || one.runsAtOnce || one.asksNothingFor !== ''
+export const isToBeSeen = (one: TeamSkill): boolean => !one.isWords
 
 // ----- for whom, and where -----
 

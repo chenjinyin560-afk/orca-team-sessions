@@ -30,7 +30,7 @@ export function Fold({ title, children }: { title: string; children?: Child }) {
 export const brief = (title: string, most = 14): string => inShort(title.split(/[：:]/)[0] || title, most)
 export const quoted = ({ kind, title }: Pick<Answerer, 'kind' | 'title'>, most = 14): string => (kind === 'new' ? '新开的会话' : `${kind === 'bot' ? ' Orca Bot' : ''}「${brief(title, most)}」`)
 /** Whose it is as well, where it is not this person's. */
-export const whose = (one: Answerer, most = 14): string => `${one.isMine ? '' : `${one.owner} 的`}${quoted(one, most)}`.trim()
+export const whose = (one: Answerer, most = 14): string => (one.isHidden ? `${one.owner} 自己的会话` : `${one.isMine ? '' : `${one.owner} 的`}${quoted(one, most)}`.trim())
 
 export function stateWords({ kind, state, isAway }: Answerer): string {
   if (kind === 'new') return ''
@@ -71,17 +71,19 @@ const waitingFor = (why: string): MenuItem => ({ label: '一个会话', why, act
 /**
  * The menu of those who can answer in a place. `isGroup`: only one's own, as everybody there reads it; else also those of
  * colleagues that this person may write into. `now`: who does. `at`: the place, so that the others are told to move there.
+ * `mayBegin`: whether a new session can be chosen, which nothing keeps from doing more than answering.
  */
-export function choiceItems({ choices, isReading, isGroup, now, at = '', pick }: { choices: Choices | null; isReading: boolean; isGroup: boolean; now: Answerer | null; at?: string; pick: (choosing: Choosing, one: Choice | null) => void }): MenuItem[] {
+export function choiceItems({ choices, isReading, isGroup, now, at = '', mayBegin = true, pick }: { choices: Choices | null; isReading: boolean; isGroup: boolean; now: Answerer | null; at?: string; mayBegin?: boolean; pick: (choosing: Choosing, one: Choice | null) => void }): MenuItem[] {
   const marked = (key: string) => (now?.key === key ? '✓ ' : '')
-  if (!choices) return [waitingFor(isReading ? '正在看你有哪些会话……' : '没能读到你有哪些会话，过一会儿再点'), LINE, { label: '新开一个', act: () => pick({ isNew: true }, null) }]
+  const begin: MenuItem[] = mayBegin ? [LINE, { label: '新开一个', act: () => pick({ isNew: true }, null) }] : []
+  if (!choices) return [waitingFor(isReading ? '正在看你有哪些会话……' : '没能读到你有哪些会话，过一会儿再点'), ...begin]
   const sessions = offered(choices.sessions).filter(({ isMine }) => isMine || !isGroup).map((one): MenuItem => {
     const moves = isGroup && one.answersIn && one.answersIn.id !== at ? `（从 ${one.answersIn.name} 搬过来）` : ''
     return { label: `${marked(one.key)}${one.isMine ? '' : `${one.owner} 的`}${brief(one.title)}${moves}`, act: () => pick({ session: one.key }, one) }
   })
   const bots: MenuItem[] = choices.bots === null ? [{ label: '我的 Orca Bot', why: choices.whyNoBots, act() {} }]
     : choices.bots.map(({ id, name }) => ({ label: `${marked(`orca-bot:${id}`)}我的 Orca Bot「${inShort(name, 14)}」`, act: () => pick({ orcaBot: id }, null) }))
-  return [...sessions, ...bots, ...(sessions.length + bots.length > 0 ? [LINE] : []), { label: '新开一个', act: () => pick({ isNew: true }, null) }]
+  return [...sessions, ...bots, ...(sessions.length + bots.length > 0 ? begin : begin.slice(1))]
 }
 
 /** How the worker is told of whom somebody chose; null: that one is not there any more. */

@@ -7,10 +7,14 @@ import type { GivenTurn } from './conversation'
 
 const timesOf = (step: Step): number[] => (step.kind === 'text' ? [step.at] : step.calls.map(({ at }) => at))
 
-/** The time of the newest thing in it; null where nothing was said. @param turns oldest first */
+/**
+ * The time of the newest thing in it; null where nothing was said. Not only that of the last turn: a session that goes on at
+ * another computer has the time of that one from then on, whose clock can be behind.
+ */
 export function newestIn(turns: GivenTurn[]): number | null {
-  const last = turns.at(-1)
-  return last ? Math.max(last.at, ...last.steps.flatMap(timesOf)) : null
+  let newest: number | null = null
+  for (const turn of turns) for (const at of [turn.at, ...turn.steps.flatMap(timesOf)]) if (newest === null || at > newest) newest = at
+  return newest
 }
 
 /** Where the line stands that says that what follows is new: over a turn, or within it, over what the agent answered. */

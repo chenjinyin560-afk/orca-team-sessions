@@ -4,14 +4,16 @@
  * what Orca does not carry over is not carried over here either: an entry that says more than which program or address it
  * is would be another server without that.
  */
+import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { claudeDirs } from '../files.mjs'
 
 /** @typedef {import('./card.mjs').McpServer} McpServer */
 /**
- * `under`: the names that lead to the servers in it. `dialect`: how one is written there.
- * @typedef {{ agent: string, file: string, format: 'json' | 'toml', dialect: 'json' | 'gemini' | 'pi' | 'opencode' | 'codex' | 'grok', under: string[], project?: string }} AgentFile
+ * `under`: the names that lead to the servers in it. `dialect`: how one is written there. `mark`: of what was put there from
+ * the team, so that nothing else that has its name by now is taken for it.
+ * @typedef {{ agent: string, file: string, format: 'json' | 'toml', dialect: 'json' | 'gemini' | 'pi' | 'opencode' | 'codex' | 'grok', under: string[], project?: string, mark?: string }} AgentFile
  */
 
 const file = (agent, at, dialect = 'json', under = ['mcpServers']) => ({ agent, file: at, format: /** @type {'json' | 'toml'} */ (dialect === 'codex' || dialect === 'grok' ? 'toml' : 'json'), dialect: /** @type {AgentFile['dialect']} */ (dialect), under })
@@ -88,6 +90,9 @@ export function serverIn(raw, dialect) {
   const isOldWay = type === 'sse' || (dialect === 'gemini' && raw.httpUrl === undefined && type !== 'http')
   return { server: { url, headers: headers ?? {} }, isOff, ...((odd || isOldWay || headers === null) && { odd: odd ?? (isOldWay ? '用的是旧的那种连接（SSE），Orca 接不了' : '请求头的写法读不懂') }) }
 }
+
+/** Another one as soon as anything is that it starts with, its keys as well. What an agent notes beside that, as which tools need no asking, does not count. @param {McpServer} server */
+export const markOfServer = (server) => createHash('sha256').update(JSON.stringify('url' in server ? [server.url, Object.entries(server.headers).sort()] : [server.command, server.args, Object.entries(server.env).sort()])).digest('hex').slice(0, 32)
 
 /** An entry that Orca itself keeps in such a file, to hand its own list to that agent. */
 export const isOrcasOwn = (server) => 'command' in server && (server.env.ORCA_USER_DATA_PATH !== undefined || [server.command, ...server.args].some((word, at, all) => /(?:^|[\\/])orca(?:-[a-z]+)?(?:\.(?:cmd|exe))?$/i.test(word) && all[at + 1] === 'mcp'))

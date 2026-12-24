@@ -136,7 +136,7 @@ function writeSession(home: string, cwd: string, words: string, sessionId = SESS
 async function rejoinThrough(proxy: { server: string }): Promise<void> {
   const { code } = await worker.request('team.invite', { self: true })
   await worker.request('team.leave')
-  await worker.request('team.join', { server: proxy.server, name: '', code })
+  await worker.request('team.join', { server: proxy.server, name: '安', code })
 }
 
 /** Another login of 安's, as in an Orca on another computer. */
@@ -281,7 +281,7 @@ test('someone who was removed while Orca was closed hears it later; one whose lo
     return status.me === null && status.problem ? status : null
   })).problem, REMOVED)
 
-  await worker.request('team.join', { server, name: '', code: await relogin() })
+  await worker.request('team.join', { server, name: '安', code: await relogin() })
   await until(async () => (await worker.request('team.status')).online)
   await new ServerLink({ server, token: '' }).call('POST', '/api/join', { name: '', code: await relogin() }) // on another computer
   await until(async () => (await worker.request('team.status')).me === null)
@@ -306,7 +306,7 @@ test('someone who is removed brings nothing more, and goes on where they were on
   assert.equal(await said(), 1)
 
   const { code } = await bob.call('POST', `/api/users/${me.id}/relogin`)
-  const back = await worker.request('team.join', { server, name: '', code })
+  const back = await worker.request('team.join', { server, name: '安', code })
   assert.deepEqual([back.me, back.problem], [{ ...me, isAdmin: false }, ''])
   await until(async () => (await here()).online)
   assert.equal((await here()).hostId, before.hostId, 'the same computer')
@@ -683,7 +683,7 @@ test('on a computer that Orca reaches over SSH, Codex’s sessions are listed by
 test('says how sharing went although the answer was lost on the way', async () => {
   const proxy = await startProxy(server)
   await worker.request('team.leave')
-  await worker.request('team.join', { server: proxy.server, name: '乙', code: (await bob.call('POST', '/api/invites', { self: true })).code })
+  await worker.request('team.join', { server: proxy.server, name: '博', code: (await bob.call('POST', '/api/invites', { self: true })).code })
   await until(async () => (await here()).online)
   try {
     const isCall = (url: string) => /\/api\/hosts\/[^/]+\/call$/.test(url)
@@ -1182,7 +1182,7 @@ test('hands a colleague’s session to another agent: Orca starts it with a prom
   host.respond('agents.list', atWork)
   const { state, result } = await goOn(id, {})
   const prompt = promptGiven()
-  assert.deepEqual([state, result], ['done', { warnings: [], opened: 'terminal', handedOff: { agent: CODEX, began: 'yes' } }], 'nobody needs the prompt any more')
+  assert.deepEqual([state, result], ['done', { warnings: [], opened: 'terminal', place: { terminalId: 'launched', workspaceId: 'here' }, handedOff: { agent: CODEX, began: 'yes' } }], 'nobody needs the prompt any more; where it runs is said for whoever has to find out which session that is')
   assert.deepEqual([calls('agent.launch'), calls('terminal.focus'), calls('agent.resume')], [[{ workspaceId: 'here', agent: 'codex', prompt }], [{ terminalId: 'launched' }], []])
   assert.deepEqual(calls('agents.list'), [{ workspaceId: 'here' }])
   assert.match(prompt, /\nIt was the session of a colleague, .*\n```text\nOwner: 博\nOriginal agent: Claude\nSession: 博的\nProject: web\n```\n/)
@@ -1202,7 +1202,11 @@ test('hands a colleague’s session to another agent: Orca starts it with a prom
   await goOn(own, { gets: 'full' })
   assert.match(promptGiven(), /\nIt was my own session:\n[^]*\nIt ran in this very workspace, so its files are here as they were left\.\n[^]*\nRead the complete saved chat record from this path before continuing:\n/)
   assert.deepEqual((await goOn(own, { agent: CLAUDE, gets: 'latest' })).result?.handedOff?.agent, CLAUDE)
-  assert.deepEqual([calls('agent.launch').length, calls('agent.resume'), (await goOn(own, { agent: CLAUDE, gets: 'exact' })).result, calls('agent.resume').length], [4, [], { warnings: [] }, 1], 'an exact copy is resumed, as before')
+  assert.deepEqual([calls('agent.launch').length, calls('agent.resume')], [4, []])
+  const { result: exact } = await goOn(own, { agent: CLAUDE, gets: 'exact' })
+  const [{ sessionId }] = calls('agent.resume') as { sessionId: string }[]
+  const place = { session: { workspaceId: 'here', agent: 'claude', sessionId }, hostId: (await here()).hostId }
+  assert.deepEqual([exact, calls('agent.resume').length], [{ warnings: [], opened: 'terminal', place }, 1], 'an exact copy is resumed, as before; which one it is, whoever has something to say to it has to know')
 })
 
 test('only where one’s own session goes on in the folder where it was is its agent told that nothing is missing there', async () => {
@@ -1705,7 +1709,7 @@ test('an Orca and a colleague who connects from another one do not share a syste
   await until(async () => (await worker.request('team.status')).online && (await here()).online)
   await worker.request('team.leave')
   assert.match(await connectAsBob(), /已经连上/)
-  await worker.request('team.join', { server, name: '', code })
+  await worker.request('team.join', { server, name: '安', code })
   const { me, problem } = await until(async () => {
     const status = await worker.request('team.status')
     return status.problem ? status : null
@@ -1730,7 +1734,7 @@ test('who joins without connecting this computer sees what colleagues share, bri
   const { code } = await worker.request('team.invite', { self: true })
   await worker.request('team.leave')
   const known = store.hostsOf(myId).length
-  assert.equal((await worker.request('team.join', { server, name: '', code, connect: false })).connects, false)
+  assert.equal((await worker.request('team.join', { server, name: '安', code, connect: false })).connects, false)
   await until(async () => (await worker.request('team.status')).online)
   assert.deepEqual((await worker.request('sessions.list', {})).map((session) => session.id), [id])
   await new Promise((resolve) => setTimeout(resolve, 600)) // long enough for a computer to say that it is there

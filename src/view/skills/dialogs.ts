@@ -59,12 +59,14 @@ export function Install({ app, own, about }: Given) {
   if (!one) return html`<${NotThere} app=${app} />`
   const blocked = isOnce ? [] : look?.clashes.filter(({ clash }) => clash.state === 'blocked') ?? []
   const runs = look?.files.filter((file) => file.runs) ?? []
+  // What is more than words, and no program that anybody would know as one: all of it is there to be read.
+  const isOdd = Boolean(look?.runs) && runs.length === 0
   const doing = state.doing[id]
   const cannot = !look || Boolean(doing) || blocked.length > 0
   const go = async (as = '') => {
     if (isOnce) {
       app.acts.closeDialog()
-      return acts.useNow({ kind: 'skill', id, once: true }, one)
+      return acts.useNow({ kind: 'skill', id, once: one.fingerprint }, one)
     }
     if (await acts.install(one, { how, ...(as ? { as } : { ...(isClash && { replaces: true }), seen: look ? seenOf(look) : undefined }) })) app.acts.closeDialog()
   }
@@ -82,6 +84,7 @@ export function Install({ app, own, about }: Given) {
           <div class="small">换掉：用 ${one.owner} 的，你那份存到旁边，找得回来。</div>
           ${other && html`<div class="small">两个都留：${one.owner} 的叫 ${other}。</div>`}</div>`}
       ${!isOnce && look?.others.map(({ text }, nth) => html`<div key=${nth} class="note plain mt8">${text}</div>`)}
+      ${isOdd && html`<div class="note warn mt8">装以前看一眼：${look!.runs}。</div><div class="mt4"><${FileList} files=${look!.files} /></div>`}
       ${(runs.length > 0 || one.runsAtOnce || one.asksNothingFor) && html`
         <div class="mt8">装上以后，AI 会直接在你的电脑上运行${runs.length > 0 ? `这 ${runs.length} 个` : '它写的命令'}，不再问你：</div>
         ${runs.length > 0 && html`<div class="mt4"><${FileList} files=${runs} /></div>`}

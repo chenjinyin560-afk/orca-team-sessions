@@ -2,7 +2,7 @@
 import { cleanTextAgain } from '../host/clean.mjs'
 import { oneOf, readable, Refusal } from './http.mjs'
 import { refusal } from './queue-rules.mjs'
-import { MOST_WORDS } from './told-queues.mjs'
+import { MOST_WORDS, versionOf } from './told-queues.mjs'
 
 /** What somebody has to be allowed to do for it: whoever changes a message holds it meanwhile. */
 const neededFor = (act) => (['hold', 'renew', 'release'].includes(act) ? 'edit' : act)
@@ -19,7 +19,8 @@ export function createQueueActs({ write, rules, told, marks, fates, authors, isS
 
   /**
    * Does something with a message that waits, or has a queue that is paused go on.
-   * @param {{ act: string, id?: string, before?: string, after?: string, text?: string, seen?: string, editId?: string }} asked
+   * @param {{ act: string, id?: string, version?: string, before?: string, after?: string, text?: string, seen?: string, editId?: string }} asked `version`: which
+   *   words of it stood on the screen where 立即发送 was pressed; a program from before does not say
    */
   async function act(user, session, asked) {
     const what = oneOf(asked.act, ACTS, 'act')
@@ -34,6 +35,7 @@ export function createQueueActs({ write, rules, told, marks, fates, authors, isS
     const needed = neededFor(what)
     if (!rules.mayDo(user, session, card).includes(needed)) throw needed === 'edit' && card.cleaned ? refusal('cleaned') : needed === 'edit' && card.isAgreed && card.by?.id === user.id ? refusal('agreed') : new Refusal(403, 'forbidden', rules.isOwner(user, session) ? '此消息无法编辑' : '只能动你自己写的消息')
     if (!rules.mayDo(user, session, card, isStopped(session.id)).includes(needed)) throw refusal('stopped')
+    if (what === 'now' && asked.version && asked.version !== versionOf(card)) throw refusal('other_words')
     return carryOut(user, session, card, { act: what, id: card.id, ...forOrca(user, card, asked) })
   }
 
@@ -103,7 +105,7 @@ export function createQueueActs({ write, rules, told, marks, fates, authors, isS
     if (what === 'edit' && isOthers) {
       write(user, session, `改了排队里${whose}`)
       if (card.by) fates.settle(session, card.id, card.by.id, 'withdrawn', `${user.name} 改了它，现在算 ${user.name} 的话`)
-      authors.forget(card.id)
+      authors.rewritten(card.id, session.id, user.id) // after its author was told, with which it is forgotten
     }
     if (what === 'resume') write(user, session, '让暂停的排队继续')
     if (['hold', 'release', 'edit'].includes(what)) told.announce(session.id)

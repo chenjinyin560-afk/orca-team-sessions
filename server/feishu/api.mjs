@@ -67,6 +67,7 @@ export const SCOPES = [
   ['im:chat.members:read', '不知道群里说话的人叫什么'],
   ['im:chat.members:bot_access', '被拉进群、移出群时不知道'],
   ['contact:user.id:readonly', '不能按邮箱认出团队里的人，每个人要多同意一次'],
+  ['contact:user.base:readonly', '不知道在飞书里点同意的人叫什么'],
   // What the owner asked for as 流式卡片 needs one more. Without it those answers come as 分步折叠.
   ['cardkit:card:write', '流式卡片用不了']
 ]
@@ -94,10 +95,10 @@ export function createFeishuApi({ address = process.env.FEISHU || FEISHU, log = 
   /**
    * Asks for a link behind which somebody makes an app by one press, and with the same press allows it all that it is to be
    * able to do. It is good for a few minutes, and for one person. With `appId`, the page is about that app, and shows only
-   * what it cannot do yet.
+   * what it cannot do yet. All of it stands in the link, which a phone is to read from a square: so there is nothing in it that is not needed.
    * @returns {Promise<{ link: string, code: string, every: number, lasts: number }>} `code`: what to ask `registered` with, `every` so many milliseconds
    */
-  async function register({ name, about, appId = null }) {
+  async function register({ name, appId = null }) {
     await form({ action: 'init' }).catch(() => {}) // Feishu's own program says so first; what matters is said by the next one
     const said = await form({ action: 'begin', archetype: 'PersonalAgent', auth_method: 'client_secret', request_user_info: 'open_id' })
     const link = said.verification_uri_complete ?? said.verification_uri
@@ -105,7 +106,7 @@ export function createFeishuApi({ address = process.env.FEISHU || FEISHU, log = 
     const page = new URL(link)
     if (!said.verification_uri_complete && said.user_code) page.searchParams.set('user_code', said.user_code)
     const wanted = { preset: false, scopes: { tenant: SCOPES.map(([scope]) => scope) }, events: { items: { tenant: EVENTS } }, callbacks: { items: CALLBACKS } }
-    const more = { from: 'sdk', source: 'node-sdk', tp: 'sdk', name, desc: about, ...(appId ? { clientID: appId } : { createOnly: 'true' }), addons: gzipSync(JSON.stringify(wanted)).toString('base64url') }
+    const more = { from: 'sdk', source: 'node-sdk', tp: 'sdk', name, ...(appId ? { clientID: appId } : { createOnly: 'true' }), addons: gzipSync(JSON.stringify(wanted)).toString('base64url') }
     for (const [key, value] of Object.entries(more)) page.searchParams.set(key, value)
     return { link: String(page), code: said.device_code, every: (Number(said.interval) || 5) * 1_000, lasts: (Number(said.expires_in ?? said.expire_in) || 600) * 1_000 }
   }
@@ -149,7 +150,7 @@ function createClient({ open, accounts, log, WebSocket, appId, secret }) {
   let asking = null
   let pausedUntil = 0
   return {
-    appId, whoAmI, picture, scopes, personByEmail, askToSignIn, signedIn, chats, chat, peopleIn, message, send, reply, change, react, makeCard, putText, putCard, endStream,
+    appId, whoAmI, picture, scopes, personByEmail, nameOf, askToSignIn, signedIn, chats, chat, peopleIn, message, send, reply, change, react, ...growingCards(call),
     /** @param {Omit<Parameters<typeof longConnection>[0], 'address' | 'appId' | 'secret' | 'log' | 'WebSocket'>} how */
     listen: (how) => longConnection({ address: open, appId, secret, log, WebSocket, ...how })
   }
@@ -192,6 +193,12 @@ function createClient({ open, accounts, log, WebSocket, appId, secret }) {
     const said = await call('POST', '/open-apis/contact/v3/users/batch_get_id?user_id_type=open_id', { emails: [email] })
     const found = (said.data?.user_list ?? []).find((one) => one.user_id)
     return found ? String(found.user_id) : null
+  }
+
+  /** What somebody is called in the company; '' where the app may not see that. */
+  async function nameOf(openId) {
+    const { data = {} } = await call('GET', `/open-apis/contact/v3/users/${inPath(openId)}?user_id_type=open_id`)
+    return String(data.user?.name ?? '')
   }
 
   /**
@@ -245,16 +252,16 @@ function createClient({ open, accounts, log, WebSocket, appId, secret }) {
   }
 
   // ----- saying something -----
-  // `once`: the same message is not there twice under one name, however often it is tried within an hour.
+  // `once`: the same message is not there twice under one name, however often it is tried within an hour. None goes out without.
 
   /** @param {{ chat: string } | { person: string }} to @param {Message} said @returns {Promise<Sent>} */
-  function send(to, { type, content }, once = randomUUID()) {
+  function send(to, { type, content }, once) {
     const kind = 'person' in to ? 'open_id' : 'chat_id'
     return call('POST', `/open-apis/im/v1/messages?receive_id_type=${kind}`, { receive_id: to.person ?? to.chat, msg_type: type, content: JSON.stringify(cleaned(content)), uuid: once.slice(0, 50) }).then(sentAs)
   }
 
   /** Under a message: quoting it, or in a topic of its own. @returns {Promise<Sent>} */
-  function reply(messageId, { type, content }, { inThread = false, once = randomUUID() } = {}) {
+  function reply(messageId, { type, content }, { inThread = false, once }) {
     return call('POST', `/open-apis/im/v1/messages/${inPath(messageId)}/reply`, { msg_type: type, content: JSON.stringify(cleaned(content)), reply_in_thread: inThread, uuid: once.slice(0, 50) }).then(sentAs)
   }
 
@@ -265,24 +272,6 @@ function createClient({ open, accounts, log, WebSocket, appId, secret }) {
 
   function react(messageId, emoji) {
     return call('POST', `/open-apis/im/v1/messages/${inPath(messageId)}/reactions`, { reaction_type: { emoji_type: emoji } })
-  }
-
-  // ----- a card that grows -----
-  // Such a card is made first and sent by its name. Each change has a number that is larger than the one before.
-
-  async function makeCard(card) {
-    const said = await call('POST', '/open-apis/cardkit/v1/cards', { type: 'card_json', data: JSON.stringify(cleaned(card)) })
-    return String(said.data?.card_id ?? '')
-  }
-  /** All of the text each time; Feishu shows what is new of it as if it were typed. */
-  function putText(cardId, element, text, number) {
-    return call('PUT', `/open-apis/cardkit/v1/cards/${inPath(cardId)}/elements/${inPath(element)}/content`, { content: cleanTextAgain(text), sequence: number, uuid: randomUUID() })
-  }
-  function putCard(cardId, card, number) {
-    return call('PUT', `/open-apis/cardkit/v1/cards/${inPath(cardId)}`, { card: { type: 'card_json', data: JSON.stringify(cleaned(card)) }, sequence: number, uuid: randomUUID() })
-  }
-  function endStream(cardId, number) {
-    return call('PATCH', `/open-apis/cardkit/v1/cards/${inPath(cardId)}/settings`, { settings: JSON.stringify({ config: { streaming_mode: false } }), sequence: number, uuid: randomUUID() })
   }
 
   // ----- asking -----
@@ -342,6 +331,26 @@ function createClient({ open, accounts, log, WebSocket, appId, secret }) {
     const lasts = (Number(expire) || 7_200) * 1_000
     token = { text, until: Date.now() + Math.max(lasts - TOKEN_AHEAD, lasts / 2) }
     return text
+  }
+}
+
+/** Such a card is made first and sent by its name. Each change has a number that is larger than the one before. @param {(method: string, path: string, body?: object) => Promise<any>} call */
+function growingCards(call) {
+  return { makeCard, putText, putCard, endStream }
+
+  async function makeCard(card) {
+    const said = await call('POST', '/open-apis/cardkit/v1/cards', { type: 'card_json', data: JSON.stringify(cleaned(card)) })
+    return String(said.data?.card_id ?? '')
+  }
+  /** All of the text each time; Feishu shows what is new of it as if it were typed. */
+  function putText(cardId, element, text, number) {
+    return call('PUT', `/open-apis/cardkit/v1/cards/${inPath(cardId)}/elements/${inPath(element)}/content`, { content: cleanTextAgain(text), sequence: number, uuid: randomUUID() })
+  }
+  function putCard(cardId, card, number) {
+    return call('PUT', `/open-apis/cardkit/v1/cards/${inPath(cardId)}`, { card: { type: 'card_json', data: JSON.stringify(cleaned(card)) }, sequence: number, uuid: randomUUID() })
+  }
+  function endStream(cardId, number) {
+    return call('PATCH', `/open-apis/cardkit/v1/cards/${inPath(cardId)}/settings`, { settings: JSON.stringify({ config: { streaming_mode: false } }), sequence: number, uuid: randomUUID() })
   }
 }
 

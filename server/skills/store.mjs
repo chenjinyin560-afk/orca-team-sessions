@@ -21,6 +21,8 @@ const SCHEMA = `
     PRIMARY KEY (skill_id, version, path), FOREIGN KEY (skill_id, version) REFERENCES skill_versions ON DELETE CASCADE);
   CREATE TABLE IF NOT EXISTS skill_installs (skill_id TEXT NOT NULL REFERENCES skills ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users, computer TEXT NOT NULL, computer_name TEXT NOT NULL,
     version INTEGER NOT NULL, state TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (skill_id, user_id, computer));
+  CREATE TABLE IF NOT EXISTS skill_handed (skill_id TEXT NOT NULL REFERENCES skills ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users, version INTEGER NOT NULL, at INTEGER NOT NULL,
+    PRIMARY KEY (skill_id, user_id, version));
   CREATE TABLE IF NOT EXISTS skill_uses (skill_id TEXT NOT NULL REFERENCES skills ON DELETE CASCADE, day INTEGER NOT NULL, uses INTEGER NOT NULL, PRIMARY KEY (skill_id, day));
   CREATE TABLE IF NOT EXISTS skill_troubles (id TEXT PRIMARY KEY, skill_id TEXT NOT NULL REFERENCES skills ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users, version INTEGER NOT NULL,
     at INTEGER NOT NULL, text TEXT NOT NULL, done_at INTEGER);
@@ -79,9 +81,9 @@ export class SkillStore {
     return this.#found('WHERE s.key = ?', key)[0]
   }
 
-  /** What `userId` gets to see: everything that is shared, and of the rest what they have on a computer. `isAdmin`: that and all others. */
+  /** What `userId` gets to see: everything that is shared, and of the rest what this server has given them while it was. `isAdmin`: that and all others. */
   listFor(userId, isAdmin) {
-    return this.#found(`WHERE s.state = 'shared' OR ? OR s.id IN (SELECT skill_id FROM skill_installs WHERE user_id = ? AND state != 'removed') ORDER BY v.at DESC`, isAdmin ? 1 : 0, userId)
+    return this.#found(`WHERE s.state = 'shared' OR ? OR s.id IN (SELECT i.skill_id FROM skill_installs i JOIN skill_handed h ON h.skill_id = i.skill_id AND h.user_id = i.user_id WHERE i.user_id = ? AND i.state != 'removed') ORDER BY v.at DESC`, isAdmin ? 1 : 0, userId)
   }
 
   /** One that is shared now and has the same in it. */
@@ -104,22 +106,38 @@ export class SkillStore {
    * @param {{ byId: string | null, publisherId: string | null, key?: string | null }} whose `byId`: who brought it; `key`: the team provides it itself, and everybody is to have it
    * @returns {{ id: string, version: number }}
    */
-  publish({ kind, name, about, note, fingerprint, bytes, more, files }, { byId, publisherId, key = null }) {
+  publish(content, whose) {
+    return this.#tables.together(() => this.#publish(content, whose))
+  }
+
+  /**
+   * The same for what was suggested, as long as it still waits: whatever took its time before, this is one moment.
+   * @param {string} id @param {number} against the version that it was laid beside @param {Content} content @param {Parameters<SkillStore['publish']>[1]} whose
+   * @returns {{ id: string, version: number } | null} null: it was taken back, given back or published meanwhile, or there is another version by now
+   */
+  publishSuggested(id, against, content, whose) {
     return this.#tables.together(() => {
-      const known = (key && this.keyed(key)) || this.named(kind, name)
-      const id = known?.id ?? randomUUID()
-      const isSame = known?.fingerprint === fingerprint
-      const version = isSame ? known.version : (known?.version ?? 0) + 1
-      if (known) this.#tables.run(`UPDATE skills SET state = 'shared', name = ?, key = coalesce(?, key), needed = max(needed, ?), version = ?, why = '', by_id = NULL, changed_at = ? WHERE id = ?`, name, key, key ? 1 : 0, version, now(), id)
-      else this.#tables.run(`INSERT INTO skills (id, kind, name, key, owner_id, state, version, needed, changed_at) VALUES (?, ?, ?, ?, ?, 'shared', ?, ?, ?)`, id, kind, name, key, byId, version, key ? 1 : 0, now())
-      if (isSame) this.#tables.run('UPDATE skill_versions SET json = ?, about = ? WHERE skill_id = ? AND version = ?', JSON.stringify(more), about, id, version)
-      else {
-        this.#addVersion(id, version, { note, fingerprint, bytes, about, json: JSON.stringify(more), byId, publisherId })
-        for (const { path, data, mayRun } of files) this.#tables.run('INSERT INTO skill_files (skill_id, version, path, hash, may_run) VALUES (?, ?, ?, ?, ?)', id, version, path, this.#keep(data), mayRun ? 1 : 0)
-      }
-      if (publisherId) this.#note(publisherId, id, `${known?.state === 'shared' ? '发布了' : '放进团队：'}第 ${version} 版${note && `，${note}`}`)
-      return { id, version }
+      if (this.suggestion(id)?.state !== 'open' || (this.named(content.kind, content.name)?.version ?? 0) !== against) return null
+      const published = this.#publish(content, whose)
+      this.#settleSuggestion(id, 'published', whose.publisherId)
+      return published
     })
+  }
+
+  #publish({ kind, name, about, note, fingerprint, bytes, more, files }, { byId, publisherId, key = null }) {
+    const known = (key && this.keyed(key)) || this.named(kind, name)
+    const id = known?.id ?? randomUUID()
+    const isSame = known?.fingerprint === fingerprint
+    const version = isSame ? known.version : (known?.version ?? 0) + 1
+    if (known) this.#tables.run(`UPDATE skills SET state = 'shared', name = ?, key = coalesce(?, key), needed = max(needed, ?), version = ?, why = '', by_id = NULL, changed_at = ? WHERE id = ?`, name, key, key ? 1 : 0, version, now(), id)
+    else this.#tables.run(`INSERT INTO skills (id, kind, name, key, owner_id, state, version, needed, changed_at) VALUES (?, ?, ?, ?, ?, 'shared', ?, ?, ?)`, id, kind, name, key, byId, version, key ? 1 : 0, now())
+    if (isSame) this.#tables.run('UPDATE skill_versions SET json = ?, about = ? WHERE skill_id = ? AND version = ?', JSON.stringify(more), about, id, version)
+    else {
+      this.#addVersion(id, version, { note, fingerprint, bytes, about, json: JSON.stringify(more), byId, publisherId })
+      for (const { path, data, mayRun } of files) this.#tables.run('INSERT INTO skill_files (skill_id, version, path, hash, may_run) VALUES (?, ?, ?, ?, ?)', id, version, path, this.#keep(data), mayRun ? 1 : 0)
+    }
+    if (publisherId) this.#note(publisherId, id, `${known?.state === 'shared' ? '发布了' : '放进团队：'}第 ${version} 版${note && `，${note}`}`)
+    return { id, version }
   }
 
   #addVersion(id, version, { note, fingerprint, bytes, about, json, byId, publisherId }) {
@@ -181,6 +199,18 @@ export class SkillStore {
       this.#tables.run('UPDATE skills SET needed = ?, changed_at = ? WHERE id = ?', needed ? 1 : 0, now(), id)
       this.#note(byId, id, needed ? '定为人人都要有' : '改成各人自己选')
     })
+  }
+
+  // Who was given it by this server, whatever anybody says of themselves
+
+  /** With that, they may still see that version once it is no longer shared. */
+  noteHanded(id, userId, version) {
+    this.#tables.run('INSERT INTO skill_handed (skill_id, user_id, version, at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING', id, userId, version, now())
+  }
+
+  /** @returns {number[]} which versions */
+  handedTo(id, userId) {
+    return this.#tables.all('SELECT version FROM skill_handed WHERE skill_id = ? AND user_id = ?', id, userId).map(({ version }) => version)
   }
 
   // On which computers it is
@@ -274,23 +304,30 @@ export class SkillStore {
     return this.#suggestions(`WHERE g.by_id IS NULL AND g.key IS NULL AND (g.fingerprint = ? OR (? IS NOT NULL AND json_extract(g.json, '$.from.knowledge') = ?)) ORDER BY g.at DESC LIMIT 1`, fingerprint, matter, matter)[0]
   }
 
+  /** The last one of what the team provides itself. */
+  lastOffered(key) {
+    return this.#suggestions('WHERE g.key = ? ORDER BY g.at DESC LIMIT 1', key)[0]
+  }
+
   suggestedFilesOf(id) {
     return asFiles(this.#tables.all('SELECT f.path, f.may_run AS mayRun, c.data FROM skill_suggested_files f JOIN skill_contents c ON c.hash = f.hash WHERE f.suggestion_id = ? ORDER BY f.path', id))
   }
 
   /** Its files are not needed any more: they are published by now, or on the computer of whoever suggested them. @param {'published' | 'returned' | 'gone'} state */
   settleSuggestion(id, state, deciderId, said = '') {
-    this.#tables.together(() => {
-      this.#tables.run('UPDATE skill_suggestions SET state = ?, decider_id = ?, decided_at = ?, said = ? WHERE id = ?', state, deciderId, now(), said, id)
-      this.#tables.run('DELETE FROM skill_suggested_files WHERE suggestion_id = ?', id)
-      this.#tables.run('DELETE FROM skill_contents WHERE hash NOT IN (SELECT hash FROM skill_files UNION SELECT hash FROM skill_suggested_files)')
-    })
+    this.#tables.together(() => this.#settleSuggestion(id, state, deciderId, said))
+  }
+
+  #settleSuggestion(id, state, deciderId, said = '') {
+    this.#tables.run('UPDATE skill_suggestions SET state = ?, decider_id = ?, decided_at = ?, said = ? WHERE id = ?', state, deciderId, now(), said, id)
+    this.#tables.run('DELETE FROM skill_suggested_files WHERE suggestion_id = ?', id)
+    this.#tables.run('DELETE FROM skill_contents WHERE hash NOT IN (SELECT hash FROM skill_files UNION SELECT hash FROM skill_suggested_files)')
   }
 
   /** One step of all that people did; what it was about stands in its words, as this list knows sessions alone by an id. */
   #note(userId, id, what) {
     const { name, kind } = this.#tables.get('SELECT name, kind FROM skills WHERE id = ?', id)
-    this.#tables.run(`INSERT INTO deeds (at, user_id, kind, text) VALUES (?, ?, '${DEED}', ?)`, now(), userId, `${kind === 'mcp' ? '外部工具' : '技能'} ${name}：${what}`)
+    this.#tables.run(`INSERT INTO deeds (at, user_id, kind, text) VALUES (?, ?, '${DEED}', ?)`, now(), userId, `${kind === 'mcp' ? 'MCP' : '技能'} ${name}：${what}`)
   }
 
   together(work) {

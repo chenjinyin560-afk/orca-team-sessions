@@ -26,7 +26,9 @@ type HostInfo = { id: string; name: string; place: string; online: boolean; outd
 type Reached = { place: string; name: string; hostId: string | null; isReady: boolean; why?: string }
 type Workspace = { id: string; name: string; project: string; place: string; folder: string }
 /** Something of the team on one computer, whether that is this one or not. */
-export type There = { place: string; computer: string; installed: (Installed & { state: string })[]; servers: InstalledServer[] }
+export type There = { place: string; computer: string; /** What it calls itself towards the server. */ id: string; installed: (Installed & { state: string })[]; servers: InstalledServer[] }
+
+const HERE_ITSELF: Reached = { place: HERE, name: '这台电脑', hostId: null, isReady: true }
 
 export class Reach {
   readonly #orca: OrcaWorkerApi
@@ -50,8 +52,10 @@ export class Reach {
 
   // ----- which there are -----
 
-  async #others(): Promise<Reached[]> {
-    const hosts: HostInfo[] = await this.#team.link.call('GET', '/api/hosts').catch(() => [])
+  /** null: the server cannot be asked, so that nobody knows. */
+  async #others(): Promise<Reached[] | null> {
+    const hosts: HostInfo[] | null = await this.#team.link.call('GET', '/api/hosts').catch(() => null)
+    if (!hosts) return null
     const byPlace = new Map<string, HostInfo>()
     for (const host of hosts) if (/^(?:ssh|wsl):/.test(host.place) && (host.online || !byPlace.has(host.place))) byPlace.set(host.place, host)
     return [...byPlace.values()].map(({ id, name, place, online, outdated }) => ({
@@ -61,7 +65,17 @@ export class Reach {
   }
 
   async #all(): Promise<Reached[]> {
-    return [{ place: HERE, name: '这台电脑', hostId: null, isReady: true }, ...await this.#others()]
+    return [HERE_ITSELF, ...await this.#others() ?? []]
+  }
+
+  /**
+   * Just these, in this order. One that is not there any more, or of which nobody can say now whether it is, stands among
+   * them as one that cannot be asked, and why: nothing that was meant for it goes to another.
+   */
+  async #chosen(places: string[]): Promise<Reached[]> {
+    const others = places.every((place) => place === HERE) ? [] : await this.#others()
+    return places.map((place) => (place === HERE ? HERE_ITSELF : others?.find((one) => one.place === place)
+      ?? { place, name: describePlace(place, []), hostId: null, isReady: false, why: others ? '它已经不在你连着的电脑里了' : '现在问不到团队服务器，不知道它还连着没有' }))
   }
 
   async workspaces(): Promise<Workspace[]> {
@@ -95,7 +109,8 @@ export class Reach {
   }
 
   async choices(hasOrcaList: boolean): Promise<Choices> {
-    const [all, workspaces, front, last] = await Promise.all([this.#all(), this.workspaces(), this.#inFront(), this.last()])
+    const [there, workspaces, front, last] = await Promise.all([this.#all(), this.workspaces(), this.#inFront(), this.last()])
+    const all = [...there, ...await this.#chosen(last.computers.filter((place) => !there.some((one) => one.place === place)))]
     const computers = await Promise.all(all.map(async (one) => {
       const about = await this.#about(one)
       const agents = (about?.agents ?? []).map(({ agent, reads }) => ({ ...agentOf(agent), reads }))
@@ -103,16 +118,16 @@ export class Reach {
     }))
     const known = new Set(computers.filter(({ isReady }) => isReady).map(({ place }) => place))
     const ordered = workspaces.filter(({ place }) => known.has(place)).toSorted((one, other) => Number(other.id === front) - Number(one.id === front))
-    return { last: { ...last, computers: last.computers.filter((place) => known.has(place)) }, computers, workspaces: ordered, hasOrcaList }
+    return { last, computers, workspaces: ordered, hasOrcaList }
   }
 
   // ----- what is asked of them -----
 
   /** On which computers that is, and what it means there. A workspace is on one of them, whatever else was chosen. */
   async targets(how: How): Promise<{ reached: Reached; there: HowThere }[]> {
-    const all = await this.#all()
     if (how.where === 'once') return []
     if (how.where !== 'everywhere') {
+      const all = await this.#all()
       const { workspaceId, git } = how.where
       const workspace = (await this.workspaces()).find(({ id }) => id === workspaceId)
       if (!workspace) throw new Error('没有找到这个工作区')
@@ -120,8 +135,8 @@ export class Reach {
       if (!reached) throw new Error('这个工作区所在的电脑还没有连接，先到“设置和成员 → 我的电脑”里点“连接”')
       return [{ reached, there: { agents: how.agents, where: { folder: workspace.folder, name: workspace.project, git } } }]
     }
-    const chosen = all.filter(({ place }) => how.computers.includes(place))
-    return (chosen.length > 0 ? chosen : [all[0]]).map((reached) => ({ reached, there: { agents: how.agents, where: 'everywhere' } }))
+    if (how.computers.length === 0) throw new Error('没有选装到哪台电脑')
+    return (await this.#chosen(how.computers)).map((reached) => ({ reached, there: { agents: how.agents, where: 'everywhere' } }))
   }
 
   /** Has a computer do something. `here`: how this one does it, without the way over the server. */
@@ -143,10 +158,17 @@ export class Reach {
   /** What is there of the team on every computer that can be asked. */
   async everywhere(): Promise<There[]> {
     const all = await Promise.all((await this.#all()).map(async (one) => ({ one, about: await this.#about(one) })))
-    return all.flatMap(({ one, about }) => (about ? [{ place: one.place, computer: one.name, installed: about.installed, servers: about.servers }] : []))
+    return all.flatMap(({ one, about }) => (about ? [{ place: one.place, computer: one.name, id: about.computer, installed: about.installed, servers: about.servers }] : []))
   }
 
-  /** The computers that have something of the team, and with it those that cannot be asked now. */
+  /** Where something is that is to go, and that cannot be asked now: this person is told, as it stays there. @returns '' when that is nowhere */
+  async notReached(on: { computer: string; name: string }[] = []): Promise<string> {
+    const here = new Set((await this.everywhere()).map(({ id }) => id))
+    const names = on.filter(({ computer }) => !here.has(computer)).map(({ name }) => name)
+    return names.length > 0 ? `${names.join('、')} 现在没连上，那里的还在。连上以后再移除一次` : ''
+  }
+
+  /** The computers that have something of the team, of those that can be asked now. */
   async having(id: string): Promise<Reached[]> {
     const [all, there] = await Promise.all([this.#all(), this.everywhere()])
     const has = new Set(there.filter(({ installed, servers }) => [...installed, ...servers].some((one) => one.id === id)).map(({ place }) => place))

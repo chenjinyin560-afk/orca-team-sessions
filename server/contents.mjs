@@ -158,7 +158,7 @@ export function createContents({ store, holders, tell, tellOf, giveAccess, shari
     const keepsTitle = body.title === undefined || (mayLackPassword(session.title) && !asksFirst.withState(body))
     store.setState(session.id, {
       state: oneOf(body.state, STATES, 'state'), mode: String(body.mode ?? '').slice(0, 40), title: keepsTitle ? session.title : cleanTextAgain(text(body.title, 'title')),
-      branch: String(body.branch || session.branch), commit: commitFrom(body.commit) || session.commit, envMissing: Boolean(body.envMissing ?? session.envMissing), inChat: Boolean(body.inChat ?? session.inChat)
+      branch: String(body.branch || session.branch), commit: commitFrom(body.commit) || session.commit, envMissing: Boolean(body.envMissing ?? session.envMissing), inChat: Boolean(body.inChat ?? session.inChat), isRenamed: body.isRenamed === true
     })
     if (!isOpen(body.state)) holders.wasClosed(session)
     heardFrom(body.hostId)

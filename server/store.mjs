@@ -893,11 +893,12 @@ export class Store {
 
   /**
    * @param {{ envMissing?: boolean, inChat?: boolean }} about `envMissing`: passwords may be left in it, as a project's `.env`
-   *   was gone when it was cleaned. `inChat`: it is open in one of Orca's chats; older programs say that only of agents into whose sessions words get nowhere else
+   *   was gone when it was cleaned. `inChat`: it is open in one of Orca's chats; older programs say that only of agents into whose sessions words get nowhere else.
+   *   `isRenamed`: its computer knows that it got another name; without that, a title that has something else in the place of a password is taken for the same one
    */
-  setState(sessionId, { state, mode = '', title: said, branch, commit, envMissing = false, inChat = false }) {
+  setState(sessionId, { state, mode = '', title: said, branch, commit, envMissing = false, inChat = false, isRenamed = false }) {
     const { title } = this.#get('SELECT title FROM sessions WHERE id = ?', sessionId)
-    this.#run('UPDATE sessions SET state = ?, lost = 0, mode = ?, title = ?, branch = ?, commit_id = ?, env_missing = ?, in_chat = ? WHERE id = ?', state, mode, isFilledIn(said, title) ? title : said, branch, commit, envMissing ? 1 : 0, inChat ? 1 : 0, sessionId)
+    this.#run('UPDATE sessions SET state = ?, lost = 0, mode = ?, title = ?, branch = ?, commit_id = ?, env_missing = ?, in_chat = ? WHERE id = ?', state, mode, !isRenamed && isFilledIn(said, title) ? title : said, branch, commit, envMissing ? 1 : 0, inChat ? 1 : 0, sessionId)
   }
 
   /** Which version of its agent the computer that counts has; a copy of one of Claude's says the same. */

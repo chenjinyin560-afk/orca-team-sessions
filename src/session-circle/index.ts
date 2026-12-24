@@ -35,7 +35,7 @@ export const sessionCircle: WorkerPage = {
     panels.handle('session-circle.closeNote', changing(({ id }) => done(call('DELETE', `/sessions/${id}/note`))))
     panels.handle('session-circle.passes', reading(() => call('GET', '/passes')))
     panels.handle('session-circle.pass', changing(({ id, ...passing }) => did(call('POST', `/sessions/${id}/pass`, passing))))
-    panels.handle('session-circle.step', changing(({ id, step }: { id: string; step: PassStep }) => did(call('POST', `/passes/${id}/${step}`))))
+    panels.handle('session-circle.step', changing(({ id, step }: { id: string; step: PassStep }) => did(call('POST', `/passes/${id}/${step}`, step === 'take' && team.hostId ? { computer: team.hostId } : undefined))))
     panels.handle('session-circle.giveBack', changing(({ id, line, branch }) => did(done(call('POST', `/passes/${id}/give-back`, { line, branch })))))
   }
 }

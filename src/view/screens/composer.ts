@@ -9,7 +9,7 @@ import type { App } from '../acts'
 import { html, useRef } from '../lib/preact-htm.mjs'
 import { boxOf, canSend, draftIn, draftNote, draftOpened, draftTyped, draftUnder, keyFor, sendsOn, tooLong, wasPrivate } from '../logic/composer'
 import { goesToQueue, isInChat, isTold, NOW_HINT, placeWords, sendsNowOn, waitsForOwner } from '../logic/queue'
-import { isAtEdge, recall, type Recalled } from '../logic/recall'
+import { isAtEdge, recall, type Recalled, type Said } from '../logic/recall'
 import { readAs, type Rec } from '../logic/records'
 import { passedOnWords, seenByMany } from '../logic/shared-with'
 import type { Opened } from '../opened'
@@ -21,7 +21,7 @@ export type Field = { current: HTMLTextAreaElement | null }
 export const isOnlyFiles = (given: DataTransfer | null): boolean => Boolean(given && given.types.includes('Files') && !given.types.includes('text/plain'))
 
 /** @param said what this person said in the session before, oldest first; only asked for when a key wants it */
-export function Composer({ app: { state, acts }, rec, opened, field, said }: { app: App; rec: Rec; opened: Opened; field: Field; said: () => string[] }) {
+export function Composer({ app: { state, acts }, rec, opened, field, said }: { app: App; rec: Rec; opened: Opened; field: Field; said: () => Said[] }) {
   const recalled = useRef<Recalled | null>(null)
   const id = readAs(rec)
   if (!id || !rec.composer) return null
@@ -54,9 +54,16 @@ export function Composer({ app: { state, acts }, rec, opened, field, said }: { a
     const found = isAtEdge(box, key) ? recall(said(), draft, recalled.current, key) : null
     if (!found) return
     event.preventDefault()
-    recalled.current = found.now
-    acts.typeDraft(found.draft)
-    box.setSelectionRange(found.draft.length, found.draft.length)
+    const callBack = (words: string) => {
+      recalled.current = found.now && { ...found.now, text: words }
+      acts.typeDraft(words)
+      box.setSelectionRange(words.length, words.length)
+    }
+    if (!found.of) return callBack(found.draft)
+    // Its beginning alone would be sent as if that were all of it. Whatever is typed until the rest is there, stays.
+    void acts.wholeOf(found.of).then((words) => {
+      if (words !== null && box.isConnected && box.value === draft) callBack(words)
+    })
   }
   const onPaste = (event: ClipboardEvent) => {
     if (isOnlyFiles(event.clipboardData)) acts.wantFiles()

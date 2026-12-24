@@ -21,7 +21,7 @@ import { ServersHere } from './servers-here'
 import { SEND_LIMIT, SharedSkills, type There } from './shared'
 import { SkillsHere, type Project } from './skills-here'
 
-/** Whatever has a name of its own here alone goes along under the first; what is for one session alone, under the second and what the team server calls it. Anything else is that alone. */
+/** Whatever has a name of its own here alone goes along under the first; what is for one session alone, under the second and what the team server calls it, with the fingerprint of what this person looked at behind that. Anything else is what the server calls it alone. */
 const [HERE, ONCE] = ['local:', 'once:']
 
 let keeper: SkillsKeeper | null = null
@@ -60,6 +60,8 @@ function answer(parts: Parts & Telling): void {
   const shared = new SharedSkills(team)
   const here = new SkillsComputer({ folder: path.join(homedir(), '.orca-team-sessions'), log: (line) => orca.log(line), fetch: (id, version) => shared.call('GET', `/${id}/files?version=${version}`, undefined, SEND_LIMIT) })
   const { notes } = here
+  // What was begun when Orca ended is not left half done.
+  void here.installer.recover().catch((error: Error) => orca.log(`技能：上次没装完的没能还原：${error.message}`))
   const reach = new Reach(orca, team, here, askRuntime)
   const projects = () => projectsHere(orca)
   const skills = new SkillsHere(shared, here, reach, projects)
@@ -143,7 +145,8 @@ function answer(parts: Parts & Telling): void {
   }))
 
   orca.panels.handle('skills.card', reading(({ key, version, address }) => servers.card(key, version, address)))
-  orca.panels.handle('skills.tryOwn', reading(({ key, version, address }) => servers.tryOwn(key, version, address)))
+  orca.panels.handle('skills.tryOwn', changes(({ key, version }) => servers.tryOwn(key, version)))
+  orca.panels.handle('skills.newest', changing(({ key }) => servers.newest(key)))
   orca.panels.handle('skills.shareServer', changes((what) => servers.share(what)))
   orca.panels.handle('skills.serverName', reading(({ id, how }) => servers.nameFor(id, how)))
   orca.panels.handle('skills.installServer', changes(async ({ id, ...what }) => {
@@ -154,15 +157,15 @@ function answer(parts: Parts & Telling): void {
     const { workspaces } = await reach.choices(false)
     const workspace = workspaces.find(({ place }) => place === 'local')
     if (!workspace) throw new Error('Orca 里没有这台电脑上的工作区，先打开一个')
-    const { terminalId } = await orca.host.call('terminal.create', { workspaceId: workspace.id, title: '带着外部工具的 Claude', command: words.map((word) => (process.platform === 'win32' && !/^[\w-]+$/.test(word) ? `"${word}"` : quoted(word))).join(' ') })
+    const { terminalId } = await orca.host.call('terminal.create', { workspaceId: workspace.id, title: '带着 MCP 的 Claude', command: words.map((word) => (process.platform === 'win32' && !/^[\w-]+$/.test(word) ? `"${word}"` : quoted(word))).join(' ') })
     await orca.host.call('terminal.focus', { terminalId })
     return [{ place: 'local', computer: '这台电脑', put: { way: 'once' as const }, tried, name: '' }]
   }))
   orca.panels.handle('skills.updateServer', changes(({ id, ...what }) => servers.update(id, what)))
   orca.panels.handle('skills.serverChanges', reading(({ id }) => servers.changes(id)))
-  orca.panels.handle('skills.tryServer', reading(({ key }) => servers.tryOwn(key)))
   orca.panels.handle('skills.signIn', changing(async ({ key }) => ({ address: await servers.signIn(key) })))
   orca.panels.handle('skills.removeServer', changes(({ id }) => servers.remove(id)))
+  orca.panels.handle('skills.putBackServer', changes(({ id }) => servers.putBack(id)))
 
   // ----- going along with words into a session -----
 
@@ -183,12 +186,13 @@ function answer(parts: Parts & Telling): void {
     const there = await shared.find(id).catch(() => null)
     if (!there) return ''
     if (await isHere(there)) return ''
-    return kind === 'mcp' || there.kind === 'mcp' || there.scripts.length > 0 || there.runsAtOnce || there.asksNothingFor || await skills.named(there.name) ? '要先安装' : '会装上'
+    return kind === 'mcp' || there.kind === 'mcp' || !there.isWords || await skills.named(there.name) ? '要先安装' : '会装上'
   }
   const prepare = (kind: Kind) => async ({ id }: Along, goes: Goes) => {
     if (id.startsWith(ONCE)) {
       if (goes.to === 'place' && 'hostId' in goes.place && goes.place.hostId && goes.place.hostId !== team.hostId) throw new Error('这个会话在另一台电脑上，看不到这台电脑里的文件。先把技能装到那台电脑，再发')
-      const { name, folder } = await skills.putAside(id.slice(ONCE.length))
+      const [which, fingerprint] = id.slice(ONCE.length).split(' ')
+      const { name, folder } = await skills.putAside(which, fingerprint)
       return { text: `这一次照技能 ${name} 做：先读 ${path.join(folder, 'SKILL.md')}，它用到的别的文件也在那个文件夹里。`, files: [path.join(folder, 'SKILL.md')] }
     }
     const name = await ready(kind, id)
@@ -198,13 +202,13 @@ function answer(parts: Parts & Telling): void {
   parts.hands.prepares('skill', prepare('skill'))
   parts.hands.prepares('mcp', prepare('mcp'))
   orca.panels.handle('skills.mark', reading(({ kind, id }) => markFor(kind, id)))
-  orca.panels.handle('skills.use', reading(async ({ kind, key, id, once = false }): Promise<Handing> => {
+  orca.panels.handle('skills.use', reading(async ({ kind, key, id, once }): Promise<Handing> => {
     const there = id === undefined ? null : await shared.find(id)
     const name = there?.name ?? (kind === 'mcp' ? (await servers.list()).local.find((one) => one.key === key)?.name : (await skills.byKey(key ?? '')).name) ?? ''
-    const goes = id === undefined ? `${HERE}${name}` : once ? `${ONCE}${id}` : id
+    const goes = id === undefined ? `${HERE}${name}` : once !== undefined ? `${ONCE}${id} ${once}` : id
     return {
-      about: `${kind} ${name}`, title: `用 ${name}`, words: kind === 'mcp' ? `用 ${name} 查一下：` : once ? '' : `/${name} `, into: 'last',
-      along: [{ kind, id: goes, name: `${kind === 'mcp' ? '外部工具' : '技能'}：${name}`, mark: once ? '只这一次' : await markFor(kind, goes) || undefined, stays: true }]
+      about: `${kind} ${name}`, title: `用 ${name}`, words: kind === 'mcp' ? `用 ${name} 查一下：` : once !== undefined ? '' : `/${name} `, into: 'last',
+      along: [{ kind, id: goes, name: `${kind === 'mcp' ? 'MCP' : '技能'}：${name}`, mark: once !== undefined ? '只这一次' : await markFor(kind, goes) || undefined, stays: true }]
     }
   }))
 }

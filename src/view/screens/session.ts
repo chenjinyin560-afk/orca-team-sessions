@@ -14,7 +14,7 @@ import { confirming, copying, sharing, showing, whereElse } from '../logic/offer
 import { questionsIn } from '../logic/questions'
 import { saidBy } from '../logic/recall'
 import { isShared, type Rec } from '../logic/records'
-import { passedOnWords, sharedWith } from '../logic/shared-with'
+import { passedOnWords, sharedWith, twinWords } from '../logic/shared-with'
 import { shortModel } from '../logic/states'
 import { ago, inFull, lasting } from '../logic/time'
 import { newFrom } from '../logic/what-is-new'
@@ -141,6 +141,7 @@ function Open({ app, rec, opened }: { app: App; rec: Rec; opened: Opened }) {
       </div>
       ${elsewhere && html`<div class="tiny muted mt4">${elsewhere}</div>`}
       ${passedOn && html`<div class="tiny muted mt4">${passedOn}。</div>`}
+      ${twinWords(rec) && html`<div class="tiny warnfg mt4">${twinWords(rec)}。</div>`}
       <${InChatNote} app=${app} rec=${rec} />
       <${SharedNote} app=${app} rec=${rec} />
       <${AnswersIn} app=${app} rec=${rec} />

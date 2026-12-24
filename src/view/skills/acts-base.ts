@@ -3,11 +3,13 @@ import type { Failure } from '../../protocol'
 import type { How, Kind, OnComputer } from '../../skills/protocol'
 import type { Needs } from '../shell/page'
 import { unread, type Read } from '../store'
-import { kindOf, type Side, type SkillsState } from './state'
+import { kindOf, type Side, type SkillsState, type Way } from './state'
 import { notOn } from './words'
 
 /** What can be taken back stands there for so long. */
 const SAID_FOR = 9_000
+/** The first time, a server is downloaded before it starts: the worker waits a minute and a half for that alone. */
+export const TO_START = { timeoutMs: 180_000 }
 export const FIRST_HOW: How = { agents: 'all', where: 'everywhere', computers: ['local'] }
 
 export type Base = ReturnType<typeof createBase>
@@ -62,10 +64,11 @@ export function createBase(needs: Needs<SkillsState>) {
 
   // ----- what is said -----
 
-  function say(text: string, name?: string, act?: () => void): void {
+  /** `ways`: at most two that lead on, or back. */
+  function say(text: string, ...ways: Way[]): void {
     const id = ++lastSaid
     unsay()
-    set({ said: { id, text, name, act } })
+    set({ said: { id, text, ways } })
     unsay = clock.later(SAID_FOR, () => set(({ said }) => ({ said: said?.id === id ? null : said })))
   }
 
@@ -83,6 +86,7 @@ export function createBase(needs: Needs<SkillsState>) {
   /** What went wrong on one of several computers is said by its name. @returns whether it is anywhere now */
   function told(done: OnComputer[] | null, what: string): boolean {
     if (!done) return false
+    for (const { note } of done) if (note) tell('warn', `${note}。`)
     const words = notOn(done)
     if (words) tell('danger', `${what}：${words}`)
     return done.some(({ text }) => text === null)
@@ -102,6 +106,8 @@ export function createBase(needs: Needs<SkillsState>) {
   }
 
   return {
+    /** Whether the server has the part that says things in groups. */
+    hasGroups: () => Boolean(needs.panel().status.value?.blocks?.includes('feishu')),
     get, set, ask, tell, around, openLink: needs.openLink,
     read, readSkills, readServers, readFiles, readSuggestion, readVersions, readChoices, heard, say, unsay: () => set({ said: null }), during, told, show, open, choose,
     howNow: (): How => get().how ?? get().choices.value?.last ?? FIRST_HOW, setHow: (how: How) => set({ how }),

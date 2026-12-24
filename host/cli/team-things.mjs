@@ -9,7 +9,7 @@ import { TeamError } from './part.mjs'
 import { callOf, nearest } from './words.mjs'
 
 /** @typedef {'skill' | 'mcp'} Kind */
-const KINDS = { skill: { word: '技能', list: 'skills.list', page: '技能 → 技能 → 团队' }, mcp: { word: '外部工具', list: 'skills.servers', page: '技能 → 外部工具 → 团队' } }
+const KINDS = { skill: { word: '技能', list: 'skills.list', page: '技能 → 技能 → 团队' }, mcp: { word: 'MCP', list: 'skills.servers', page: '技能 → MCP → 团队' } }
 const SHOWN = 15
 const HERE = { mine: '他自己有', installed: '装了', update: '装了，有新版', edited: '装了，他自己改过', no: '还没装' }
 const OWN = {
@@ -18,6 +18,8 @@ const OWN = {
 }
 
 export const wordFor = (kind) => KINDS[kind].word
+/** In the middle of a sentence, with the words that follow: a Latin word stands apart from Chinese ones. */
+const wordIn = (kind, after = '') => (kind === 'mcp' ? ` MCP${after && ' '}${after}` : `技能${after}`)
 export const pageOf = (kind) => `“团队会话 → ${KINDS[kind].page}”`
 /** As it stands in a sentence. */
 export const inQuotes = (kind, { name, title = name }) => `${wordFor(kind)}「${title}」`
@@ -33,33 +35,33 @@ export const calledIn = ({ name, title = name }) => (title === name ? name : `${
 
 /** One of the team. @param {{ team: any[] }} all @param {Kind} kind @param {string | undefined} typed its name or its title @param {string} command that it was typed for */
 export function sharedCalled({ team }, kind, typed, command) {
-  if (!typed) throw new TeamError('usage', `没有写是哪个${wordFor(kind)}。`, [`team ${kind} find`, `team ${kind} ${command} 名字`])
+  if (!typed) throw new TeamError('usage', `没有写是哪个${wordIn(kind)}。`, [`team ${kind} find`, `team ${kind} ${command} 名字`])
   const wanted = typed.trim().toLowerCase()
   const found = team.find(({ name, title }) => [name, title].some((one) => one.toLowerCase() === wanted))
   if (found) return found
   const near = team.filter(({ name, title }) => [name, title].some((one) => one.toLowerCase().includes(wanted))).map(({ name }) => name)
   const names = near.length > 0 ? near : nearest(typed, team.map(({ name }) => name))
-  throw new TeamError('nothing', `团队里没有叫“${inLine(typed, 60)}”的${wordFor(kind)}。`, [...names.slice(0, 3).map((one) => callOf([kind, command, one])), `team ${kind} find   看有哪些`])
+  throw new TeamError('nothing', `团队里没有叫“${inLine(typed, 60)}”的${wordIn(kind)}。`, [...names.slice(0, 3).map((one) => callOf([kind, command, one])), `team ${kind} find   看有哪些`])
 }
 
 /** One of this person's own computer, by its name, or a skill also by the folder that it is in. */
 export function ownCalled({ local }, kind, typed, { cwd, place }, command) {
   // On another computer something else can have the same name: that one is not here to be read.
-  if (place !== 'local') throw new TeamError('failed', `现在只能送 Orca 所在那台电脑上的${wordFor(kind)}，这个会话在另一台电脑上。先把它放到那台电脑上，再在那里送。`)
-  if (!typed) throw new TeamError('usage', `没有写是哪个${wordFor(kind)}。`, [`team ${kind} find --own`, `team ${kind} ${command} 名字`])
+  if (place !== 'local') throw new TeamError('failed', `现在只能送 Orca 所在那台电脑上的${wordIn(kind)}，这个会话在另一台电脑上。先把它放到那台电脑上，再在那里送。`)
+  if (!typed) throw new TeamError('usage', `没有写是哪个${wordIn(kind)}。`, [`team ${kind} find --own`, `team ${kind} ${command} 名字`])
   const there = local.filter(({ state, key }) => state !== 'taken' && !key.startsWith('away '))
   const named = there.filter(({ name }) => name.toLowerCase() === typed.toLowerCase())
   const found = named.length > 0 ? named : there.filter(({ folders = [] }) => folders.some((folder) => path.relative(folder, path.resolve(cwd, typed)) === ''))
   if (found.length === 1) return found[0]
   if (found.length > 1) throw new TeamError('usage', `叫 ${inLine(typed, 60)} 的有 ${found.length} 个，写它的文件夹。`, found.flatMap(({ folders = [] }) => folders.slice(0, 1)).slice(0, 4).map((folder) => callOf([kind, command, folder])))
-  throw new TeamError('nothing', `这台电脑上没有叫“${inLine(typed, 60)}”的${wordFor(kind)}。`, [...nearest(typed, there.map(({ name }) => name)).map((name) => callOf([kind, command, name])), `team ${kind} find --own   看有哪些`])
+  throw new TeamError('nothing', `这台电脑上没有叫“${inLine(typed, 60)}”的${wordIn(kind)}。`, [...nearest(typed, there.map(({ name }) => name)).map((name) => callOf([kind, command, name])), `team ${kind} find --own   看有哪些`])
 }
 
 /** One of the team by its id, as the card of a draft is made from that. @param {{ ask: import('./part.mjs').Given['ask'] }} needs @param {Kind} kind */
 export async function sharedAt(needs, kind, id) {
   const all = await allOf(needs, kind)
   const one = all.team.find((each) => each.id === id)
-  if (!one) throw new TeamError('nothing', `这个${wordFor(kind)}已经不在团队里了。`)
+  if (!one) throw new TeamError('nothing', `这个${wordIn(kind, '已经不在团队里了')}。`)
   return { one, own: all.local.find((each) => each.id === id) ?? null, isAdmin: all.isAdmin }
 }
 
@@ -81,7 +83,7 @@ export const finding = (kind, { line, facts }) => async (given) => {
     return { text: found.length > 0 ? listed(found, SHOWN, row, more) : `他电脑上没有${wanted.length > 0 ? '这样的' : ''}${wordFor(kind)}。`, data: found.map(({ key: _, ...one }) => one), next: first ? [callOf([kind, 'share', first.name, '为什么要放进团队'])] : [] }
   }
   const found = all.team.filter(fits)
-  if (found.length === 0) return { text: all.team.length === 0 ? `团队里还没有${wordFor(kind)}。` : `没有找到。团队里一共有 ${all.team.length} 个${wordFor(kind)}。`, data: [], next: all.team.length > 0 ? [`team ${kind} find   看全部`] : [`team ${kind} find --own   他自己有哪些`] }
+  if (found.length === 0) return { text: all.team.length === 0 ? `团队里还没有${wordIn(kind)}。` : `没有找到。团队里一共有 ${all.team.length} 个${wordIn(kind)}。`, data: [], next: all.team.length > 0 ? [`team ${kind} find   看全部`] : [`team ${kind} find --own   他自己有哪些`] }
   const row = (one) => `- ${calledIn(one)}  ${[hereWords(one), one.needed && '人人都要有', `${one.owner} 的`, `第 ${one.version} 版`, one.users.length > 0 && `${one.users.length} 人装着`, ...facts(one)].filter(Boolean).join(' · ')}\n    ${inLine(line(one), 140)}`
   return { text: listed(found, SHOWN, row, more), data: found.map(asData), next: [callOf([kind, 'show', found[0].name])] }
 }
@@ -147,7 +149,7 @@ export async function howOf(given, kind) {
   const choices = await ask('skills.choices')
   const { last } = choices
   const workspace = options.project === undefined ? null : workspaceCalled(choices, options.project, given)
-  if (workspace && kind === 'mcp' && workspace.place !== 'local') throw new TeamError('failed', '外部工具现在只能装进 Orca 所在那台电脑上的项目。不写 --project，就能装到这台电脑上。')
+  if (workspace && kind === 'mcp' && workspace.place !== 'local') throw new TeamError('failed', 'MCP 现在只能装进 Orca 所在那台电脑上的项目。不写 --project，就能装到这台电脑上。')
   const here = choices.computers.find((one) => one.place === place && one.isReady)
   // Nobody has chosen anything yet, or what is recommended: both are the same.
   const isRecommended = last.agents === 'all' && last.computers.join() === 'local'
@@ -155,10 +157,12 @@ export async function howOf(given, kind) {
   const computers = workspace ? choices.computers.filter((one) => one.place === workspace.place)
     : options.computer ? computersCalled(choices, options.computer)
       : choices.computers.filter((one) => (isLast ? last.computers.includes(one.place) : one === (here ?? choices.computers[0])))
+  const gone = computers.find(({ isReady }) => !isReady)
+  if (gone) throw new TeamError('person', `${gone.name} 现在装不了：${gone.why}。${options.computer ? '' : '这是他上次选的那台。'}`, choices.computers.filter(({ isReady }) => isReady).slice(0, 3).map(({ name }) => `--computer ${name}`))
   const there = computers[0].agents.filter((one) => kind === 'skill' || computers[0].withServers.includes(one.kind))
   const agents = options.ai ? options.ai.map((typed) => {
     const found = there.find(isCalled(typed))
-    if (!found) throw new TeamError('nothing', `${computers[0].name} 上没有装“${inLine(typed, 30)}”，或者它用不了${wordFor(kind)}。有：${there.map((one) => one.kind).join('、')}。`)
+    if (!found) throw new TeamError('nothing', `${computers[0].name} 上没有装“${inLine(typed, 30)}”，或者它用不了${wordIn(kind)}。有：${there.map((one) => one.kind).join('、')}。`)
     return found
   }) : last.agents === 'all' ? [] : there.filter((one) => last.agents.includes(one.kind))
   const how = { agents: agents.length > 0 ? agents.map((one) => one.kind) : 'all', where: workspace ? { workspaceId: workspace.id, git: options.code ? 'code' : 'mine' } : 'everywhere', computers: computers.map((one) => one.place) }
@@ -182,8 +186,8 @@ export async function checkedHow({ ask }, how) {
   const choices = await ask('skills.choices')
   const workspace = typeof how?.where === 'object' ? choices.workspaces.find(({ id }) => id === how.where?.workspaceId) : null
   if (how?.where !== 'everywhere' && !workspace) throw new TeamError('nothing', '没有找到要装进去的那个项目。')
-  const places = workspace ? [workspace.place] : choices.computers.map(({ place }) => place).filter((place) => Array.isArray(how.computers) && how.computers.includes(place))
-  if (places.length === 0) throw new TeamError('nothing', '没有找到要装到的那台电脑。')
+  const places = workspace ? [workspace.place] : Array.isArray(how.computers) ? how.computers : []
+  if (places.length === 0 || places.some((place) => !choices.computers.some((one) => one.place === place && one.isReady))) throw new TeamError('nothing', '要装到的那台电脑现在不在，或者没连上。')
   const agents = Array.isArray(how.agents) ? how.agents.filter((kind) => agentsOn(choices, places).some((one) => one.kind === kind)) : 'all'
   if (agents.length === 0) throw new TeamError('nothing', '那台电脑上没有这几种 AI。')
   const checked = { agents, where: workspace ? { workspaceId: workspace.id, git: how.where.git === 'code' ? 'code' : 'mine' } : 'everywhere', computers: places }
@@ -221,7 +225,7 @@ export const stopCommand = (kind) => ({
 /** @param {Kind} kind @returns {Record<string, import('./part.mjs').DraftKind>} */
 export const commonDrafts = (kind) => ({
   [`${kind}.trouble`]: {
-    name: `说一个${wordFor(kind)}不好用`,
+    name: `说一个${wordIn(kind, '不好用')}`,
     async card({ params: { id } }, needs) {
       const { one } = await sharedAt(needs, kind, id)
       return { about: `trouble ${id}`, title: `说${inQuotes(kind, one)}不好用`, to: `团队的管理员${one.ownerId && !one.mine ? `，和写它的 ${one.owner}` : ''}`, press: '告诉他们', sends: { id } }
@@ -232,7 +236,7 @@ export const commonDrafts = (kind) => ({
     }
   },
   [`${kind}.stop`]: {
-    name: `下架${wordFor(kind)}`,
+    name: `下架${wordIn(kind)}`,
     async card({ params: { id } }, needs) {
       const { one, isAdmin } = await sharedAt(needs, kind, id)
       if (!isAdmin) throw new TeamError('person', `只有管理员能下架。它不好用的话，用 ${callOf([kind, 'trouble', one.name, '出了什么'])} 告诉管理员。`)

@@ -1,4 +1,5 @@
 /** Keeps the team server's copy of one session like the session's file on this computer. */
+import { createHash } from 'node:crypto'
 import { asTitle } from './clean.mjs'
 import { OLD_RESULT, shortenResult } from './cut.mjs'
 import { foldersOf, gitState, modeSince, titlesIn } from './files.mjs'
@@ -44,6 +45,9 @@ export class SessionSync {
   #isBegunAnew = false
   /** Its title since all of the file was read; until then it is not known what has to be left out of that. */
   #title
+  /** What stands for the name that it has of its own, uncleaned, by now, and when the server was told of its title last; '' for none. The second is not known where an older program told it. */
+  #called
+  wasCalled
   /** When the cleaner last looked at the `.env` files. */
   #envReadAt = 0
   #reported = null
@@ -86,6 +90,19 @@ export class SessionSync {
 
   get title() {
     return this.#title ?? this.#cleaner.cleanTitle(this.#session.title, this.#session)
+  }
+
+  /**
+   * Whether it has got another name since the server was told of one. A password in a title that no `.env` tells any more
+   * looks like that to the server, which then keeps the one that it has: this computer knows that nobody gave it a new one.
+   */
+  get isRenamed() {
+    return this.wasCalled !== undefined && Boolean(this.#called) && this.#called !== this.wasCalled
+  }
+
+  /** The server took its title. */
+  titleIsTold() {
+    this.wasCalled = this.#called
   }
 
   /** How many were left out in all. An item that was brought twice, as it changed, counts once. */
@@ -199,6 +216,7 @@ export class SessionSync {
     } while (isAnew || this.#transcript.behind)
     const named = this.#named()
     this.#title = this.#cleaner.cleanTitle(named.title, named)
+    this.#called = named.isOwnTitle ? createHash('sha256').update(named.title).digest('hex').slice(0, 32) : ''
   }
 
   /**
@@ -333,8 +351,9 @@ export class SessionSync {
     const report = `${state} ${mode} ${isInChat} ${envMissing} ${title}`
     if (report === this.#reported) return
     const { branch, commit } = await gitState(this.#session.cwd)
-    await this.#link.call('PUT', `${this.#address}/state`, { hostId: this.#hostId, state, mode, inChat: isInChat, title, branch, commit, envMissing })
+    await this.#link.call('PUT', `${this.#address}/state`, { hostId: this.#hostId, state, mode, inChat: isInChat, title, branch, commit, envMissing, ...(this.isRenamed && { isRenamed: true }) })
     this.#reported = report
+    if (title !== undefined) this.titleIsTold()
   }
 }
 

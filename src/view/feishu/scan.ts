@@ -12,15 +12,17 @@ import { Spin } from './project/parts'
 
 export type ScanState = 'waits' | 'expired' | 'refused'
 
-/** So wide it is at least, as Orca's; and a camera has to tell one square from the next. */
-const [WIDE, SQUARE] = [134, 2]
+/** So wide it is at least, as Orca's; a camera has to tell one square from the next; and wider than this it does not fit here. A link that needs more is not drawn: nobody is to hold their phone before what it cannot read. */
+const [WIDE, SQUARE, MOST] = [134, 3, 300]
 const two = (number: number) => String(number).padStart(2, '0')
 
 function drawn(link: string): { size: number; wide: number; path: string } | null {
   try {
     const { size, data } = encode(link, { ecc: 'L', border: 0 })
+    const wide = size * Math.max(SQUARE, Math.floor(WIDE / size))
+    if (wide > MOST) return null
     const path = data.flatMap((row, y) => row.flatMap((isDark, x) => (isDark ? `M${x} ${y}h1v1h-1z` : []))).join('')
-    return { size, wide: size * Math.max(SQUARE, Math.floor(WIDE / size)), path }
+    return { size, wide, path }
   } catch {
     return null // longer than such a square can hold
   }
@@ -46,14 +48,13 @@ export function ScanToAgree({ app, link, until, state, isBusy = false, lead = '�
   return html`
     <div class="feishu-scan mt8">
       <div class="row gap12 said wrap">
-        ${square ? html`
-          <div class=${`feishu-square ${isOver ? 'over' : ''}`}><svg width=${square.wide} height=${square.wide} viewBox=${`0 0 ${square.size} ${square.size}`} fill="currentColor" shape-rendering="crispEdges" role="img" aria-label="用飞书扫的二维码"><path d=${square.path} /></svg></div>`
-          : html`<div class="small muted">链接太长，画不成二维码，用旁边两种办法。</div>`}
-        <div class="col gap6 feishu-ways"><b>${lead}</b>
+        ${square && html`
+          <div class=${`feishu-square ${isOver ? 'over' : ''}`}><svg width=${square.wide} height=${square.wide} viewBox=${`0 0 ${square.size} ${square.size}`} fill="currentColor" shape-rendering="crispEdges" role="img" aria-label="用飞书扫的二维码"><path d=${square.path} /></svg></div>`}
+        <div class="col gap6 feishu-ways"><b>${square ? lead : '到飞书的网页上，用你自己的账号点同意'}</b>
           ${isOver ? html`<span class="small warnfg" role="status">${state === 'refused' ? '你在飞书里点了取消' : '过期了'}</span><button class="btn sm pri" disabled=${isBusy} onClick=${onAgain}>${isBusy ? '正在拿新的…' : '换一个'}</button>`
             : html`<button class="btn sm" onClick=${() => openLink(link)}>在浏览器中打开</button><button class="link small" onClick=${() => copied(copy(link), '链接')}>复制链接</button>`}
         </div>
       </div>
-      <div class="row gap6 small muted mt8">${isOver ? html`<span class="grow"></span>` : html`<${Spin} /><span class="grow" role="status">正在等待扫码<${Left} key=${until} app=${app} until=${until} /></span>`}${onCancel && html`<button class="link small" onClick=${onCancel}>取消</button>`}</div>
+      <div class="row gap6 small muted mt8">${isOver ? html`<span class="grow"></span>` : html`<${Spin} /><span class="grow" role="status">${square ? '正在等待扫码' : '正在等你同意'}<${Left} key=${until} app=${app} until=${until} /></span>`}${onCancel && html`<button class="link small" onClick=${onCancel}>取消</button>`}</div>
     </div>`
 }

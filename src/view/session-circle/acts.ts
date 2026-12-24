@@ -21,7 +21,8 @@ export function createCircleActs(needs: Needs) {
   // ----- what waits for this person -----
 
   async function readInbox(): Promise<void> {
-    if (!isOn()) return
+    // Turned off at the server, nothing of it can be done any more: no row of it stays.
+    if (!isOn()) return set({ inbox: [], passes: [], left: [] })
     const [inbox, passes, left] = await Promise.all([asker.ask('session-circle.inbox'), asker.ask('session-circle.passes'), asker.ask('session-circle.left')])
     if (inbox.ok) set({ inbox: inbox.value })
     if (passes.ok) set({ passes: passes.value })

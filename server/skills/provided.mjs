@@ -8,7 +8,8 @@
  *   provided.offer({ key, name, title, files: [{ path: 'SKILL.md', text }], note, why })
  *
  * waits for an administrator. `note`: what is different in it, for everybody; `why`: what it goes by, for them. It takes
- * the place of one that still waits. The answer is its id, or null when the team has just that already. It throws an
+ * the place of one that still waits. The answer is its id, or null when the team has just that already, or an
+ * administrator gave just that back. It throws an
  * `Error` with words for a person when it can be no such skill.
  *
  *   provided.release({ key, name, title, files, note })
@@ -17,8 +18,7 @@
  * team. What was out once is not brought out again: an administrator may have gone back to an older one.
  *
  * `current(key)`: `{ version, at, note, fingerprint, files }`, or null. `history(key)`: `[{ version, at, note, by }]`, the
- * newest first. `whenSettled(listener)`: `{ key, id, state: 'published' | 'returned', version, by, why }`.
- * `figures(key, (version) => '查了 41 次，找到 33 次')`: what stands under each of its versions; '' for nothing.
+ * newest first. `figures(key, (version) => '查了 41 次，找到 33 次')`: what stands under each of its versions; '' for nothing.
  */
 import { textOf } from '../../host/skills/package.mjs'
 import { wordsAlone } from './rules.mjs'
@@ -34,11 +34,7 @@ export function createProvided({ skills, suggestions, publish, changed }) {
   return {
     offer, release, current, history, figuresOf: (key, version) => figures.get(key)?.(version) ?? '',
     /** @param {string} key @param {(version: number) => string} tell */
-    figures: (key, tell) => void figures.set(key, tell),
-    /** @param {(settled: { key: string, id: string, state: 'published' | 'returned', version?: number, by: { id: string, name: string }, why: string }) => void} listener */
-    whenSettled: (listener) => suggestions.whenSettled(({ key, id, state, version, by, why }) => {
-      if (key !== null) listener({ key, id, state, version, by, why })
-    })
+    figures: (key, tell) => void figures.set(key, tell)
   }
 
   /** @param {Provided & { why: string }} offered @returns {string | null} */
@@ -46,10 +42,10 @@ export function createProvided({ skills, suggestions, publish, changed }) {
     const content = wordsAlone({ name, files, note })
     const now = skills.keyed(key)
     if (now?.state === 'shared' && now.fingerprint === content.fingerprint) return null
-    const before = skills.openSuggestions().filter((one) => one.key === key)
-    const same = before.find(({ fingerprint }) => fingerprint === content.fingerprint)
-    if (same) return same.id
-    for (const { id } of before) suggestions.drop(id)
+    const last = skills.lastOffered(key)
+    // It waits still; or an administrator said no to just that, and does not want to be asked again.
+    if (last?.fingerprint === content.fingerprint && last.state !== 'gone') return last.state === 'open' ? last.id : null
+    if (last?.state === 'open') suggestions.drop(last.id)
     return suggestions.put(content, { byId: null, key, why, title })
   }
 

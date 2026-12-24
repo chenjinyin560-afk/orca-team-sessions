@@ -1,7 +1,7 @@
 /** For 要做的: the accounts of this person that are nearly used up, as long as something of theirs runs on them. */
 import type { App } from '../acts'
 import type { Offer } from '../logic/offers'
-import { keyOfOwn, type Rec } from '../logic/records'
+import { recordHere } from '../logic/own-keys'
 import type { Row, RowAct } from '../shell/todo'
 import { passing } from '../session-circle/offers'
 import { switching } from './offers'
@@ -12,7 +12,7 @@ export function accountRows(app: App): Row[] {
   const me = state.status.value?.me
   if (!me) return []
   return state.accounts.shorts.map((short): Row => {
-    const first = short.sessions.map(({ id }) => state.records[keyOfOwn(me.id, id)]).find(Boolean) as Rec | undefined
+    const first = short.sessions.map(({ id }) => recordHere(state, me.id, id)).find(Boolean)
     const act = (offer: Offer | null | undefined): RowAct[] => (offer ? [{ name: offer.name, act: offer.act, isBusy: offer.going !== '' }] : [])
     return {
       id: `account ${short.id}`, urgency: 'quota', agent: short.agent, at: `还剩 ${short.left}%`, text: endWords(short, state.now), quote: aboutWords(short, state.now),

@@ -69,9 +69,9 @@ async function show(given) {
 const inFull = (text) => `${shortened(plain(text), MOST_OF_ONE)}${[...text].length > MOST_OF_ONE ? '\n（没有全部显示）' : ''}`
 
 /** What would run, as it is written. @param {{ files: any[], changes: any[] }} look `changes`: of one that is here already only what is different */
-function whatRuns({ files, changes }, isUpdate) {
+function whatRuns({ files, changes, runs: why }, isUpdate) {
   const all = isUpdate ? changes.filter(({ runs, path }) => runs || path === MAIN).map(({ path, how, lines }) => ({ name: `${path}（${how}）`, value: inFull(lines.join('\n') || how) }))
-    : files.filter(({ runs }) => runs).map(({ path, text }) => ({ name: `${path} 会运行`, value: inFull(text ?? '不是文字，看不了') }))
+    : files.filter(({ runs, path }) => runs || (why && path === MAIN)).map(({ path, runs, text }) => ({ name: `${path}${runs ? ' 会运行' : ''}`, value: inFull(text ?? '不是文字，看不了') }))
   return [...all.slice(0, MOST_FILES), ...(all.length > MOST_FILES ? [{ name: '另外', value: `还有 ${all.length - MOST_FILES} 个，在${pageOf('skill')}里点开它看` }] : [])]
 }
 

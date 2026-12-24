@@ -5,6 +5,7 @@
  */
 import { useLayoutEffect, useRef } from '../lib/preact-htm.mjs'
 import { isForBox, isToFind, OWN_KEYS, pageOf } from '../logic/keys'
+import { areListsHidden } from '../parts/sides'
 import type { Field } from './composer'
 
 type Session = {
@@ -32,10 +33,18 @@ export function useSessionKeys(session: Session): void {
   }, [])
 
   useLayoutEffect(() => {
-    /** Not while a dialog lies over it. */
+    const paneOf = () => now.current.box.current!.closest('.pane')!
+    /** The lists were pressed on last, or have had the focus: a button there that goes, or cannot be pressed any more, leaves it to the page. */
+    let isInLists = false
+    const onUse = ({ target }: Event) => {
+      const side = (target as Element | null)?.closest?.('.pane') // the page itself is on neither
+      if (side) isInLists = side !== paneOf()
+    }
+    /** Not while a dialog or a menu lies over it. What the page itself has is for the side that was used last. */
     const isHere = (target: EventTarget | null): boolean => {
-      const [pane, element] = [now.current.box.current!.closest('.pane')!, target as Element]
-      return (pane.contains(element) || element.contains(pane)) && !document.querySelector('[aria-modal=true]')
+      const [pane, element] = [paneOf(), target as Element]
+      const isPages = !pane.contains(element) && element.contains(pane) && (!isInLists || areListsHidden())
+      return (pane.contains(element) || isPages) && !document.querySelector('[aria-modal=true], [role=menu]')
     }
     /** What a key does here; null: nothing, it is for whatever has the focus. */
     const actOf = (event: KeyboardEvent): (() => void) | null => {
@@ -67,9 +76,13 @@ export function useSessionKeys(session: Session): void {
       event.preventDefault()
       now.current.onBack()
     }
+    document.addEventListener('pointerdown', onUse, true)
+    document.addEventListener('focusin', onUse, true)
     document.addEventListener('keydown', onKey, true)
     document.addEventListener('mouseup', onRelease, true)
     return () => {
+      document.removeEventListener('pointerdown', onUse, true)
+      document.removeEventListener('focusin', onUse, true)
       document.removeEventListener('keydown', onKey, true)
       document.removeEventListener('mouseup', onRelease, true)
     }

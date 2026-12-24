@@ -239,10 +239,25 @@ export function cardFrom(sent) {
 }
 
 /** Whether something in a text that everybody reads looks like a key: a word of it, or what follows a name. */
-function hasSecret(text) {
+export function hasSecret(text) {
   const bare = text.replace(/\{\w+\}/g, '')
   return cleanTextAgain(bare) !== bare || bare.split(/[\s=&?/,;，。]+/).some((word) => isLikeKey(word) && word.length >= 24 && !/^(?:[\w.-]+@)?sha256:/.test(word) && !/^[0-9a-f]{64}$/.test(word))
 }
+
+/**
+ * Whether a server starts just what another one did, or goes to just the same address: the same package, whatever its
+ * version. Only then may keys that were filled in for the one go to the other.
+ * @param {Card} one @param {Card} other
+ */
+export function isSameTarget(one, other) {
+  if (one.type !== other.type) return false
+  if (one.type === 'address') return one.url === other.url
+  const [was, is] = [packageOf(one), packageOf(other)]
+  return was !== null && is !== null && was.source === is.source && was.name === is.name
+}
+
+/** All that decides what a server does here: two cards for which this is the same differ in words for people alone. @param {Card} card */
+export const startOf = ({ type, command, args, url, given, keys }) => JSON.stringify([type, command, args, url, Object.entries(given).sort(), keys.map(({ name, where, shape = '' }) => [name, where, shape]).sort()])
 
 /** What is filled in as one has to: nothing is left out. @returns {string[]} the names that lack a value */
 export const lacking = (card, values) => card.keys.filter(({ name }) => !values[name]?.trim()).map(({ name }) => name)

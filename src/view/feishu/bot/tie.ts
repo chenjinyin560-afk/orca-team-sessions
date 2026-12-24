@@ -13,8 +13,10 @@ import type { BotsState } from './state'
 const ONLY: Record<Choice['onlyAnswers'], (one: Choice) => string> = {
   tools: () => '从它复制一份只能看的来答，不打断正在做的',
   sandbox: () => '从它复制一份只能看的来答，不打断正在做的',
-  asked: ({ kind, agent }) => (kind === 'new' ? '新会话的第一句，只能叮嘱它别动代码，不敢保证。以后 Claude 和 Codex 会复制一份只能看的来答' : `${agent.name} 关不掉工具：每一句直接问这个会话，后面叮嘱它别动代码，不敢保证`)
+  asked: ({ agent }) => `${agent.name} 关不掉工具：每一句直接问这个会话，后面叮嘱它别动代码，不敢保证`
 }
+/** Nothing keeps a session that is only begun from doing more than answering. */
+const NEW_CAN_ACT = '新开的会话是能动手的：群里你让他发话的人，能叫它改代码。只要它回答的话，先开好一个会话，再来接它。'
 
 /** What comes of it, of which nothing is about how it answers. */
 export function WhatComes({ place, one }: { place: Place; one: Choice }) {
@@ -35,7 +37,7 @@ export function WhatComes({ place, one }: { place: Place; one: Choice }) {
 const connected = (bot: Bot, place: Place, one: Choice) => `接上了。${nameOf(place)} 里 @${bot.name}，就是${quoted(one, 10)}来答。`
 
 export function TieDialog({ app, state, acts, about }: { app: App; state: BotsState; acts: BotActs; about: { bot: string; place: string; choice: Choosing } }) {
-  const [hands, setHands] = useState(false)
+  const [isAllowed, setAllowed] = useState(false)
   const open = state.open?.id === about.bot ? state.open.bot : null
   const bot = open?.value
   const place = bot?.groups.find(({ id }) => id === about.place)
@@ -44,20 +46,22 @@ export function TieDialog({ app, state, acts, about }: { app: App; state: BotsSt
   if ((!open || open.reading || state.choices.reading) && (!bot || !place || !one)) return html`<${Dialog} title="接到群里" onClose=${acts.closeDialog}><div class="muted small" role="status">正在看这个群……</div><//>`
   if (!bot || !place || !one || !who) return html`<${Dialog} title="接到群里" onClose=${acts.closeDialog}><div class="note plain">${open?.failure?.text ?? state.choices.failure?.text ?? '这个群或者这个会话已经不在了。'}</div><//>`
   const isGoingOn = state.doing.includes(`tie ${place.id}`)
+  const hands = one.kind === 'new' || isAllowed
   const mayAsk = (one.lets ?? []).filter((name) => name !== app.state.status.value?.me?.name)
   const go = async () => {
     if (await acts.tie(bot.id, { place }, who, connected(bot, place, one), hands)) acts.closeDialog()
   }
   return html`
     <${Dialog} title=${`接到 ${nameOf(place)}`} onClose=${acts.closeDialog}
-      foot=${html`<${Leave} isGoingOn=${isGoingOn} onClose=${acts.closeDialog} /><button class="btn pri" disabled=${isGoingOn || place.isExternal} onClick=${go}>${isGoingOn ? '正在接…' : place.answerer && place.answerer.key !== one.key ? '换成它' : '接上'}</button>`}>
+      foot=${html`<${Leave} isGoingOn=${isGoingOn} onClose=${acts.closeDialog} /><button class="btn pri" disabled=${isGoingOn || place.isExternal !== false} onClick=${go}>${isGoingOn ? '正在接…' : place.answerer && place.answerer.key !== one.key ? '换成它' : '接上'}</button>`}>
       <div class="small muted">群里 @${bot.name}，由${quoted(one)}来答</div>
-      ${place.isExternal ? html`<div class="note danger mt8">这个群里有公司外面的人，先不能接：回答会给他们看到。</div>` : html`
+      ${place.isExternal !== false ? html`<div class=${`note mt8 ${place.isExternal ? 'danger' : 'plain'}`}>${place.isExternal ? '这个群里有公司外面的人，先不能接：回答会给他们看到。' : '正在问飞书，群里有没有公司外面的人。问到了才能接。'}</div>` : html`
         <div class="mt8"><${WhatComes} place=${place} one=${one} /></div>
-        ${one.kind !== 'bot' && html`
+        ${one.kind === 'new' && html`<div class="note warn mt8">${NEW_CAN_ACT}</div>`}
+        ${one.kind === 'session' && html`
           <div class="mt8" role="radiogroup" aria-label="在群里能做什么">
-            <${Choose} on=${!hands} title="只回答，不动代码" about=${ONLY[one.onlyAnswers](one)} disabled=${isGoingOn} onPick=${() => setHands(false)} />
-            <${Choose} on=${hands} title="也能叫它动手" about=${`只有你让他发话的人能叫：${mayAsk.length > 0 ? mayAsk.join('、') : '现在一个也没有'}`} disabled=${isGoingOn} onPick=${() => setHands(true)} />
+            <${Choose} on=${!hands} title="只回答，不动代码" about=${ONLY[one.onlyAnswers](one)} disabled=${isGoingOn} onPick=${() => setAllowed(false)} />
+            <${Choose} on=${hands} title="也能叫它动手" about=${`只有你让他发话的人能叫：${mayAsk.length > 0 ? mayAsk.join('、') : '现在一个也没有'}`} disabled=${isGoingOn} onPick=${() => setAllowed(true)} />
           </div>`}
         ${isGoingOn && one.isLocal && html`<div class="row gap6 small muted mt8" role="status"><${Spin} />正在先共享这个会话，长的要一两分钟</div>`}`}
     <//>`
@@ -65,7 +69,7 @@ export function TieDialog({ app, state, acts, about }: { app: App; state: BotsSt
 
 /** The same without a dialog, for a bot that is only being made: a group, and one of three kinds of whoever answers. */
 export function PickAnswer({ state, acts, bot }: { state: BotsState; acts: BotActs; bot: Bot }) {
-  const free = bot.groups.filter(({ answerer, isExternal }) => !answerer && !isExternal)
+  const free = bot.groups.filter(({ answerer, isExternal }) => !answerer && isExternal === false)
   const { value: choices, reading } = state.choices
   const own = offered(choices?.sessions ?? []).filter(({ isMine }) => isMine)
   const [picked, pick] = useState('')
@@ -88,9 +92,9 @@ export function PickAnswer({ state, acts, bot }: { state: BotsState; acts: BotAc
         ${choices?.bots && choices.bots.length > 0 && html`
           <${Choose} on=${kind === 'bot'} title=${choices.bots.length === 1 ? `我的 Orca Bot「${choices.bots[0].name}」` : '我的一个 Orca Bot'} about="每个话题是它单独的一段聊天，互不串。你的 Orca 要开着" onPick=${() => setKind('bot')} />
           ${kind === 'bot' && choices.bots.length > 1 && html`<div class="feishu-indent">${select('哪个 Orca Bot', 'orcaBot' in chosen ? chosen.orcaBot : '', choices.bots.map(({ id, name }) => [id, name]), setOrcaBot)}</div>`}`}
-        <${Choose} on=${kind === 'new'} title="新开一个会话" about="专门答这个群" onPick=${() => setKind('new')} />
+        <${Choose} on=${kind === 'new'} title="新开一个会话" about="专门答这个群，也能动手" onPick=${() => setKind('new')} />
       </div>
-      ${one && html`<div class="small mt8"><${WhatComes} place=${place} one=${one} /></div>${one.kind !== 'bot' && html`<div class="small muted mt4">只回答，不动代码，以后能改。${one.onlyAnswers === 'asked' && `${ONLY.asked(one)}。`}</div>`}`}
-      <button class="btn sm pri mt8" disabled=${!one || !who || isBusy} onClick=${() => who && one && void acts.tie(bot.id, { place }, who, connected(bot, place, one))}>${isBusy ? '正在接…' : `接到 ${nameOf(place)}`}</button>
+      ${one && html`<div class="small mt8"><${WhatComes} place=${place} one=${one} /></div>${one.kind === 'new' ? html`<div class="note warn mt4">${NEW_CAN_ACT}</div>` : one.kind === 'session' && html`<div class="small muted mt4">只回答，不动代码，以后能改。${one.onlyAnswers === 'asked' && `${ONLY.asked(one)}。`}</div>`}`}
+      <button class="btn sm pri mt8" disabled=${!one || !who || isBusy} onClick=${() => who && one && void acts.tie(bot.id, { place }, who, connected(bot, place, one), one.kind === 'new')}>${isBusy ? '正在接…' : `接到 ${nameOf(place)}`}</button>
     </div>`
 }

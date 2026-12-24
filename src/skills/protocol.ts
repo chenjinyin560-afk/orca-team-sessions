@@ -36,8 +36,8 @@ export type Choices = {
   workspaces: { id: string; name: string; project: string; place: string; folder: string }[]
   hasOrcaList: boolean
 }
-/** How it went on each computer: `text` null, it is there; else why it is not. */
-export type OnComputer = { place: string; name: string; text: string | null }
+/** How it went on each computer: `text` null, it is there; else why it is not. `note`: what this person has to know besides. */
+export type OnComputer = { place: string; name: string; text: string | null; note?: string }
 /** One place where something of the team was put, in few words: “全部 AI · 所有项目”. */
 export type Line = { place: string; computer: string; words: string }
 
@@ -88,9 +88,13 @@ export type LocalServer = Local & {
   agents: string[]
   /** Where it is written: in Orca's list, or in files of the agents. */
   inOrca: boolean
+  /** It took the place of one that this person had themselves, and that can come back. */
+  hasOwn: boolean
   login: boolean
   tools: number | null
   tokens: number | null
+  /** How it went the last time that somebody had it started here. */
+  last?: { at: number; text: string; isGood: boolean }
 }
 
 export type FileAbout = { path: string; size: number; runs: boolean }
@@ -121,6 +125,8 @@ type Shared = {
   by: string | null
   changedAt: number
   users: Person[]
+  /** On which computers this person has it, as they said it last; also those that are not connected now. */
+  mineOn: { computer: string; name: string }[]
   /** In the last seven days. */
   uses: number
   /** For administrators, and for whoever it is from. */
@@ -132,7 +138,7 @@ type Shared = {
   /** Whether it is on this computer, and how: see `LocalState`. */
   here: 'no' | 'installed' | 'update' | 'edited' | 'mine'
 }
-export type TeamSkill = Shared & { files: FileAbout[]; scripts: string[]; asksNothingFor: string; runsAtOnce: boolean; license: string; needs: string; source: string }
+export type TeamSkill = Shared & { files: FileAbout[]; scripts: string[]; asksNothingFor: string; runsAtOnce: boolean; /** Nothing in it has to be looked at before it is on somebody's computer. */ isWords: boolean; license: string; needs: string; source: string }
 export type Key = { name: string; where: 'env' | 'arg' | 'url' | 'header'; how: string; shape?: string }
 export type Card = { type: 'command' | 'address'; command: string; args: string[]; url: string; keys: Key[]; given: Record<string, string>; login: boolean; inside: boolean; tools: number | null; tokens: number | null; toolNames: string[] }
 /** `line`: all that it starts, or where it goes. */
@@ -187,7 +193,7 @@ export type Tried =
   | { kind: 'works'; tools: { name: string; about: string }[]; tokens: number; about: string }
   | { kind: 'missing'; program: string }
   | { kind: 'ended' | 'key' | 'unreachable' | 'odd'; said: string }
-  | { kind: 'login' | 'silent' | 'checked' }
+  | { kind: 'login' | 'silent' | 'checked' | 'unfit' }
 /**
  * A server of one's own as it would be shared. `open`: what is in its environment and looks like no secret, to be shared if
  * its owner says so. `version`: the one that is fixed now, and how that was found; null: its owner has to say which.
@@ -205,6 +211,16 @@ export type PutServer = { way: 'orca' } | { way: 'files'; agents: string[]; skip
  */
 export type InstalledNow = { place: string; computer: string; put: PutServer | null; tried: Tried | null; name: string; text?: string }
 
+/**
+ * This person has one of that name themselves. `free`: what the team's can be called beside it. `mayReplace`: theirs can be
+ * put by; else `why` not. `lost`: its keys that Orca keeps and tells nobody, so that they cannot come back with it.
+ */
+export type NameTaken = { taken: string; free: string; mayReplace: boolean; why: string; lost: string[] }
+/**
+ * What a newer version of a server would change. `on`: what each computer starts now, which can be different ones.
+ * `isSame`: it does just what is there already, and only words for people are others.
+ */
+export type ServerChanges = { from: number; line: string; isSame: boolean; newKeys: Key[]; on: { computer: string; before: string }[]; notes: { version: number; note: string }[] }
 /** What became of what somebody wanted to put into the team. */
 export type PutIn = { isPublished: true; id: string; version: number } | { isPublished: false; suggestion: string }
 
@@ -246,7 +262,7 @@ declare module 'orca' {
     'skills.troubleDone': { input: { id: string }; output: Answer<null> }
     'skills.suggestion': { input: { id: string }; output: Answer<SuggestionInFull> }
     /** By an administrator. `fingerprint` and `against`: what they saw, and beside which version. `files`: its words as they have changed them. `why`: when it is given back. */
-    'skills.decide': { input: { id: string } & ({ publish: true; fingerprint: string; against: number; files?: { path: string; text: string }[] } | { publish: false; why: string }); output: Answer<{ version: number } | null> }
+    'skills.decide': { input: { id: string } & ({ publish: true; fingerprint: string; against: number; files?: { path: string; text: string }[] } | { publish: false; why: string }); output: Answer<{ id: string; version: number } | null> }
     /** By whoever suggested it: it is not wanted any more, or they have read why it came back. */
     'skills.takeBackSuggestion': { input: { id: string }; output: Answer<null> }
     /** The newest first. */
@@ -260,24 +276,28 @@ declare module 'orca' {
 
     /** `version` and `address`: as its owner has said them, in the place of what it has here. */
     'skills.card': { input: { key: string; version?: string; address?: string }; output: Answer<OwnCard> }
-    'skills.tryOwn': { input: { key: string; version?: string; address?: string }; output: Answer<Tried> }
+    /** Starts it on this computer, once this person has seen what that starts: with `version`, as it is to be shared, else just as it is. */
+    'skills.tryOwn': { input: { key: string; version?: string }; output: Answer<Tried> }
+    /** Asks where the package is from. */
+    'skills.newest': { input: { key: string }; output: Answer<{ version: string; about: string } | null> }
     'skills.shareServer': { input: ShareServer; output: Answer<PutIn> }
-    /** For the first time, or in the place of an older version. `values`: what this person filled in. They go to where the server is kept on this computer, and nowhere else. `anyway`: it is put there also if it does not work now. `moves`: it goes from everywhere else where it was until now. */
-    'skills.installServer': { input: { id: string; fingerprint: string; values: Record<string, string>; how: How; as?: string; anyway?: boolean; moves?: boolean }; output: Answer<InstalledNow[]> }
+    /** For the first time, or in the place of an older version. `values`: what this person filled in. They go to where the server is kept on this computer, and nowhere else. `anyway`: it is put there also if it does not work now. `moves`: it goes from everywhere else where it was until now. `replaces`: this person's own of the same name on this computer is put by. */
+    'skills.installServer': { input: { id: string; fingerprint: string; values: Record<string, string>; how: How; as?: string; anyway?: boolean; moves?: boolean; replaces?: boolean }; output: Answer<InstalledNow[]> }
     /** The new version in every place where it is, as it is there. `values`: what is to be filled in for the first time. */
     'skills.updateServer': { input: { id: string; fingerprint: string; values: Record<string, string>; anyway?: boolean }; output: Answer<InstalledNow[]> }
     /** Whether one of this name is there already, where it is to go; and which name is free. */
-    'skills.serverName': { input: { id: string; how: How }; output: Answer<{ taken: string; free: string } | null> }
+    'skills.serverName': { input: { id: string; how: How }; output: Answer<NameTaken | null> }
     /** What is different in the newer version; `newKeys`: what is to be filled in, as it was not there before or is not known here. */
-    'skills.serverChanges': { input: { id: string }; output: Answer<{ before: string; from: number; newKeys: Key[]; notes: { version: number; note: string }[] }> }
-    'skills.tryServer': { input: { key: string }; output: Answer<Tried> }
+    'skills.serverChanges': { input: { id: string }; output: Answer<ServerChanges> }
     /** Opens the page of the other side in the browser, by way of Orca. Answers with its address. */
     'skills.signIn': { input: { key: string }; output: Answer<{ address: string }> }
     'skills.removeServer': { input: { id: string }; output: Answer<OnComputer[]> }
+    /** The team's goes, and this person's own that it took the place of is there again. `lost`: it was in Orca's list with keys, which Orca told nobody, so that they have to add it themselves; `left`: into the files of these agents it could not be put back. */
+    'skills.putBackServer': { input: { id: string }; output: Answer<{ lost: { line: string; keys: string[] } | null; left: string[] }> }
 
     /** What stands in front of the box when this goes along with some words: '' where it is here already, 会装上, or 要先安装. */
     'skills.mark': { input: { kind: Kind; id: string }; output: Answer<string> }
-    /** What is to be handed to a session for using it there. */
-    'skills.use': { input: { kind: Kind; key?: string; id?: string; once?: boolean }; output: Answer<Handing> }
+    /** What is to be handed to a session for using it there. `once`: for that one alone, without installing it: the fingerprint of what this person looked at. */
+    'skills.use': { input: { kind: Kind; key?: string; id?: string; once?: string }; output: Answer<Handing> }
   }
 }

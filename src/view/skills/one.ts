@@ -11,6 +11,7 @@ import { BesideHead } from '../shell/beside'
 import type { Beside, Own } from '../shell/page'
 import { unread } from '../store'
 import type { SkillsActs } from './acts'
+import { TO_START } from './acts-base'
 import { FileList } from './files'
 import { History } from './history'
 import { isAdminIn, isServer, localOf, teamOf, type Local, type Shared, type SkillsState } from './state'
@@ -83,7 +84,7 @@ function PageHead(given: Given) {
 function Notes({ app, own, side, local, shared }: Given) {
   if (side !== 'local' || !local) return null
   const { acts } = own
-  if (local.state === 'suggested') return html`<div class="note info mt8">提给管理员了，等他看。他发布或者退回，都会告诉你。<button class="link inline" onClick=${() => void acts.takeBackSuggestion(local.suggestion!)}>收回来</button></div>`
+  if (local.state === 'suggested') return html`<div class="note info mt8">等管理员看。他发布或者退回，这里自己会变，也会告诉你。</div>`
   if (local.state === 'returned') return html`<div class="note warn mt8"><b>管理员退回了。</b>${local.why}。改好了可以再提。</div>`
   if (local.state === 'stopped') return html`<div class="note plain mt8">它从团队里下架了。你这份照样能用，不会再更新。</div>`
   if (local.state === 'taken') return html`<div class="note danger mt8">${local.by?.name} 收回了它：${local.why}。已经开着的对话可能用过它，请关掉重开。<button class="link inline" onClick=${() => { acts.known(local.id!); app.acts.closeBeside() }}>知道了</button></div>`
@@ -150,17 +151,20 @@ function SkillPage(given: Given) {
     </div>`
 }
 
-/** Has it tried once more, and says how that went in the place of the button. */
-function Checker({ acts, id }: { acts: SkillsActs; id: string }) {
+/** Has it started once more, just what stands over it, and says how that went in the place of the button. */
+function Checker({ acts, one: { key, type, last }, now }: { acts: SkillsActs; one: LocalServer; now: number }) {
   const [state, setState] = useState<{ isTrying: boolean; tried: Tried | null; text: string }>({ isTrying: false, tried: null, text: '' })
   const go = async () => {
     setState({ isTrying: true, tried: null, text: '' })
-    const answer = await acts.ask('skills.tryServer', { key: id })
+    const answer = await acts.ask('skills.tryOwn', { key }, TO_START)
     setState({ isTrying: false, tried: answer.ok ? answer.value : null, text: answer.ok ? '' : answer.text })
   }
   const words = state.tried ? triedWords(state.tried) : null
   if (words?.isGood) return html`<span class="small okfg skills-plain">能用，${words.text}</span>`
-  return html`${(words || state.text) && html`<span class="small dangerfg skills-plain anywhere">${words?.text ?? state.text}</span>`}<button class="btn sm ghost" disabled=${state.isTrying} onClick=${go}>${state.isTrying ? '正在检查…' : '检查连接'}</button>`
+  const said = words?.text ?? state.text
+  return html`
+    ${said ? html`<span class="small dangerfg skills-plain anywhere">${said}</span>` : last && html`<span class="small muted skills-plain anywhere">${ago(last.at, now)}试过：${last.text}</span>`}
+    <button class="btn sm ghost" disabled=${state.isTrying} onClick=${go}>${state.isTrying ? '正在试…' : type === 'command' ? '启动它试一下' : '连一下试试'}</button>`
 }
 
 function ServerPage(given: Given) {
@@ -187,7 +191,7 @@ function ServerPage(given: Given) {
       ${side === 'team' && shared!.card.inside && html`<div class="tiny muted">在公司网络里，或者连着 VPN 才通。</div>`}
       ${keys.length > 0 && html`<div class="sec">要填的密钥</div>${keys.map(({ name, how }) => html`<div class="skills-checkline" key=${name}><span class="mono grow cut">${name}</span><span class="small muted anywhere">${side === 'team' ? how || '各人填各人的' : '填好了，只在这台电脑上'}</span></div>`)}`}
       ${login && html`<div class="small mt8 inset">要登录，各人用各人的账号。${local?.inOrca && html`<button class="link inline" onClick=${signIn}>登录</button>`}</div>`}
-      ${local && local.state !== 'taken' && !local.key.startsWith('away ') && html`<div class="sec">${tools ? `能做 ${tools} 件事` : '能不能用'}<span class="grow"></span><${Checker} acts=${acts} id=${local.key} /></div>`}
+      ${local && local.line === line && local.state !== 'taken' && !local.key.startsWith('away ') && html`<div class="sec">${tools ? `能做 ${tools} 件事` : '能不能用'}<span class="grow"></span><${Checker} acts=${acts} one=${local} now=${app.state.now} /></div>`}
       ${side === 'team' && !local && tools !== null && html`<div class="sec">能做 ${tools} 件事</div><div class="small inset">${shared!.card.toolNames.map((tool) => html`<div key=${tool} class="mono">${tool}</div>`)}</div>`}
       ${side === 'local' && local!.lines.length > 0 && html`<div class="sec">在哪里</div><div class="kv inset">${local!.lines.map(({ computer, words }) => html`<span>${computer}</span><span class="anywhere">${words}</span>`)}</div>`}
       ${shared && html`<${Used} own=${own} shared=${shared} now=${app.state.now} />${side === 'team' && html`<${History} app=${app} own=${own} shared=${shared} />`}`}

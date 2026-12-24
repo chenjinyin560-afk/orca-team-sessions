@@ -17,8 +17,10 @@ export type BotsState = {
   row: string
   isFine: boolean
   justDone: JustDone | null
+  /** The bots for which this person does not want to agree now: their squares do not come by themselves. */
+  declined: string[]
   /** What was pressed and is not over yet, by a name of its own. */
   doing: string[]
 }
 
-export const initial: BotsState = { all: unread(), todo: { asking: [], wrong: [], groups: [] }, open: null, choices: unread(), row: '', isFine: false, justDone: null, doing: [] }
+export const initial: BotsState = { all: unread(), todo: { asking: [], wrong: [], groups: [] }, open: null, choices: unread(), row: '', isFine: false, justDone: null, declined: [], doing: [] }

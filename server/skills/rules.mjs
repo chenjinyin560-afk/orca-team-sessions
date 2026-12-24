@@ -5,7 +5,7 @@
  */
 import { CardError, cardFrom, lineOf, markOfCard, SERVER_NAME } from '../../host/mcp/card.mjs'
 import { cleanTextAgain } from '../../host/clean.mjs'
-import { checkSkill, checkSkillGently, whatRuns } from '../../host/skills/check.mjs'
+import { checkSkill, checkSkillGently, notWords, whatRuns } from '../../host/skills/check.mjs'
 import { headOf } from '../../host/skills/front-matter.mjs'
 import { fingerprintOf, isSkillName, PackageError, requirePackage, textOf, unpacked } from '../../host/skills/package.mjs'
 import { oneOf, readable, Refusal } from '../http.mjs'
@@ -14,7 +14,8 @@ import { oneOf, readable, Refusal } from '../http.mjs'
 export const SKILL_ROOM = { bytes: 4 * 1024 * 1024 * 1024, count: 2_000, waiting: 20 }
 export const KINDS = ['skill', 'mcp']
 
-export const wordFor = (kind) => (kind === 'mcp' ? '外部工具' : '技能')
+/** In the middle of a sentence, with the words that follow: a Latin word stands apart from Chinese ones. */
+export const wordIn = (kind, after = '') => (kind === 'mcp' ? ` MCP${after && ' '}${after}` : `技能${after}`)
 
 /** What a person writes for others to read, in one line; without what looks like a password. */
 export const wordsFrom = (value, most = 300) => cleanTextAgain(readable(value).replace(/\s+/g, ' ')).slice(0, most)
@@ -52,7 +53,7 @@ function inShort(files, source = '') {
   return {
     about: readable(about).slice(0, 1_024), fingerprint: fingerprintOf(files), bytes: files.reduce((sum, { data }) => sum + data.length, 0),
     more: {
-      ...whatRuns(files), license: readable(license).slice(0, 200), needs: readable(needs).slice(0, 300), source: wordsFrom(source),
+      ...whatRuns(files), isWords: notWords(files).length === 0, license: readable(license).slice(0, 200), needs: readable(needs).slice(0, 300), source: wordsFrom(source),
       files: files.map(({ path, data, runs }) => ({ path, size: data.length, runs }))
     }
   }
@@ -76,8 +77,8 @@ export function wordsAlone({ name, files: written, note }) {
   const files = asWritten(written)
   const [inTheWay] = checkSkill(files, { name }).filter(({ kind }) => kind === 'stop' || kind === 'ask')
   if (inTheWay) throw new Error(`${inTheWay.file ? `${inTheWay.file}：` : ''}${inTheWay.text}`)
-  const { scripts, runsAtOnce, asksNothingFor } = whatRuns(files)
-  if (scripts.length > 0 || runsAtOnce || asksNothingFor) throw new Error('只能有文字，不能带脚本，也不能有一打开就执行的命令')
+  const [odd] = notWords(files)
+  if (odd) throw new Error(odd.what === 'head' ? 'SKILL.md 的开头只能写 name 和 description，一项一行' : odd.what === 'body' ? 'SKILL.md 里不能有一打开就执行的命令' : `只能有文字和图片：${odd.path}`)
   return { kind: /** @type {const} */ ('skill'), name, note: wordsFrom(note), files, ...inShort(files) }
 }
 

@@ -40,7 +40,7 @@
 .feishu-indent { margin: 4px 0 6px 26px; }
 
 /* a square to be read by a phone, and the other two ways: beside it where there is room. Dark on white in the dark as well, else no camera reads it */
-.feishu-square { flex: none; max-width: 100%; padding: 11px; border: 1px solid var(--p-bd); border-radius: 10px; background: #fff; color: #000; }
+.feishu-square { flex: none; max-width: 100%; padding: 12px; border: 1px solid var(--p-bd); border-radius: 10px; background: #fff; color: #000; }
 .feishu-square svg { display: block; max-width: 100%; height: auto; }
 .feishu-square.over { opacity: .3; }
 .feishu-square.over svg { filter: blur(1.5px); }

@@ -50,7 +50,7 @@ export type State = {
   now: number
   status: Read<Status>
   /** What the join form holds, and how joining went. `pasted`: what was put into the one field for all; `isApart`: the address and the code are asked for each by itself. `whose`: see `Filled` in logic/invitation.ts. */
-  join: { pasted: string; isApart: boolean; server: string; name: string; code: string; whose: string; connect: boolean; busy: boolean; failure: Failure | null }
+  join: { pasted: string; isApart: boolean; server: string; name: string; code: string; whose: { id: string; name: string } | null; connect: boolean; busy: boolean; failure: Failure | null }
 
   /** The page that was chosen by the tabs on top; `pageIn` in shell/pages.ts says which is on screen. */
   page: Shown
@@ -159,7 +159,7 @@ export const PAGE = 40
 
 export function initialState(now: number): State {
   return {
-    circle: initialCircle(), agentDrafts: initialAgentDrafts(), now, status: unread(), join: { pasted: '', isApart: false, server: '', name: '', code: '', whose: '', connect: true, busy: false, failure: null },
+    circle: initialCircle(), agentDrafts: initialAgentDrafts(), now, status: unread(), join: { pasted: '', isApart: false, server: '', name: '', code: '', whose: null, connect: true, busy: false, failure: null },
     page: 'sessions', tab: 'team', halves: {}, beside: [], cameFrom: null, aside: {}, notAsked: null, pageStates: {}, inSettings: false, scrolled: {}, listWidth: null, refreshing: false, open: null, opened: null, queue: NO_QUEUE, seen: {}, drafts: {}, takenBack: {}, begun: [], sent: [], notKept: [], marks: {}, dialog: null, menu: null,
     records: {}, people: [], projects: [], team: unread(), typed: '', search: '', narrowing: {}, isNarrowing: false, limit: PAGE,
     older: { reading: false, failure: null }, allRunning: false, folded: [],
