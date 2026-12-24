@@ -1,0 +1,39 @@
+/* The tabs on top, the switch under them, and 待办. Each page has its own styles in its folder. */
+/* Five of them stand beside the two buttons in the narrowest panel that Orca has. */
+.app .tabs { gap: 0; }
+.app .tabs button { position: relative; padding: 6px 8px; white-space: nowrap; }
+/* Beside an open session the lists can be 240 px wide (parts/divider.ts): the tabs have a line of their own then, closer to each other, and the two buttons stand under them. */
+.app .top { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; }
+.app .top .tabs { flex: 1 0 auto; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.app .top .tabs button { flex: none; }
+.app .top .tabs button:focus-visible { outline-offset: -2px; } /* what can be scrolled cuts off what is outside of it */
+@container (min-width: 640px) {
+  .app.detail .left .top { column-gap: 2px; }
+  .app.detail .left .top .tabs button { padding: 6px 5px; }
+}
+.tabs .n { margin-left: 4px; font-weight: 500; font-size: 11px; line-height: 16px; color: var(--p-mfg); background: var(--p-muted); border-radius: 999px; padding: 0 5px; font-variant-numeric: tabular-nums; }
+.tabs .unseen { position: absolute; top: 5px; right: 1px; width: 6px; height: 6px; }
+.unseen.in { display: inline-block; margin-left: 5px; vertical-align: 2px; width: 6px; height: 6px; }
+
+.seg { display: inline-flex; max-width: 100%; border: 1px solid var(--p-bd); border-radius: 8px; padding: 2px; gap: 2px; background: color-mix(in srgb, var(--p-muted) 55%, transparent); }
+.seg button { border: 0; background: transparent; border-radius: 6px; padding: 3px 10px; color: var(--p-mfg); white-space: nowrap; font-size: 12px; line-height: 18px; }
+.seg button:hover { color: var(--p-fg); }
+.seg button.on { background: light-dark(var(--p-card), #3a3a3a); color: var(--p-fg); font-weight: 600; box-shadow: 0 0 0 1px var(--p-bd), 0 1px 2px rgba(0, 0, 0, .06); }
+.seg.sm button { padding: 1px 9px; }
+
+.item.need { padding-top: 10px; padding-bottom: 10px; }
+.item.first { border-top-color: transparent; }
+.item.tight { align-items: center; padding-top: 6px; padding-bottom: 6px; }
+.mid { align-self: center; }
+.noshrink { flex: none; }
+.fg { color: var(--p-fg); }
+.runs2 { margin-top: 3px; padding: 3px 7px; border-radius: 6px; background: var(--p-muted); font-size: 11.5px; line-height: 1.5; }
+.tool.big.dangerfg .ic { color: var(--p-danger); }
+.tails { padding: 4px 4px 0; gap: 0 14px; }
+.tails .fold { margin: 0; padding: 5px 0; max-width: 100%; }
+.told { margin-top: 4px; }
+.need .aside { color: var(--p-mfg); opacity: 0; }
+.need:hover .aside, .need:focus-within .aside { opacity: 1; }
+
+/* what a page has open beside the lists */
+.head.page { padding-bottom: 10px; border-bottom: 1px solid var(--p-bd); }

@@ -1,0 +1,519 @@
+/** This person's place in the team: the login, the live connection, and this computer's host. */
+import { homedir } from 'node:os'
+import path from 'node:path'
+import type { OrcaWorkerApi } from 'orca/worker'
+import { Host } from '../host/host.mjs'
+import { claudeDirs } from '../host/files.mjs'
+import { featuresOf, mayHaveArrived, ServerError, ServerLink } from '../host/link.mjs'
+import { isOutsideChats, runningSessions } from '../host/live-session.mjs'
+import type { Told } from './in-workspace'
+import { lastTeam, noteTeam } from './last-team'
+import { OrcaAgents } from './orca-agents'
+import type { OrcaChats } from './orca-chats'
+import type { FileSession } from './own-list'
+import type { Change, LastTeam, SessionState, Status, Unreachable } from './protocol'
+import { unsharedIn, type Unshared } from './unshared'
+import type { FateSaid } from './worker/waiting'
+import { Vault } from './vault'
+
+/** Another copy of this plugin is told by it whether this one is in a team: see two-copies/. */
+export const LOGIN = 'login'
+/** The logins that their owner has left with, while their servers still take them for good. */
+const LEFT = 'left'
+/**
+ * The login of someone who joined without connecting this computer, until they connect it. It is not under `login`:
+ * the released plugin, when it is put back, connects the computer of whatever login it finds there, and looks nowhere else.
+ */
+const UNCONNECTED = 'unconnected'
+/** From a server that does not say before whose login a code gives: one that turned out to be somebody's with another name than was given, until whoever joined has said whether it is theirs. The released plugin does not know of it, and so does nothing with it. */
+const SOMEBODYS = 'somebodys'
+/** Under what a login is kept: that says whether this computer connects. */
+const keyFor = (connects: boolean) => (connects ? LOGIN : UNCONNECTED)
+const STATUS_ITEM = 'team'
+const SIGNED_OUT = '登录已失效。请管理员在“成员”里给你“重新登录码”，或者在你另一台还登录着的电脑上，到“设置和成员 → 我的电脑”里点“添加电脑”'
+const NOT_LEFT_THERE = '你已经退出，但现在连不上团队服务器。连上以后会自动在服务器上也退出；在那之前，别的同事还不能连接这个系统账号'
+/** How long to try for: to hear who one is right after joining, and to leave on the server each time Orca is started. */
+const [HEAR_LIMIT, LEAVE_LIMIT] = [8_000, 24 * 3_600_000]
+/** Changes are passed on together this often, however many the server reports. */
+const TELL_EVERY = 300
+/** Whether a login has ended is for the team server to say: what stands in front of one that is away may answer anything. */
+const hasEnded = ({ code }: ServerError) => code === 'signed_out'
+/** What is between the sessions on a computer and their owner alone. Of this one, its program answers that here: none of what is not shared, not even a title, has to go to the server for it. */
+const FOR_OWNER = ['sessions.list', 'session.state', 'own.items', 'own.about', 'own.handOut', 'own.copy']
+/** What the server or a computer says when it does not know whether what was asked of the computer was done. */
+const UNSURE = ['timeout', 'unsure']
+
+type Login = { server: string; token: string; me: NonNullable<Status['me']> }
+type Left = Pick<Login, 'server' | 'token'>
+/** Whose login a code gives; `isNamed`: the name that was given is theirs, as the server compares names. */
+type Whose = { id: string; name: string; isNamed: boolean }
+/** What nobody has said yet to be theirs: a code that was not used, or a login from a server that could not be asked before. */
+type Unsure = { server: string; connect: boolean; name: string } & ({ code: string; id: string } | { login: Login })
+export type HostCall = { callId: string; method: string; params: Record<string, string> }
+type ServerEvent = { type: string; data: Record<string, string> }
+/** What is neither told of sessions nor of computers, for whichever page knows it. */
+type Listener = (type: string, data: Record<string, unknown>) => void
+/** `connected`: the server is there, again or for the first time. `waited`: what became of a message of this person's that waited. */
+type News = { connected(): void; waited(said: FateSaid & { id: string }): void }
+
+/** What was asked for needs a login, and there is none in this Orca. */
+export class NotJoinedError extends Error {
+  constructor() {
+    super('还没有加入团队')
+  }
+}
+
+export class Team {
+  readonly #orca: OrcaWorkerApi
+  readonly #answer: (call: HostCall) => Promise<void>
+  readonly #chats: OrcaChats
+  readonly #vault: Vault
+  /** Only on Windows: elsewhere the process of a session shows itself where that is. */
+  readonly #agents: OrcaAgents | null
+  /** Ends what goes on without a login, too. */
+  readonly #end = new AbortController()
+  #login: Login | null = null
+  #link: ServerLink | null = null
+  #host: Host | null = null
+  #stop = new AbortController()
+  #online = false
+  #problem = ''
+  /** Whether this computer's sessions are read and brought to the server. */
+  #connects = true
+  /** The logins that are still to be ended on their servers, as they are kept. */
+  #left: Left[] = []
+  #leftKept: Promise<unknown> = Promise.resolve()
+  #untold = new Map<string, Change>()
+  readonly #tidying: (() => Promise<void>)[] = []
+  readonly #listeners: Listener[] = []
+  #news: News = { connected: () => {}, waited: () => {} }
+  /** What this server can do, as it said last. */
+  #blocks: string[] | undefined
+  /** All that it knows of, turned on or off. */
+  #knows: string[] | undefined
+  /** Where this person was last, for as long as they are in no team here. */
+  #before: LastTeam | null = null
+  #unsure: Unsure | null = null
+
+  /** `answer` does what the server asks of this Orca. */
+  constructor(orca: OrcaWorkerApi, answer: (call: HostCall) => Promise<void>, chats: OrcaChats) {
+    this.#orca = orca
+    this.#answer = answer
+    this.#chats = chats
+    this.#vault = new Vault(orca)
+    this.#agents = process.platform === 'win32' ? new OrcaAgents(orca) : null
+  }
+
+  get status(): Status {
+    return { me: this.#login?.me ?? null, server: this.#login?.server ?? '', online: this.#online, problem: this.#problem, connects: this.#connects, ...(this.#blocks && { blocks: this.#blocks }), ...(!this.#login && this.#before && { before: this.#before }), ...(!this.#login && this.#unsure && { unsure: { name: this.#unsure.name, server: this.#unsure.server, connect: this.#unsure.connect } }) }
+  }
+
+  get link(): ServerLink {
+    if (!this.#link) throw new NotJoinedError()
+    return this.#link
+  }
+
+  /** What the server calls this computer; null until it is connected. */
+  get hostId(): string | null {
+    return this.#host?.id ?? null
+  }
+
+  /** What the server calls it besides, where another Orca of this person's reaches it as well. */
+  get alsoHere(): string[] {
+    return this.#host?.alsoHere ?? []
+  }
+
+  /** Whether the server can reach this computer now, which takes a moment longer than getting an id. */
+  get isHostOnline(): boolean {
+    return this.#host?.online ?? false
+  }
+
+  /** Whether the server is known to be from before it told a computer that a session's owner wrote something: there it is refused like anybody's while the agent waits for them. */
+  get isBeforeOwnWords(): boolean {
+    return this.#knows !== undefined && !this.#knows.includes('session-circle')
+  }
+
+  /** Whether this computer's sessions are read here. */
+  get readsHere(): boolean {
+    return this.#host !== null
+  }
+
+  /** Passes on to this computer's program which sessions Orca has open here, and its workspaces, if it said: see `OrcaWord`. */
+  hearOrca(open: { id: string; state: SessionState; isInChat: boolean }[], workspaces?: Told[]): void {
+    this.#host?.hearOrca(open, workspaces)
+  }
+
+  /** Words that wait to get into a session, less its passwords; null if that is on another computer, or not followed here: only its own computer knows them all. */
+  cleaned(hostId: string, sessionId: string, words: string): string | null {
+    return this.#host && hostId === this.hostId ? this.#host.cleanWords(sessionId, words) : null
+  }
+
+  /** Words of this person's own for one of their sessions here, by the way that a colleague's message has into it. `claim`: see `say` in host/live-session.mjs. */
+  async intoOwn(sourceId: string, words: string, claim: () => Promise<void>): Promise<void> {
+    if (!this.#host) throw new Error('这个会话开在终端里，要送字进去，得先在右上角“设置和成员 → 我的电脑”里连接这台电脑')
+    await this.#host.takeOwn(sourceId, words, claim)
+  }
+
+  /** Which of these sessions of Claude's on this computer are open where nothing can be typed into them, and why. One in a chat of Orca's takes words there. */
+  async unreachable(sessions: { id: string; state: SessionState }[]): Promise<Map<string, Unreachable>> {
+    if (!this.#agents || sessions.length === 0) return new Map()
+    const running = await runningSessions(claudeDirs())
+    return this.#agents.unreachable(sessions.filter(({ id }) => !running.has(id) || isOutsideChats(running.get(id))))
+  }
+
+  /** The program on this computer, for what the server has no part in: sessions that are nowhere else. */
+  get #here(): Host {
+    if (!this.#host) throw new Error('这台电脑还没有连接。到右上角的“设置和成员 → 我的电脑”里点“连接”')
+    return this.#host
+  }
+
+  /** Asks for something about one of this person's sessions that is on no server, on whichever of their computers that is. */
+  async askOwn({ hostId, sourceId }: Unshared, method: 'own.items' | 'own.about' | 'own.handOut' | 'session.state', params: object = {}) {
+    const about = { sessionId: sourceId, ...params }
+    return hostId === null ? this.#here.answerHere(method, about) : this.ask(hostId, method, about)
+  }
+
+  /** Puts this person's words into one of those on this very computer, which its program does by itself. */
+  async sayHere(sourceId: string, words: { text: string; messageId: string }): Promise<{ repeated?: boolean; queued?: string | null } | undefined> {
+    return this.#here.answerHere('say', { sessionId: sourceId, from: '', own: true, isUnshared: true, ...words })
+  }
+
+  /** One of this computer's sessions that waits for its owner: what it is called, and what it is at. */
+  async aboutWaiting(sourceId: string): Promise<Pick<FileSession, 'title' | 'project' | 'branch' | 'updatedAt' | 'model' | 'messages' | 'doing' | 'byProgram' | 'sharedId'>> {
+    return this.#here.aboutWaiting(sourceId)
+  }
+
+  /**
+   * Has one of this person's computers write a session into its files, to be gone on with there. One that is not shared is
+   * copied where it is, or from another computer to the one that they sit at, and nowhere else.
+   */
+  async takeOver(hostId: string, id: string, how: { cwd: string; record?: object }) {
+    const own = unsharedIn(id)
+    if (!own) return this.ask(hostId, 'takeover', { sharedId: id, ...how })
+    const [isHere, owner] = [(hostId || null) === this.hostId, this.status.me!.name] // which the server need not have heard of
+    if (own.hostId === null && isHere) return this.#here.answerHere('own.copy', { sessionId: own.sourceId, owner, ...how })
+    if (own.hostId === hostId) return this.ask(hostId, 'own.copy', { sessionId: own.sourceId, owner, ...how })
+    if (!isHere) throw new Error('这个会话没有共享，只能复制到你眼前这台电脑上，或者它自己所在的那台。要复制到别的电脑，先共享它')
+    return this.ask(hostId, 'own.copy', { given: await this.askOwn(own, 'own.handOut', { owner }), ...how })
+  }
+
+  async start(): Promise<void> {
+    // A build from before there could be several kept the one login by itself.
+    const left = await this.#vault.read<Left | Left[]>(LEFT).catch(() => null)
+    this.#left = left ? [left].flat() : []
+    for (const one of this.#left) void this.#leaveThere(one)
+    const read = (key: string) => this.#vault.read<Login>(key).catch((error: Error) => {
+      this.#problem = `${error.message}。解锁密码库以后，重新打开 Orca；打不开的话，请管理员在“成员”里给你“重新登录码”`
+      this.#statusChanged()
+      throw error
+    })
+    // If both are there, the released plugin was put back for a while, and someone joined anew with it: that login is the newer one.
+    const connecting = await read(keyFor(true))
+    const saved = connecting ?? await read(keyFor(false))
+    this.#connects = saved === connecting
+    // Stopped while this was read: nothing would ever end what is begun now.
+    if (saved && !this.#end.signal.aborted) return this.#connect(saved)
+    this.#unsure = await this.#vault.read<Unsure>(SOMEBODYS).then((one) => (one && 'login' in one ? one : null), () => null)
+    await this.#readBefore()
+  }
+
+  async #readBefore(): Promise<void> {
+    this.#before = await lastTeam((line) => this.#orca.log(line))
+    if (!this.#login) this.#statusChanged()
+  }
+
+  /**
+   * `connect`: false to only see what colleagues share; this computer's sessions are not read then, until `connectHere`.
+   * Whom the team knows by the code keeps the name that they have there. `as`: whose login they have said that it is, by the
+   * id. It may be somebody else's code, which ends that person's other logins once it is used: so where they have neither
+   * said that nor given that very name, they are asked first, and nothing is done until then: see `Status.unsure`.
+   */
+  async join({ server: typed, name, code, as, connect = true }: { server: string; name: string; code: string; as?: string; connect?: boolean }): Promise<Status> {
+    const server = addressFrom(typed)
+    const whose = await whoseCode(server, code, name)
+    if (whose && whose.id !== as && !whose.isNamed) {
+      this.#unsure = { server, code, connect, name: whose.name, id: whose.id }
+      this.#statusChanged()
+      return this.status
+    }
+    return this.#signIn(server, { name, code, ...(whose !== undefined && { as: whose?.id ?? as ?? null }) }, connect)
+  }
+
+  /** Uses the code. Without `as`, the server is one from before and could not be asked whose it is: then that is only known by now. */
+  async #signIn(server: string, said: { name: string; code: string; as?: string | null }, connect: boolean): Promise<Status> {
+    const { token } = await new ServerLink({ server, token: '' }).call('POST', '/api/join', said).catch((error: ServerError) => {
+      if (!mayHaveArrived(error) || error.code === 'no_server') throw error
+      throw new Error(`${error.message}。也可能已经加入了，只是没收到回音：再试一次，如果说这个码不能用，请管理员在“成员”里给你“重新登录码”`, { cause: error })
+    })
+    const me = await new ServerLink({ server, token }).callUntilReached('GET', '/api/me', undefined, AbortSignal.timeout(HEAR_LIMIT)).catch((cause: Error) => {
+      throw new Error('你已经加入了，但接着就连不上服务器了，登录信息没能保存。请管理员在“成员”里给你“重新登录码”，用它再加入一次', { cause })
+    })
+    const login = { server, token, me }
+    if (said.as === undefined && said.name.trim() !== me.name) {
+      this.#unsure = { server, connect, name: me.name, login }
+      await this.#vault.save(SOMEBODYS, this.#unsure)
+      this.#statusChanged()
+      return this.status
+    }
+    await this.#keep(login, connect)
+    this.#connect(login)
+    return this.status
+  }
+
+  /** Whether the login is theirs that `Status.unsure` asks about. If it is not, nothing was done with it: the code was not used, or, from a server from before, the login ends. */
+  async settle(isMine: boolean): Promise<Status> {
+    const unsure = this.#unsure
+    if (!unsure) return this.status
+    const { server, connect, name } = unsure
+    if ('code' in unsure) {
+      if (isMine) return this.#signIn(server, { name, code: unsure.code, as: unsure.id }, connect)
+      this.#unsure = null
+      this.#problem = `没有登录成 ${name}，那个码还能用。请告诉发码的人贴错了`
+      this.#statusChanged()
+      return this.status
+    }
+    const { login } = unsure
+    if (isMine) {
+      await this.#keep(login, connect)
+      this.#connect(login)
+      return this.status
+    }
+    const left = { server, token: login.token }
+    await this.#keepLeft([...this.#left, left])
+    await this.#vault.forget(SOMEBODYS)
+    this.#unsure = null
+    this.#problem = `已经退出 ${name} 的登录，这台电脑上的会话一个都没有读。那个码已经用掉了：请告诉发码的人贴错了，给 ${name} 再生成一个`
+    void this.#leaveThere(left)
+    this.#statusChanged()
+    return this.status
+  }
+
+  /** Begins to read this computer's sessions, for someone who joined without that. */
+  async connectHere(): Promise<void> {
+    if (this.#connects || !this.#login || !this.#link) return
+    await this.#keep(this.#login, true)
+    this.#runHost(this.#link, this.#login!.me.id, this.#stop.signal)
+    this.#statusChanged()
+  }
+
+  /** Keeps a login where it belongs by whether this computer connects from now on, and not where it was otherwise. */
+  async #keep(login: Login, connects: boolean): Promise<void> {
+    await this.#vault.save(keyFor(connects), login)
+    await this.#vault.forget(keyFor(!connects))
+    await this.#vault.forget(SOMEBODYS)
+    this.#unsure = null
+    this.#connects = connects
+  }
+
+  /** The login ends here even if the server cannot be reached; there, it ends once that can be. */
+  async leave(): Promise<Status> {
+    const { link } = this
+    const { server, token = '' } = link
+    const left = { server, token }
+    const isLeftThere = await link.call('POST', '/api/logout').then(() => true, hasEnded)
+    // Noted before the login is forgotten here: after that, nothing else says what is to be ended there.
+    if (!isLeftThere) await this.#keepLeft([...this.#left, left])
+    // Whoever told it twice may have joined again before the second answer: that login stays.
+    if (!this.#link || this.#link === link) await this.#forgetLogin(isLeftThere ? '' : NOT_LEFT_THERE)
+    if (!isLeftThere) void this.#leaveThere(left)
+    return this.status
+  }
+
+  /** Ends one login on its server, however long that cannot be reached, or something in front of it refuses; only this one is no longer kept then. */
+  async #leaveThere(left: Left): Promise<void> {
+    const signal = AbortSignal.any([this.#end.signal, AbortSignal.timeout(LEAVE_LIMIT)])
+    const isOver = await new ServerLink(left).callUntilReached('POST', '/api/logout', undefined, signal, undefined, hasEnded).then(() => true, hasEnded)
+    if (!isOver || signal.aborted) return
+    await this.#keepLeft(this.#left.filter((one) => one !== left))
+    if (this.#left.length > 0 || this.#problem !== NOT_LEFT_THERE) return
+    this.#problem = ''
+    this.#statusChanged()
+  }
+
+  /** Written one after the other: two logins can end in the same moment, and what is kept has to be the list as it was last. */
+  #keepLeft(left: Left[]): Promise<void> {
+    this.#left = left
+    const kept = this.#leftKept.then(() => (left.length > 0 ? this.#vault.save(LEFT, left) : this.#vault.forget(LEFT)))
+    this.#leftKept = kept.catch(() => {})
+    return kept
+  }
+
+  /** `tidy` puts away what belongs to a login, each time one ends here. */
+  whenLoginEnds(tidy: () => Promise<void>): void {
+    this.#tidying.push(tidy)
+  }
+
+  /** `listener` hears what the server sends that is not about sessions, computers or a notice. */
+  whenHeard(listener: Listener): void {
+    this.#listeners.push(listener)
+  }
+
+  /** Who wants to hear what the server tells besides what changed. */
+  onNews(news: News): void {
+    this.#news = news
+  }
+
+  stop(): void {
+    this.#disconnect()
+    this.#end.abort()
+  }
+
+  #disconnect(): void {
+    this.#stop.abort()
+  }
+
+  /** Asks one of this person's computers to do something. */
+  async ask(hostId: string, method: string, params: object = {}, timeout = 60_000) {
+    if (this.#host && hostId === this.#host.id && FOR_OWNER.includes(method)) return this.#host.answerHere(method, params)
+    return (await this.link.call('POST', `/api/hosts/${hostId}/call`, { method, params }, { timeout })).value
+  }
+
+  #connect(login: Login): void {
+    this.#disconnect()
+    this.#stop = new AbortController()
+    this.#login = login
+    this.#problem = ''
+    const { signal } = this.#stop
+    this.#link = new ServerLink(login)
+    this.#host = null
+    this.#blocks = this.#knows = undefined
+    if (this.#connects) this.#runHost(this.#link, login.me.id, signal)
+    void this.#link.listen('/api/events', (event: ServerEvent) => this.#hear(event), signal)
+    this.#statusChanged()
+  }
+
+  /** Reads this computer's sessions and keeps the server up to date about them, until `signal` aborts. */
+  #runHost(link: ServerLink, userId: string, signal: AbortSignal): void {
+    const log = (line: string) => this.#orca.log(line)
+    const agents = this.#agents
+    const whereIs = agents ? (sessionId: string) => agents.whereIs(sessionId) : undefined
+    this.#host = new Host({ link, statePath: path.join(homedir(), '.orca-team-sessions', 'desktop.json'), place: 'local', log, chats: this.#chats, whereIs, userId })
+    this.#host.run(signal, () => this.tell({ what: 'computers' })).catch((error: Error) => {
+      if (signal.aborted) return
+      log(`这台电脑没能连上团队服务器：${error.message}`)
+      this.#problem = `${error.message}。处理好以后，重新打开 Orca 会再连一次`
+      this.#statusChanged()
+    })
+  }
+
+  #hear({ type, data }: ServerEvent): void {
+    switch (type) {
+      case 'connected':
+        this.#online = true
+        this.#statusChanged()
+        void this.#checkWhoIAm()
+        void this.#askForBlocks()
+        void noteTeam(this.link, { server: this.link.server, me: this.#login!.me, hostId: this.hostId }, (line) => this.#orca.log(line))
+        this.tell({ what: 'sessions', mine: true }) // they may have changed while disconnected
+        this.#news.connected()
+        break
+      case 'disconnected':
+        this.#online = false
+        if (data.code === 'signed_out') void this.#forgetLogin(data.reason === 'removed' ? data.message : SIGNED_OUT)
+        else this.#statusChanged()
+        break
+      case 'sessions':
+        this.tell({ what: 'sessions', mine: data.ownerId === this.#login?.me.id })
+        break
+      case 'hosts':
+        this.tell({ what: 'computers' })
+        break
+      case 'items':
+        this.tell({ what: 'items', sessionId: data.sessionId })
+        break
+      case 'queue':
+        this.tell({ what: 'queue', sessionId: data.sessionId })
+        break
+      case 'waited':
+        this.#news.waited(data as FateSaid & { id: string })
+        break
+      case 'notice':
+        void this.#orca.host.call('notifications.show', { title: '团队会话', body: data.text })
+        break
+      case 'call':
+        void this.#answer(data as unknown as HostCall)
+        break
+      default:
+        for (const listener of this.#listeners) listener(type, data)
+    }
+  }
+
+  /** Asked each time that the server is there again, as it may have been updated. While it does not answer, what it said before holds. */
+  async #askForBlocks(): Promise<void> {
+    const { link } = this
+    const said = await featuresOf(link).catch(() => null)
+    if (link === this.#link && said) this.#knows = [...said.on, ...said.off]
+    const blocks = said?.on ?? this.#blocks
+    if (link !== this.#link || String(blocks) === String(this.#blocks)) return
+    this.#blocks = blocks
+    this.#statusChanged()
+  }
+
+  /** One can become an administrator at any time. */
+  async #checkWhoIAm(): Promise<void> {
+    const login = this.#login
+    const me = await this.link.call('GET', '/api/me').catch(() => null)
+    if (!login || login !== this.#login || !me || me.isAdmin === login.me.isAdmin) return
+    this.#login = { ...login, me }
+    await this.#vault.save(keyFor(this.#connects), this.#login)
+    this.#statusChanged()
+  }
+
+  async #forgetLogin(problem: string): Promise<void> {
+    this.#disconnect()
+    this.#login = null
+    this.#link = null
+    this.#host = null
+    this.#online = false
+    this.#problem = problem
+    this.#connects = true
+    await this.#vault.forget(LOGIN)
+    await this.#vault.forget(UNCONNECTED)
+    for (const tidy of this.#tidying) await tidy()
+    await this.#readBefore()
+  }
+
+  #statusChanged(): void {
+    this.tell({ what: 'status' })
+    const [tone, tooltip] = this.#login && this.#problem ? ['warning', '这台电脑上的会话没有连上团队服务器'] as const
+      : this.#online ? ['neutral', `已连接 ${this.#login?.server}`] as const
+        : this.#login ? ['warning', `连不上 ${this.#login.server}，正在重试`] as const
+          : ['neutral', '还没有加入团队'] as const
+    void this.#orca.host.call('statusBar.update', { id: STATUS_ITEM, tone, tooltip })
+  }
+
+  /** Tells the open panels what changed, together with what else changes in the same moment. */
+  tell(change: Change): void {
+    if (this.#untold.size === 0) {
+      setTimeout(() => {
+        for (const one of this.#untold.values()) this.#orca.panels.post('changed', one)
+        this.#untold.clear()
+      }, TELL_EVERY)
+    }
+    const key = 'sessionId' in change ? `${change.what} ${change.sessionId}` : change.what === 'page' ? `${change.page} ${change.about ?? ''}` : change.what
+    const before = this.#untold.get(key)
+    const mine = change.what === 'sessions' && (change.mine || (before?.what === 'sessions' && before.mine))
+    this.#untold.set(key, change.what === 'sessions' ? { ...change, mine } : change)
+  }
+}
+
+/** Whether what a computer was asked for may have been done although this came back: nobody heard how it went, or the answer got lost. */
+export function mayBeDone(error: unknown): boolean {
+  return error instanceof ServerError && (UNSURE.includes(error.code) || mayHaveArrived(error))
+}
+
+/** Without using it up. null: it is for somebody new, or for nothing; undefined: the server is one from before, and does not say. `name`: what whoever has it says that they are called. */
+export async function whoseCode(server: string, code: string, name = ''): Promise<Whose | null | undefined> {
+  const answer = await new ServerLink({ server: addressFrom(server), token: '' }).call('POST', '/api/join/whose', { code, name }).catch((error: ServerError) => {
+    if (error.code !== 'no_route') throw error
+  }) as ({ kind: string | null } & Whose) | undefined
+  if (!answer) return undefined
+  return answer.kind === 'known' ? { id: answer.id, name: answer.name, isNamed: answer.isNamed } : null
+}
+
+/** People type it with or without what comes before the name, and with a slash or a space at the end. */
+function addressFrom(typed: string): string {
+  const address = typed.trim().replace(/\/+$/, '')
+  const [scheme = ''] = /^https?:\/\//i.exec(address) ?? []
+  return `${scheme.toLowerCase() || 'https://'}${address.slice(scheme.length)}`
+}
