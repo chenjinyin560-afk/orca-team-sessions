@@ -24,8 +24,8 @@ const [MOST_LINES, MOST_LINE] = [80, 90]
 
 /** Until an agent has written better ones. The most telling words first: some agents only show the beginning. */
 const FIRST_WORDS = {
-  description: '团队踩过的坑和做法。命令报错、环境连不上、要登录、发布、查日志、造测试数据，或者要动一块不熟的代码之前，先来查一下有没有同事已经弄明白了。他说“这条不对”“把这次记下来”也用它。替他办事（飞书缺陷、交给同事、群里说话、装技能）不用它，用“团队助手”。',
-  when: ['一条命令报错，看一眼不知道为什么：拿报错的那一行来查', '要登录、发布、部署、查日志、造测试数据', '要改一块没碰过的代码，或者一个仓库第一次来'],
+  description: '团队踩过的坑和做法。命令报错、环境连不上、要登录、发布、查日志、造测试数据之前，先来查一下有没有同事已经弄明白了。他说“这条不对”“把这次记下来”也用它。替他办事（飞书缺陷、交给同事、群里说话、装技能）不用它，用“团队助手”。',
+  when: ['一条命令报错，看一眼不知道为什么：拿报错的那一行来查', '要登录、发布、部署、查日志、造测试数据'],
   topics: [], note: '第一版', why: '有知识了，还没有给大家用的技能'
 }
 
@@ -37,7 +37,6 @@ const FIRST_WORDS = {
  */
 export function createSkill({ tables, store, entries, use, proposals, log }) {
   let timer = null
-
 
   /** Of the block for skills, which has begun by the time that anybody asks; null where it is turned off or older. */
   function provided() {
@@ -64,9 +63,12 @@ export function createSkill({ tables, store, entries, use, proposals, log }) {
     tables.run('INSERT INTO knowledge_skill (only, json) VALUES (1, ?) ON CONFLICT (only) DO UPDATE SET json = excluded.json', JSON.stringify({ ...found, topics, runId }))
   }
 
-  /** The entries, or the words about them, are other ones: soon after the last change, that is offered. */
+  /** The entries, or the words about them, are other ones: soon after the last change, that is offered. What waits until then goes at once if it leads to an entry that nobody finds any more: somebody could publish it in this minute. */
   function refresh() {
     clearTimeout(timer)
+    const waiting = provided()?.waiting(KEY)
+    const there = new Set(entries.inUse().map(({ id }) => id))
+    if (waiting && [...linesOf(waiting.files)].some((id) => !there.has(id))) provided().callOff(KEY)
     timer = setTimeout(() => unasked(log, offer), QUIET)
     timer.unref()
   }
@@ -75,7 +77,8 @@ export function createSkill({ tables, store, entries, use, proposals, log }) {
   function offer() {
     const block = provided()
     const all = entries.inUse()
-    if (!block || (all.length === 0 && !block.current(KEY))) return
+    if (!block) return
+    if (all.length === 0 && !block.current(KEY)) return block.callOff(KEY)
     const by = words()
     const files = filesOf(by, all)
     const before = linesOf(block.current(KEY)?.files)
@@ -120,6 +123,16 @@ export function createSkill({ tables, store, entries, use, proposals, log }) {
     ]
   }
 
+  /** Words that are to be gone everywhere: from how the agent would have the list, and from every version that there was. */
+  function blackOut(user, clean) {
+    const { topics, ...said } = words()
+    const lines = topics.map((topic) => ({ ...topic, lines: topic.lines.map((one) => (clean(one.line) === one.line ? one : { ...one, line: '' })) }))
+    const texts = Object.fromEntries(Object.entries(said).map(([name, value]) => [name, typeof value === 'string' ? clean(value) : Array.isArray(value) ? value.map(clean) : value]))
+    tables.run('UPDATE knowledge_skill SET json = ?', JSON.stringify({ ...texts, topics: lines }))
+    provided()?.blackOut(KEY, clean, user)
+    refresh()
+  }
+
   /** What an agent is given to write the next version by. */
   function forAgent(since) {
     const block = provided()
@@ -139,7 +152,7 @@ export function createSkill({ tables, store, entries, use, proposals, log }) {
   }
 
   refresh() // what was waiting for its minute when the server was stopped
-  return { plan, refresh, forAgent, version, shown, stop: () => clearTimeout(timer) }
+  return { plan, refresh, blackOut, forAgent, version, shown, stop: () => clearTimeout(timer) }
 }
 
 /** All of `SKILL.md` but what the agents write. What is said here of what others wrote, and of what an agent may do, is not theirs to change. */

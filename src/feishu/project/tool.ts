@@ -45,7 +45,7 @@ const LONGEST_ANSWER = 64 * 1024 * 1024
 const AT_ONCE = 5
 
 /** Where the plugin puts the tool when it fetches it, see `get-tool.ts`. */
-export const OWN_TOOLS = path.join(homedir(), '.orca-team-sessions', 'tools')
+export const ownTools = () => path.join(homedir(), '.orca-team-sessions', 'tools')
 
 const isWindows = process.platform === 'win32'
 export const PROGRAM = `meegle-${process.platform}-${process.arch}${isWindows ? '.exe' : ''}`
@@ -63,7 +63,7 @@ export function findTool(env: Record<string, string | undefined> = process.env, 
     if (itself && existsSync(itself)) return itself
     if (itself && !isWindows) return command
   }
-  const fetched = namesIn(OWN_TOOLS).map((name) => path.join(OWN_TOOLS, name, PROGRAM)).filter((file) => existsSync(file))
+  const fetched = namesIn(ownTools()).map((name) => path.join(ownTools(), name, PROGRAM)).filter((file) => existsSync(file))
   return fetched.sort().at(-1) ?? null
 }
 

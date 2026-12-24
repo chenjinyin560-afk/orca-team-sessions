@@ -159,7 +159,7 @@ export function createApp({ store, setupCode, log = () => {}, times, maxBody, li
     ['GET', '/api/sessions/:id', { kind: 'app' }, ({ user, params }) => {
       const session = allowed(user, params.id, 'view')
       const mine = session.ownerId === user.id
-      return { ...describe(user, session), ...(mine && { grants: store.grantsOf(session.id), visits: store.visitsOf(session.id) }) }
+      return { ...describe(user, session), ...(mine && { grants: store.grantsOf(session.id), decision: store.decisionOf(session.id), visits: store.visitsOf(session.id) }) }
     }],
     ['PATCH', '/api/sessions/:id', { kind: 'app' }, ({ user, params, body }) => {
       setSharing(user, allowed(user, params.id, 'owner'), body)
@@ -222,7 +222,7 @@ export function createApp({ store, setupCode, log = () => {}, times, maxBody, li
       clearInterval(tidying)
       logins.stop()
       deeds.stop()
-      blocks.stop()
+      const areAtRest = blocks.stop()
       inbox.stop()
       cleaning.stop()
       live.stop()
@@ -230,6 +230,7 @@ export function createApp({ store, setupCode, log = () => {}, times, maxBody, li
       const closed = new Promise((resolve) => server.close(resolve))
       server.closeAllConnections()
       await closed
+      await areAtRest
       store.close()
     }
   }
@@ -237,6 +238,8 @@ export function createApp({ store, setupCode, log = () => {}, times, maxBody, li
   /** Its owner decided who may open it, and nobody else does, whoever has it in their care. One that is only theirs then is here only if the team stores it by itself. */
   function setSharing(user, session, access) {
     if (user.id !== session.ownerId) throw new Refusal(403, 'forbidden', '只有会话的主人能改给谁看')
+    // Whoever says all of who may do what goes by what they saw: with something decided since, as in another window of theirs, that would be undone. A program from before does not say what it saw.
+    if (access.decision !== undefined && access.decision !== store.decisionOf(session.id)) throw new Refusal(409, 'changed_meanwhile', '给谁看刚在别处改过，这次没有保存')
     store.inOneStep(() => {
       if (access.visibility === 'private' && !isCollected(session)) return remove(session)
       giveAccess(session, access, user)

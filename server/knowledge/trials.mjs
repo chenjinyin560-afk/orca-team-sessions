@@ -6,6 +6,7 @@
 import { now } from '../clock.mjs'
 import { Refusal } from '../http.mjs'
 import { whyNotSafe } from './safe.mjs'
+import { DID_IT } from './use.mjs'
 
 const HOUR = 3_600_000
 /** A session that was closed, or that forgot to say what came of it. */
@@ -36,7 +37,8 @@ export function createTrials({ tables, store, entries, use }) {
     // How it should read is put in with one press: so it is looked at like anything else that an agent found.
     const isFit = !whyNotSafe([act, good], { byAgent: true })
     put(entry.id, holds ? 'ok' : 'bad', user, { why: words(why, 300), ...(isFit && { do: words(act, 800), good: words(good, 240) }) })
-    use.vote({ entryId: entry.id, userId: user.id, sessionId, how: holds ? 'useful' : 'wrong', why: `照着做了一遍${words(why, 280) && `：${words(why, 280)}`}` })
+    use.forgetEmpty(entry.id, user.id) // the same session, now also with what is wrong
+    use.vote({ entryId: entry.id, userId: user.id, sessionId, how: holds ? 'useful' : 'wrong', why: `${DID_IT}${words(why, 280) && `：${words(why, 280)}`}` })
     return holds ? `记下了：照 #${id} 做了一遍，还对。` : `记下了：#${id} 不对了，会给管理员看。`
   }
 

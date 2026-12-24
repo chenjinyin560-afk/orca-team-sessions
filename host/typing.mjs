@@ -4,7 +4,7 @@
  */
 import { setTimeout as sleep } from 'node:timers/promises'
 import { parse } from './files.mjs'
-import { inputOnScreen, standsBehind, standsInBox } from './message.mjs'
+import { inputOnScreen, pasteSignIn, standsBehind, standsInBox } from './message.mjs'
 import { ASKED_MEANWHILE, BEING_TYPED, BOX_UNCLEAR, DeliveryError, NOT_IN_FRONT, NOT_NOW, NOT_SEEN, NOT_SENT_OFF, NOT_TAKEN_OUT, WORDS_THERE } from './not-delivered.mjs'
 import { askOrca, bringThrough } from './orca-command.mjs'
 
@@ -50,7 +50,12 @@ export async function typeInto(place, words, { isInFront, requireReady, requireW
 
 /** Presses Enter once the words stand in the box, and sees that they leave it. What cannot be sent is taken back. */
 async function sendOff(place, words, { look, requireReady, requireWanted }) {
-  const isThere = ({ box }) => standsInBox(words, box)
+  /**
+   * What stands there in the place of long words. The box was empty before, so what is there right after the paste is ours;
+   * with another number it is not, as its owner has put something else there since. That is neither sent nor taken out.
+   */
+  let sign = null
+  const isThere = ({ box }) => standsInBox(words, box) || (sign !== null && pasteSignIn(box) === sign)
   const isInShell = ({ prompt = '' }) => standsBehind(words, prompt)
   const press = (...what) => bringThrough(place, ['terminal', 'send', '--terminal', place.terminal, ...what, '--json'])
   /** Not from under a question, which gets no key from here. */
@@ -60,7 +65,7 @@ async function sendOff(place, words, { look, requireReady, requireWanted }) {
     const now = await lookUntil(look, (it) => !isThere(it))
     return now.box !== null && !isThere(now)
   }
-  await lookUntil(look, (it) => isThere(it) || isInShell(it))
+  sign = pasteSignIn((await lookUntil(look, (it) => isThere(it) || isInShell(it) || pasteSignIn(it.box) !== null)).box)
   /**
    * Asked right before each Enter, which would answer a question of Claude's: whether it says that it takes words, whether they are
    * still to go in, and as the very last thing, whether they stand in its box on the screen. While it asks something, whatever it may do without

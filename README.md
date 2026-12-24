@@ -28,7 +28,7 @@
 | 看同事在做什么 | 打开“会话 → 同事的”：谁的 AI 在运行、谁的在等人批准，都在最上面。点开就能跟着看 |
 | 和同事一起操作 | 在他的会话里直接写一句发过去。他只让你看的，点“请他让我发话” |
 | 把同事的会话接过来 | 点“复制会话”，用你自己的电脑、账号和 AI 从停下的地方接着做，他的那份不变 |
-| 把活交给别人 | 点“交给同事”。他接手、做完交回，你都会知道 |
+| 把活交给别人 | 点“交给同事”，这个会话也就给他看了。他接手、做完交回，你都会知道 |
 | 看缺陷、改缺陷 | 打开“飞书 → 迭代”：改状态、写备注和评论，或者点“交给会话”让自己的 AI 去修 |
 | 在飞书里问 AI | 建一个飞书机器人，拉进群。@ 它，就由你选的那个会话来答 |
 | 一份做法大家用 | 在“技能”里装团队的技能和外部工具（MCP）。自己的可以提给管理员，由他发布 |
@@ -84,7 +84,7 @@ sessions.example.com {
 ### 其他人
 
 1. 装 Orca，1.4.291 或更新的版本。
-2. 在 Orca 里打开“插件”，点右上角的“添加插件”，选“Git URL”，贴上 `https://github.com/chenjinyin560-afk/orca-team-sessions`，点“继续”。Orca 会列出插件要的权限，看过再同意。
+2. 在 Orca 里打开“插件”，点“添加插件 → 从 Git URL…”，贴上 `https://github.com/chenjinyin560-afk/orca-team-sessions`，点“继续”。它会写明要装哪一版，点“安装”，确认你信得过它，**最后点“启用插件”**：装完默认是关着的。
 3. 打开 Orca 右边的“团队会话”，把管理员发来的链接整个贴进第一格，填上你的名字，点“加入”。
 4. 最上面有一张“先做一件”。挑一件点一下，就用起来了。
 
@@ -100,7 +100,11 @@ sessions.example.com {
 
 ## 隐私和安全
 
-你没点“共享”的会话不会存到服务器。只有一种例外：管理员可以指定几个代码仓库，那里面的 Claude 会话会自动存上去，默认只有你自己能看内容，管理员看得到标题。上传以前，你的电脑会先去掉认得出的密码和密钥，但不保证一个不漏，所以很敏感的会话不要共享。让同事“还能往里发话”，等于让他叫你的 AI 在你的电脑上动手。能登录服务器那台机器的人，读得到上面所有的会话，那台机器只给信得过的人。插件要的是 Orca 里最高一级的权限（Orca 写的是“完全访问”），装以前请看一眼它会读什么、传什么。
+会话在这几种时候会存到团队服务器：你点了“共享”，你把它“交给同事”，你选它在飞书里回答，或者它在管理员指定的代码仓库里（只收 Claude 的会话，默认只有你自己能看内容，管理员看得到标题）。上传以前，你的电脑会先去掉认得出的密码和密钥，但不保证一个不漏，所以很敏感的会话不要这样做。
+
+让同事“还能往里发话”，等于让他叫你的 AI 在你的电脑上动手。用飞书机器人时，问的、答的，还有 AI 等你批准的命令，都会经过飞书。有人离开团队以后，接手的人看得到他共享过的会话。能登录服务器那台机器的人，读得到上面所有的会话，那台机器只给信得过的人。
+
+插件要的是 Orca 里最高一级的权限（Orca 写的是“完全访问”），装以前请看一眼它会读什么、传什么。
 
 一条一条的说明在[常见问题：共享和隐私](docs/常见问题.md#共享和隐私)，完整的在[详细说明的第三节](docs/详细说明.md#三哪些内容会存到服务器)。
 
@@ -134,8 +138,9 @@ such as Claude Code, Codex and Gemini. It brings a team's agent sessions into on
 - Read and change defects in Feishu Project, and let a Feishu bot answer in a group from a session of yours.
 - Share skills, MCP servers and lessons learned. Administrators decide what is published.
 
-You run the team server yourself (Docker, or Node 22.13+). Agents keep running on their owner's computer. Only sessions
-that are shared are stored there, and Claude sessions of repositories that an administrator chose. Known secrets are
-removed before upload, which cannot catch every one. Orca 1.4.291 or later is needed.
+You run the team server yourself (Docker, or Node 22.13+). Agents keep running on their owner's computer. A session is
+stored there when its owner shares it, hands it over or has it answer in Feishu, and when it is a Claude session of a
+repository that an administrator chose. Known secrets are removed before upload, which cannot catch every one. Orca
+1.4.291 or later is needed; after installing, the plugin has to be switched on (启用插件).
 
 The panel and the documentation are in Chinese.

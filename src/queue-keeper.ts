@@ -7,6 +7,7 @@
 import { sourceOf } from '../host/agents.mjs'
 import { signatureOf, signed } from '../host/message.mjs'
 import { ServerError } from '../host/link.mjs'
+import { markOfWords } from './orca-changes'
 import type { OrcaChats } from './orca-chats'
 import { NotDoneError, type OrcaCard, type OrcaQueue, type OrcaQueueNow } from './orca-queue'
 import { PICTURE, type Person, type Session } from './protocol'
@@ -16,6 +17,8 @@ import { NotJoinedError, type Team } from './team'
 const [EVERY, AFTER_TROUBLE, TRIES] = [1_000, 5_000, 3]
 /** What still has to be taken out of a chat that has another session is tried again and again, after so many times this often. Orca holds a message for two minutes. */
 const [OFTEN, SELDOM] = [12, 60_000]
+/** Whose a message is, the server is asked for so long at most: it is held meanwhile. */
+const ASK_WHOSE = 20_000
 /** So many times it is tried to have a message stand first, while what stands there changes. */
 const MOVES = 3
 /** Who is in the team, and which chat has a session, is asked for again after so long. */
@@ -139,7 +142,10 @@ export class QueueKeeper {
     if (act !== 'move') await this.#requireStill(chatId, sessionId, now)
     const isInTeam = await this.#whoIsInTeam(cards)
     await mayBegin(this.#told(hostId, sessionId, card, isInTeam))
-    if (act === 'now') return this.#haveGoNow(chatId, card)
+    if (act === 'now') {
+      if (mustClaim) await this.#requireUnchanged(chatId, card, now)
+      return this.#haveGoNow(chatId, card)
+    }
     if (act === 'move') {
       const [ahead] = cards
       await queue.move(chatId, id, after ? { afterMessageId: after } : { beforeMessageId: first || !before ? ahead!.messageId : before })
@@ -168,6 +174,18 @@ export class QueueKeeper {
     if (has === id) return
     const chat = await this.#chats.which(id).catch(() => null)
     if (chat?.id !== chatId) throw new NotDoneError('elsewhere')
+  }
+
+  /**
+   * Orca sends a message by its name alone, whatever that says by then: no request of its for one message goes by the words as
+   * well, and the fence that comes with each counts which process runs the chat. The server can take seconds to answer, so
+   * it is looked at once more here. What is changed in the moment after that goes in as it is then.
+   */
+  async #requireUnchanged(chatId: string, { messageId, body }: OrcaCard, before: OrcaQueueNow): Promise<void> {
+    const { cards, has } = await this.#queue.read(chatId)
+    if (has !== before.has) throw new NotDoneError('elsewhere')
+    const now = cards.find((one) => one.messageId === messageId)
+    if (now && markOfWords(chatId, now.body) !== markOfWords(chatId, body)) throw new NotDoneError('other_words')
   }
 
   /**
@@ -334,41 +352,53 @@ export class QueueKeeper {
 
   async #takeOut({ outs, ...one }: Followed & { outs: Map<string, Gone> }, cards: OrcaCard[], before: Telling): Promise<Telling> {
     const isNew = ({ messageId }: OrcaCard) => !before.cards.some(({ id }) => id === messageId) && !outs.has(messageId)
-    const takeOut = (id: string, isFromPanel: boolean) => this.#takeOutOne({ ...one, outs }, id, isFromPanel && cards.some(({ messageId }) => messageId === id))
-    await Promise.all(before.cards.map(({ id, by }) => takeOut(id, by !== null))) // a name that is told of is one of the team's
+    const takeOut = (id: string, isFromPanel: boolean) => this.#takeOutOne({ ...one, outs }, id, isFromPanel ? cards.find(({ messageId }) => messageId === id) : undefined)
     // What came since it was told of last can be for the new session: the server knows what it has brought there itself.
-    const brought = await this.#broughtOf(one, cards.filter(isNew))
-    await Promise.all(brought.map((id) => takeOut(id, true)))
+    const brought = this.#broughtOf(one, cards.filter(isNew)).then((ids) => Promise.all(ids.map((id) => takeOut(id, true))))
+    // A name that is told of is one of the team's. None of these waits for another one: each could go into the new session meanwhile.
+    const tried = await Promise.allSettled([brought, ...before.cards.map(({ id, by }) => takeOut(id, by !== null))])
+    for (const how of tried) if (how.status === 'rejected') throw how.reason
     return { cards: [], paused: null, gone: [...outs.values()], cleared: true }
   }
 
-  /** @param isToGo it stands there, and is from the panel */
-  async #takeOutOne({ chatId, sharedId, outs, failures }: Followed & { outs: Map<string, Gone> }, id: string, isToGo: boolean): Promise<void> {
+  /** @param card as it stands there, if it is from the panel. As long as it is not surely out, it is held, and this fails, to be tried again */
+  async #takeOutOne({ chatId, outs }: Followed & { outs: Map<string, Gone> }, id: string, card?: OrcaCard): Promise<void> {
     if (outs.has(id)) return
-    const remove = () => this.#queue.remove(chatId, id)
-    const letGo = () => this.#queue.letGo(chatId, id, heldFor(sharedId)).catch(() => {})
-    const isOut = isToGo && await remove().catch(() => letGo().then(remove)).then(() => true, () => false)
+    const isOut = card !== undefined && await this.#queue.remove(chatId, id).then(() => true, () => false)
     if (isOut) return void outs.set(id, { id, fate: 'withdrawn', why: 'cleared' })
-    const fate = await this.#queue.fateOf(chatId, id).catch(() => 'missing' as const)
-    if (isToGo && fate === 'waits' && failures < TRIES) throw new Error(`排着的 ${id} 还没有撤下来`)
-    outs.set(id, { id, fate: fate === 'waits' ? 'missing' : fate })
+    const fate = await this.#queue.fateOf(chatId, id).catch(() => (card ? 'waits' as const : 'missing' as const))
+    if (card && fate === 'waits') {
+      await this.#keepOut(chatId, card).catch(() => {})
+      throw new Error(`排着的 ${id} 还没有撤下来`)
+    }
+    outs.set(id, { id, fate: fate === 'waits' ? 'missing' : fate, ...(card && fate === 'withdrawn' && { why: 'cleared' as const }) })
   }
 
   /**
-   * Which of these the team has brought there. As long as the server cannot be asked, they are kept from going into the new
-   * session, as Orca keeps one that somebody is changing. Only what has a name in front can be the team's: whatever else
-   * waits there, its owner typed, and nothing holds it up.
+   * A message does not go in for two minutes from now, as when somebody is changing it. In Orca, one name holds one message,
+   * and to ask for the same hold again does not make it last longer.
+   */
+  async #keepOut(chatId: string, card: OrcaCard): Promise<void> {
+    await this.#queue.hold(chatId, card, heldAs(card))
+    await this.#queue.holdOn(chatId, card.messageId, heldAs(card))
+  }
+
+  /**
+   * Which of these the team has brought there. They are kept from going into the new session first of all, and as long as the
+   * server cannot say it: each try holds them anew. Only what has a name in front can be the team's: whatever else waits
+   * there, its owner typed, and nothing holds it up.
    */
   async #broughtOf({ sharedId, chatId }: Pick<Followed, 'sharedId' | 'chatId'>, cards: OrcaCard[]): Promise<string[]> {
     const maybe = cards.filter((card) => signatureOf(wordsOf(card)) !== null)
     if (maybe.length === 0) return []
-    const brought: string[] = await this.#team.link.call('POST', `/api/sessions/${sharedId}/queue/brought`, { ids: maybe.map(({ messageId }) => messageId) }).then(({ ids }: { ids: string[] }) => ids, async (error: unknown) => {
-      if (isNo(error)) return [] // it does not have the session any more, or is one from before
-      await Promise.all(maybe.map((card) => this.#queue.hold(chatId, card, heldFor(sharedId)).catch(() => {})))
+    await Promise.all(maybe.map((card) => this.#keepOut(chatId, card).catch(() => {})))
+    const ids = maybe.map(({ messageId }) => messageId)
+    const brought: string[] = await this.#team.link.call('POST', `/api/sessions/${sharedId}/queue/brought`, { ids }, { timeout: ASK_WHOSE }).then((said: { ids: string[] }) => said.ids, (error: unknown) => {
+      if (isUnknownThere(error)) return [] // it does not have the session any more, or is one from before
       throw error
     })
     const others = maybe.filter(({ messageId }) => !brought.includes(messageId))
-    await Promise.all(others.map(({ messageId }) => this.#queue.letGo(chatId, messageId, heldFor(sharedId)).catch(() => {})))
+    await Promise.all(others.map((card) => this.#queue.letGo(chatId, card.messageId, heldAs(card)).catch(() => {})))
     return brought
   }
 
@@ -407,8 +437,10 @@ export class QueueKeeper {
 
 /** The server has heard it, and does not want it: asking again changes nothing. */
 const isNo = (error: unknown): boolean => error instanceof NotJoinedError || (error instanceof ServerError && error.status >= 400 && error.status < 500)
-/** Under what this plugin holds a message in Orca's queue. */
-const heldFor = (sharedId: string) => `left-${sharedId}`
+/** It knows nothing of the session, or not what it is asked. That it does not answer for another reason, says nothing of that. */
+const isUnknownThere = (error: unknown): boolean => error instanceof NotJoinedError || (error instanceof ServerError && ['not_found', 'no_route'].includes(error.code))
+/** Under what name this plugin holds a message in Orca's queue. */
+const heldAs = ({ messageId }: OrcaCard) => `left-${messageId}`
 const NOTHING_YET: Telling = { cards: [], paused: null, gone: [] }
 /** Whose name stands in front of a message, if it is somebody's in the team, and what follows; anything else in such brackets is a part of the words. */
 function signedBy(all: string, isInTeam: (name: string) => boolean): { name: string | null; words: string } {

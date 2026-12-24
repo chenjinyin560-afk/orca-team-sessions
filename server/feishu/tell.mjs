@@ -99,7 +99,7 @@ export function createTell({ records, places, outbox, clientOf }) {
       const bot = speaker(chat)
       const { name } = await inside(bot, chat)
       const whole = `${user.name}：${words}`
-      await outbox.say({ botId: bot.id, chatId: chat }, note(link ? `${whole}\n[打开链接](${link})` : whole), { once, text: whole }).catch(notSent)
+      await outbox.say({ botId: bot.id, chatId: chat }, note(link ? `${whole}\n[打开链接](${link})` : whole), { once, still: () => inside(bot, chat), text: whole }).catch(notSent)
       return { name }
     } catch (error) {
       throw error instanceof NotTold ? new Refusal(409, error.code, error.message) : error
@@ -115,7 +115,9 @@ export function createTell({ records, places, outbox, clientOf }) {
     return place
   }
 
-  function notSent({ kind, message }) {
+  function notSent(error) {
+    if (error instanceof NotTold) throw error
+    const { kind, message } = error
     if (kind === 'notThere') throw new NotTold('not_in_group', '机器人不在这个群里。在飞书里把它拉进去')
     throw new NotTold('not_sent', `没有发出去：${message}`)
   }
@@ -147,11 +149,10 @@ export function createTell({ records, places, outbox, clientOf }) {
 
   async function bring(target, lines) {
     const bot = speaker(target.chat)
-    await inside(bot, target.chat)
     const shown = lines.slice(0, MOST_LINES).map(({ text, link }) => (isAddress(link) ? `[${plainly(text)}](${link})` : plainly(text)))
     const left = lines.length - shown.length
     const words = [`**${plainly(target.about)} · ${clockWords(now(), now())}**`, ...shown, ...(left > 0 ? [`还有 ${left} 条`] : []), ...(isAddress(target.link) ? [`[在飞书项目里看](${target.link})`] : [])]
     const message = card({ elements: [markdown(words.join('\n'))], summary: `${target.about}：${lines[0].text}` })
-    await outbox.say({ botId: bot.id, chatId: target.chat }, message, { text: lines.map(({ text }) => text).join('\n') }).catch(notSent)
+    await outbox.say({ botId: bot.id, chatId: target.chat }, message, { still: () => inside(bot, target.chat), text: lines.map(({ text }) => text).join('\n') }).catch(notSent)
   }
 }

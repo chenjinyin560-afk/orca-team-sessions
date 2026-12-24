@@ -3,23 +3,30 @@
  * followed line by line. What it says it has and what it reaches for is looked at as it comes: one that has more than it should,
  * or reaches out of its folder, ends all of them.
  *
- * What they do is told on, for everybody in the team to read: without what is only the server's, as a path of it.
+ * What they do is told on, for everybody in the team to read: without what is only the server's, as a path of it. In the server's
+ * log stands how each ended and nothing that it wrote: that can have in it what was said in a session.
  */
 import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { cleanTextAgain } from '../../../host/clean.mjs'
+import { howItEnded } from '../../../host/command-failure.mjs'
 import { shortened } from '../../../host/knowledge/text.mjs'
 import { LED, openGuard } from './guard.mjs'
 import { isInside } from './kinds.mjs'
 import { waysOut } from './program.mjs'
 
 const MOST_LINE = 380
-/** Of what an agent complains about, for the log. */
-const MOST_COMPLAINT = 600
+/** One that was ended in the middle never says what it has cost. It is counted by what it had used: dollars for a million tokens, as the dearer models are. */
+const ABOUT = { input: 5, cached: 0.5, output: 25 }
+/** How a line of a session begins, in both of its files: see `session-text.mjs`. */
+const LINE_OF = /(?<![\w#])#(\d+) (?:人|AI|命令|做|报错|程序|前面对话的摘要)/g
+/** What was still written when an agent was ended comes a moment later. */
+const LAST_WORDS = 1_000
 
-/** @typedef {{ why: string, opened: Set<string>, uses: { id: string, name: string, places: string[] }[], refused: Set<string> }} Came `why`: why it did not end well; '' when it did. `opened`: the sessions of which it opened a file. `refused`: which of its calls were */
+/** @typedef {{ why: string, code: string, seen: Map<number, number>, uses: { id: string, name: string, places: string[] }[], refused: Set<string> }} Came `why`: why it did not end well; '' when it did. `code`: the same for the log. `seen`: the lines of sessions that it was shown, by their numbers, and when. `refused`: which of its calls were */
 
 /**
  * @param {object} job
@@ -29,31 +36,41 @@ const MOST_COMPLAINT = 600
  * @param {Record<string, string>} [job.names] session -> its title, for people
  * @param {number} job.mostTime
  * @param {{ onStep?: (words: string, spent: object) => void, onLine?: (line: string) => void, log?: (line: string) => void }} job.told
+ * @param {AbortSignal} job.signal ends all of them; its reason is an `Error` with words for people
  * @param {boolean} [job.mayStray] it is told to reach out of its folder, to see that it does not get there; `sees` gets every line then
  * @param {(line: string) => void} [job.sees]
  */
-export async function agentsAtWork({ root, folder, ready: { def, program, env, secret }, names = {}, mostTime, told: { onStep = () => {}, onLine = () => {}, log = () => {} }, mayStray = false, sees = () => {} }) {
-  const guard = await openGuard()
-  /** One for each that was started. @type {{ soFar: Map<string, import('./kinds.mjs').Tokens>, tokens: import('./kinds.mjs').Tokens | null, dollars: number }[]} */
+export async function agentsAtWork({ root, folder, ready: { def, program, env, secret }, names = {}, mostTime, signal, told: { onStep = () => {}, onLine = () => {}, log = () => {} }, mayStray = false, sees = () => {} }) {
+  const guard = await openGuard(signal)
+  /** One for each that was started. `tokens`, `dollars`: as it says itself at its end. @type {{ soFar: Map<string, import('./kinds.mjs').Tokens>, tokens: import('./kinds.mjs').Tokens | null, dollars: number, hasBegun: boolean }[]} */
   const used = []
   let [stopped, at] = ['', '']
   const clean = withoutOurs([secret, root, folder, homedir(), path.dirname(process.execPath), ...waysOut()])
 
+  /** Nobody waits any longer for one that has not ended by itself. @type {() => void} */
+  let giveUp = () => {}
+  const givenUp = new Promise((resolve) => { giveUp = () => resolve('没有等到它结束') })
   const stop = (why) => {
     if (stopped) return
     stopped = why
-    guard.end()
+    void guard.end().then(() => sleep(LAST_WORDS)).then(giveUp)
   }
+  const halted = () => stop(signal.reason.message)
+  signal.addEventListener('abort', halted, { once: true })
+  if (signal.aborted) halted()
   guard.whenGone(() => stop('守着 AI 进程的小程序中途没了，停下了'))
-  const limit = setTimeout(() => stop(`跑了 ${Math.round(mostTime / 60_000)} 分钟还没完，停下了`), mostTime)
+  const overtime = setTimeout(() => stop(`跑了 ${Math.round(mostTime / 60_000)} 分钟还没完，停下了`), mostTime)
 
   return {
-    work, say, step, spent, stop,
+    work, say, step, spent, clean,
     /** Why no more is to be started; '' while all is well. */
     stopped: () => stopped,
-    close() {
-      clearTimeout(limit)
-      guard.end()
+    /** It is done once none of them is there any more, nor what they have started. */
+    async close() {
+      clearTimeout(overtime)
+      signal.removeEventListener('abort', halted)
+      const left = await guard.end()
+      if (left.length > 0) log(`整理的 AI 有 ${left.length} 个进程没有结束掉：${left.join('、')}`)
     }
   }
 
@@ -79,21 +96,21 @@ export async function agentsAtWork({ root, folder, ready: { def, program, env, s
 
   /**
    * Starts one, tells it what to do, and waits for its end.
-   * @param {{ args: string[], words: string, who?: string }} what `who`: stands before what it does, where several work at once
+   * @param {{ args: string[], words: string, limit: number, who?: string }} what `limit`: what it was given to use, in its unit. `who`: stands before what it does, where several work at once
    * @returns {Promise<Came>}
    */
-  async function work({ args, words, who = '' }) {
+  async function work({ args, words, limit, who = '' }) {
     /** @type {Came} */
-    const came = { why: stopped, opened: new Set(), uses: [], refused: new Set() }
+    const came = { why: stopped, code: '', seen: new Map(), uses: [], refused: new Set() }
     if (stopped) return came
-    const own = { soFar: new Map(), tokens: null, dollars: 0 }
+    const own = { soFar: new Map(), tokens: null, dollars: 0, hasBegun: false }
     used.push(own)
     const before = who && `［${who}］`
     const child = spawn(program.file, [...program.before, ...args], { cwd: folder, env, stdio: ['pipe', 'pipe', 'pipe'], ...LED })
-    let complaint = ''
-    child.stderr.setEncoding('utf8').on('data', (piece) => { complaint = `${complaint}${piece}`.slice(-MOST_COMPLAINT) })
+    child.stderr.resume() // whatever it complains about can have in it what it has read
     child.stdin.on('error', () => {}) // it ended before it had read what it was told
     createInterface({ input: child.stdout }).on('line', (line) => {
+      own.hasBegun = true
       sees(line)
       const heard = heardIn(def, line)
       const strays = straysIn(heard)
@@ -103,19 +120,29 @@ export async function agentsAtWork({ root, folder, ready: { def, program, env, s
       if (heard.dollars) own.dollars = heard.dollars
       if (heard.say) say(`${before}${heard.say}`)
       came.uses.push(...heard.uses ?? [])
-      for (const { id, isError } of heard.answers ?? []) if (isError) came.refused.add(id)
+      for (const { id, isError, read } of heard.answers ?? []) {
+        if (isError) came.refused.add(id)
+        for (const [, seq] of read.matchAll(LINE_OF)) if (!came.seen.has(Number(seq))) came.seen.set(Number(seq), Date.now())
+      }
       for (const { about } of heard.uses ?? []) {
-        const [, name] = /sessions[\\/]+(s\d+)\b/.exec(about) ?? []
-        if (name) came.opened.add(name)
         say(`· ${before}${stepOf(about, names)}`)
         step(stepOf(about, names))
       }
       if (heard.soFar && !heard.uses?.length) step(at)
       came.why ||= heard.problem ?? ''
+      came.code ||= heard.code ?? ''
     })
+    /** How it ended, for people; and the same for the log. */
+    let ending = ''
     const ended = new Promise((resolve) => {
-      child.on('error', (error) => resolve(error.code === 'ENOENT' ? `服务器上没有找到 ${def.name} 的程序` : `${def.name} 没有起来`))
-      child.on('close', (code) => resolve(code === 0 ? '' : `${def.name} 退出了，编号 ${code}`))
+      child.on('error', (error) => {
+        ending = howItEnded(def.program, [], error)
+        resolve(error.code === 'ENOENT' ? `服务器上没有找到 ${def.name} 的程序` : `${def.name} 没有起来`)
+      })
+      child.on('close', (code, by) => {
+        if (code !== 0) ending ||= by ? `${def.program}：被 ${by} 结束` : howItEnded(def.program, [], { code })
+        resolve(code === 0 ? '' : `${def.name} 退出了，编号 ${code ?? by}`)
+      })
     })
     if (child.pid) {
       // It does not know its task before the guard has it: until then it has nothing to do, and nothing to start.
@@ -124,11 +151,24 @@ export async function agentsAtWork({ root, folder, ready: { def, program, env, s
         child.kill('SIGKILL')
       })
     }
-    const how = await ended
-    if (complaint && (how || came.why)) log(`整理的 AI 抱怨：${clean(complaint).replace(/\s+/g, ' ')}`)
-    came.why = stopped || came.why || how
+    const how = await Promise.race([ended, givenUp])
+    if (child.pid && !stopped) guard.release(child.pid)
+    settle(own, limit)
+    if (ending || came.code || came.why) log(`整理的 AI：${[ending || `${def.program}：没有做完`, came.code, stopped && '是叫它停的'].filter(Boolean).join('，')}`)
+    came.why = stopped || clean(came.why) || how
     step(at)
     return came
+  }
+
+  /** What one has cost that did not get to say it: by what it had used, and never more than it was given. Of one that says nothing before its end, all that it was given. */
+  function settle(own, limit) {
+    if (own.tokens || !own.hasBegun) return
+    if (def.unit === 'tokens') {
+      own.tokens = { input: limit, output: 0, cached: 0 }
+      return
+    }
+    const sum = [...own.soFar.values()].reduce((all, { input, output, cached }) => all + (input - cached) * ABOUT.input + cached * ABOUT.cached + output * ABOUT.output, 0)
+    own.dollars ||= Math.min(limit, sum / 1_000_000)
   }
 
   /** What an agent must not have, or not reach for. @returns {string} why everything stops; '' when all is as it should be */

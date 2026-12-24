@@ -864,6 +864,11 @@ export class Store {
     return this.#all('SELECT g.user_id AS userId, u.name, g.role FROM grants g JOIN users u ON u.id = g.user_id WHERE g.session_id = ? ORDER BY u.name', sessionId)
   }
 
+  /** How often its owner has decided who may open it: another number each time that they do. */
+  decisionOf(sessionId) {
+    return this.#get('SELECT decision FROM sessions WHERE id = ?', sessionId)?.decision
+  }
+
   /** Who may open a session besides its owner and what each may do there, as it is written down when that changes; '' for nobody. */
   #sharedWith(id) {
     const { visibility, role } = this.#get('SELECT visibility, role FROM sessions WHERE id = ?', id)

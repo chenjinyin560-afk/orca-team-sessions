@@ -7,6 +7,7 @@ import type { DefectRef } from '../../feishu/project/protocol'
 import type { AgentDeed, Deed, Entry, Fields, Proposal, Root } from '../../knowledge/protocol'
 import { idOf } from '../feishu/project/state'
 import type { Beside, Needs } from '../shell/page'
+import { fieldsIn, withTheirs } from './both-changed'
 import { createDoing } from './doing'
 import { toCure, toTry, toUse } from './handings'
 import { createReading } from './reading'
@@ -43,11 +44,18 @@ export function createKnowledgeActs(needs: Needs<KnowledgeState>) {
     const [what, id] = editing.key.split(' ')
     const deed: Deed = what === 'entry' ? { do: 'edit', id: Number(id), fields: editing.fields, rev: editing.rev, why: '' } : { do: 'take', id: Number(id), fields: editing.fields, seen: seenBy(Number(id)) }
     if (await carryOut(editing.key, deed)) return set({ editing: null })
-    // Somebody else has changed it meanwhile: what they wrote is read and stands beside what was typed here, which the next press puts in its place.
+    // Somebody else has changed it meanwhile: what they wrote is read, and where it is about the same field, this person chooses.
     if (get().failed[editing.key]?.kind !== 'refused') return
     await readPage()
-    const rev = get().page.value?.entries.find((one) => String(one.id) === id)?.rev
-    if (what === 'entry' && rev) set({ editing: { ...editing, rev } })
+    const now = entryOf(what, Number(id))
+    if (now) set(({ editing: open }) => ({ editing: open?.key === editing.key ? { ...open, ...withTheirs(open, now), rev: now.rev } : open }))
+  }
+
+  /** The entry that is changed by what stands in the form; none for something new. */
+  function entryOf(what: string, id: number): Entry | undefined {
+    const { entries = [], proposals = [] } = get().page.value ?? {}
+    const wanted = what === 'entry' ? id : proposals.find((one) => one.id === id)?.entries[0]
+    return entries.find((one) => one.id === wanted)
   }
 
   /** The entries that something found is about, as they are on screen: what somebody else changes at this moment is not written over. */
@@ -139,8 +147,17 @@ export function createKnowledgeActs(needs: Needs<KnowledgeState>) {
     dropWriting: () => set({ writing: null }),
     write,
 
-    beginEdit: (key: string, { when, do: act, good, repository, kind }: Fields, rev = 0) => set(({ failed }) => ({ editing: { key, fields: { when, do: act, good, repository, kind }, rev }, failed: without(failed, key) })),
-    typeEdit: (change: Partial<Fields>) => set(({ editing }) => ({ editing: editing && { ...editing, fields: { ...editing.fields, ...change } } })),
+    beginEdit(key: string, fields: Fields, rev = 0): void {
+      const [what, id] = key.split(' ')
+      const now = entryOf(what, Number(id))
+      set(({ failed }) => ({ editing: { key, fields: fieldsIn(fields), was: now ? fieldsIn(now) : null, rev }, failed: without(failed, key) }))
+    },
+    /** Whatever is typed or taken for a field, this person has seen by then what somebody else has written there. */
+    typeEdit: (change: Partial<Fields>) => set(({ editing }) => {
+      if (!editing) return {}
+      const theirs = Object.fromEntries(Object.entries(editing.theirs ?? {}).filter(([name]) => !(name in change)))
+      return { editing: { ...editing, fields: { ...editing.fields, ...change }, theirs } }
+    }),
     dropEdit: () => set({ editing: null }),
     saveEdit,
 

@@ -31,6 +31,7 @@ import { LEFT } from '../session-circle/base'
 import { Box } from '../session-circle/box'
 import { CircleDialogs } from '../session-circle/dialogs'
 import { LeftBehind } from '../session-circle/left'
+import { BothConnected } from '../joining/other-copy'
 import { Join } from './join'
 import { Session } from './session'
 import { Settings } from './settings'
@@ -77,6 +78,7 @@ export function Frame({ app }: { app: App }) {
   return html`
     <div class=${`app ${state.open || aside || box || written ? 'detail' : ''}`} ref=${root}>
       <${Bars} status=${status} />
+      <${BothConnected} app=${app} />
       <${Notices} app=${app} />
       <div class="panes" style=${state.listWidth === null ? '' : `--p-lists:${state.listWidth}px`}>
         <div class="pane left">

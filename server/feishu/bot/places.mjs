@@ -11,6 +11,7 @@ import { now } from '../../clock.mjs'
 import { Refusal } from '../../http.mjs'
 import { isNew } from './answerers.mjs'
 import { COLORS } from './cards.mjs'
+import { whyNotThere } from './rules.mjs'
 import { SAYS } from './words.mjs'
 
 const LOOKS = { group: { reply: 'thread', style: 'plain' }, own: { reply: 'quote', style: 'steps' } }
@@ -115,16 +116,18 @@ export function createPlaces({ store, records, rules, answerers, tell, clientOf,
 
   /**
    * Who answers there, if they still may: a session that is shared with the whole team where a group reads it; one that
-   * whoever chats privately may still write into; for somebody who is not in the team, as long as its owner shares it at all.
+   * whoever chats privately may still write into; for somebody who is not in the team, one that can only look, as long as its
+   * owner shares it at all.
    */
   function answererAt(place) {
     const answerer = whoIsAt(place)
     return answerer && isFor(answerer, place) ? answerer : null
   }
 
-  function isFor({ key, session, ownerId }, { kind, botId, userId, openId }) {
+  function isFor(answerer, place) {
+    const [{ key, session, ownerId }, { kind, botId, userId, openId }] = [answerer, place]
     if (kind === 'group') return !session || session.visibility === 'team'
-    if (!userId) return (!session || session.visibility !== 'private') && (records.isLetIn(key, botId, openId) || isNew(key))
+    if (!userId) return !whyNotThere(place, answerer) && session.visibility !== 'private' && records.isLetIn(key, botId, openId)
     return session ? ['owner', 'edit'].includes(store.roleOf(userId, session)) : ownerId === userId
   }
 
@@ -139,7 +142,8 @@ export function createPlaces({ store, records, rules, answerers, tell, clientOf,
     const isGroup = place.kind === 'group'
     if (!rules.mayTie(user, answerer, place)) throw new Refusal(403, 'forbidden', isGroup ? '只有会话的主人能把它接到群里' : '你不能往这个会话里发话，所以接不了')
     if (isGroup) requireInside(place)
-    if (isGroup && isNew(key) && !hands) throw new Refusal(409, 'only_answers', SAYS.newCanAct)
+    const unfit = whyNotThere({ ...place, hands }, answerer, { opens: true })
+    if (unfit) throw new Refusal(409, 'only_answers', unfit)
     const elsewhere = isGroup && session ? records.placesWith(key).filter((one) => one.kind === 'group' && one.id !== place.id) : []
     const before = [place, ...elsewhere].map(({ id }) => [id, records.tieRow(id)])
     const access = session && { visibility: session.visibility, role: session.role, grants: store.grantsOf(key) }

@@ -13,6 +13,7 @@ import { FIXED, HEADINGS } from '../../host/knowledge/standard.mjs'
 import { every } from '../clock.mjs'
 import { unasked } from '../unasked.mjs'
 import { createConnection } from './agent/connection.mjs'
+import { createBlackOut } from './black-out.mjs'
 import { createByAgents } from './by-agents.mjs'
 import { createByPeople, requireAdmin } from './by-people.mjs'
 import { createEntries } from './entries.mjs'
@@ -55,13 +56,14 @@ function createKnowledge({ store, live, access, tell, inbox, log, isOn }) {
   const trials = createTrials({ tables, store, entries, use })
   const skill = createSkill({ tables, store, entries, use, proposals, log })
   const root = folderFor(tables)
-  const connection = createConnection({ tables, root, log, changed, isRunning: () => runs.isRunning(), noteSpent: (kind, spent, userId) => runs.noteSpent(kind, spent, userId) })
+  const connection = createConnection({ tables, root, log, changed, isRunning: () => runs.isRunning(), noteSpent: (kind, spent, userId) => runs.noteSpent(kind, spent, userId), whyNotPay: (def, isPlan) => runs.whyNotPay(def, isPlan) })
   const runs = createRuns({ tables, store, root, log, isOn, changed, connection, settings, trials, sources, entries, standards, use, roots, proposals, skill })
   const stop = every(HOUR, () => unasked(log, () => proposals.tidy() && changed()))
 
   const visible = (sessionId) => (typeof sessionId === 'string' && sources.visible([sessionId]).length > 0 ? sessionId : null)
   const shown = createShown({ tables, store, entries, proposals, roots, standards, skill, settings, connection, runs, sources, use, trials })
-  const people = createByPeople({ store, log, changed, visible, entries, proposals, standards, skill, use, trials })
+  const blackOut = createBlackOut({ tables, entries, skill, inbox })
+  const people = createByPeople({ store, log, changed, visible, entries, proposals, standards, skill, use, trials, blackOut })
   const agents = createByAgents({ tables, changed, visible, entries, proposals, standards, skill, use, trials })
   const { done, told } = people
 
@@ -97,7 +99,7 @@ function createKnowledge({ store, live, access, tell, inbox, log, isOn }) {
       ['POST', '/api/knowledge/proposals/:id/take', app, ({ user, params, body }) => people.take(user, idIn(params), body)],
       ['POST', '/api/knowledge/proposals/:id/leave', app, ({ user, params, body }) => people.leave(user, idIn(params), body.why)],
 
-      ['POST', '/api/knowledge/roots/:id/began', app, ({ user, params, body }) => roots.began(user, idIn(params), body.where)],
+      ['POST', '/api/knowledge/roots/:id/began', app, ({ user, params }) => roots.began(user, idIn(params))],
       ['POST', '/api/knowledge/roots/:id/done', app, ({ user, params }) => roots.done(user, idIn(params))],
       ['POST', '/api/knowledge/roots/:id/stop', app, ({ user, params }) => roots.stop(user, idIn(params))],
 
@@ -122,9 +124,10 @@ function createKnowledge({ store, live, access, tell, inbox, log, isOn }) {
       ['POST', '/api/knowledge/agent/try', app, adminsOnly(({ user }) => connection.retry(user))],
       ['POST', '/api/knowledge/agent/disconnect', app, adminsOnly(({ user }) => connection.disconnect(user))],
 
-
       // What an agent of theirs asks for, through the Orca of its person.
+      ['POST', '/api/knowledge/open', app, ({ user, body }) => agents.isOpen(user, body.session)],
       ['POST', '/api/knowledge/find', app, ({ user, body }) => agents.find(user, body)],
+      ['POST', '/api/knowledge/fetch', app, ({ user, body }) => agents.fetch(user, body.ids)],
       ['POST', '/api/knowledge/show/:id', app, ({ user, params, body }) => agents.showOne(user, idIn(params), body.session)],
       ['POST', '/api/knowledge/used/:id', app, ({ user, params, body }) => agents.used(user, idIn(params), body)],
       ['POST', '/api/knowledge/notes', app, ({ user, body }) => agents.note(user, body)],
@@ -132,11 +135,10 @@ function createKnowledge({ store, live, access, tell, inbox, log, isOn }) {
       // For the program on each computer, also those that Orca reaches over SSH or WSL.
       ['GET', '/api/knowledge/handed', {}, agents.handed]
     ],
-    stop() {
+    async stop() {
       stop()
-      connection.stop()
-      runs.stop()
       skill.stop()
+      await Promise.all([connection.stop(), runs.stop()])
     }
   }
 }

@@ -6,6 +6,8 @@ import type { App } from '../acts'
 import { html } from '../lib/preact-htm.mjs'
 import { isUnencrypted } from '../logic/address'
 import { ComeBack } from '../joining/back'
+import { OtherCopyHere } from '../joining/other-copy'
+import { WhatItDoes } from '../joining/what-it-does'
 import { placeOf } from '../joining/come-back'
 import { Whose } from '../joining/whose'
 import { CODE_FIELD, invitationIn, LINK_FIELD, missing, NAME_FIELD, SERVER_FIELD } from '../logic/invitation'
@@ -14,6 +16,7 @@ export function Join({ app }: { app: App }) {
   const { state, acts } = app
   const { server, connect, busy, failure, pasted, isApart, whose, code } = state.join
   const { problem: reason, before, unsure } = state.status.value!
+  const isElsewhere = state.copies.other?.isConnected ?? false
   if (unsure) return html`<${Whose} app=${app} unsure=${unsure} />`
   const lacking = missing(state.join)
   const isUnderstood = code !== '' && !isApart
@@ -44,11 +47,13 @@ export function Join({ app }: { app: App }) {
     </button>`
   return html`
     <div class="pane"><div class="body"><div style="max-width:460px;margin:16px auto">
-      <div class="strong" style="font-size:16px">团队会话</div>
-      <div class="small muted">看同事共享的会话，一起操作，或者复制到自己的电脑上接着做。</div>
+      ${isElsewhere && html`<${OtherCopyHere} app=${app} />`}
+      <div class=${`strong ${isElsewhere ? 'mt12' : ''}`} style="font-size:16px">这是加入团队的页面，填好下面${isApart ? '三' : '两'}样就能用</div>
+      <div class="small muted">团队会话：看同事共享的会话，一起操作，或者复制到自己的电脑上接着做。</div>
+      ${!isElsewhere && html`<${OtherCopyHere} app=${app} />`}
       ${reason && html`<div class="note warn mt12" role="alert">${reason}</div>`}
 
-      ${before && html`<${ComeBack} app=${app} before=${before} />`}
+      ${before && !isElsewhere && html`<${ComeBack} app=${app} before=${before} />`}
 
       ${isApart ? html`
         <label class="lbl" for="join-server">${SERVER_FIELD}</label>
@@ -63,7 +68,7 @@ export function Join({ app }: { app: App }) {
               : before ? '' : '第一次加入，向管理员要。以前加入过的，在你另一台登录着的电脑上点“设置 → 我的电脑 → 添加电脑”，或者向管理员要“重新登录码”。'}
           ${(!isUnderstood || isGuessed) && html` <button class="link" onClick=${() => acts.fillApart(true)}>分开填</button>`}
         </div>`}
-      ${isUnencrypted(server) && html`<div class="note warn mt8" role="alert"><b>这个地址没有加密。</b>会话内容在网络上可能被别人看到，最好用 https 开头的地址。</div>`}
+      ${isUnencrypted(server) && (isApart || code !== '') && html`<div class="note warn mt8" role="alert"><b>这个地址没有加密。</b>会话内容在网络上可能被别人看到，最好用 https 开头的地址。</div>`}
       ${!whose && html`
         <label class="lbl" for="join-name">${NAME_FIELD}</label>
         <input placeholder="同事看到的名字" maxlength="40" ...${field('name')} />`}
@@ -77,15 +82,7 @@ export function Join({ app }: { app: App }) {
         ${choice(true, '连接这台电脑', '能共享自己的会话，能把同事的会话复制过来接着做。')}
         ${choice(false, '先不连电脑', '只看同事共享的。以后在“我的”里点“连接这台电脑”再连。')}
       </div>
-      ${connect && html`
-        <div class="card mt8">
-          <div class="small">连接以后，这台电脑上的一个后台程序会：</div>
-          <div class="kv mt8">
-            <span>会读</span><span>这台电脑上你和各种 AI 工具（Claude、Codex、Gemini 等，Orca 认得的都算）的会话，和 Orca 说的它们是在运行、在等你，还是只是开着；还有这些工具记着的账号和密钥，只用来在上传前把它们去掉。都只给你自己看。</span>
-            <span>会传</span><span><b>你点了“共享”的会话</b>，和管理员指定的仓库里的 Claude 会话（加入后在设置里看得到有没有指定）。上传前先去掉密钥和密码。没共享的会话，在这台电脑上看，一个字也不传；看你别的电脑上的（SSH、WSL 和另外装了 Orca 的），标题会经过团队服务器转一下，不保存；内容点开才转。</span>
-            <span>会做</span><span>你选了“还能往里发话”的同事发来的话，会直接进那个会话，它的 AI 工具就在这台电脑上动手；是 Claude 的、又没开着，会先在这台电脑上打开它。</span>
-          </div>
-        </div>`}
+      ${connect && html`<${WhatItDoes} />`}
     </div></div>
     <div class="foot"><div style="max-width:460px;margin:0 auto">
       ${failure && html`<div class="note danger" role="alert">没有加入：${failure.text}</div>`}

@@ -42,6 +42,8 @@ export type Rec = {
   collected?: boolean
   /** Only of one's own: which colleagues may see it and, once its owner asked, who came by. */
   grants?: Grant[]
+  /** Which of its owner's decisions these are, see `SessionDetails`; known only once they were asked for by name. */
+  decision?: number
   visits?: Visit[]
   /** What this person may write into it, as the worker says. */
   composer?: Composer
@@ -121,12 +123,12 @@ export function fromOwn(session: ListedSession, me: { id: string; name: string }
 
 /** What the server tells the owner of a session alone, under the name that the record has here. */
 export function fromDetails(before: Rec, details: SessionDetails): Rec {
-  const { grants = [], visits = [], collected } = details
-  return { ...fromServer(details), key: before.key, own: before.own, grants, visits, collected }
+  const { grants = [], decision, visits = [], collected } = details
+  return { ...fromServer(details), key: before.key, own: before.own, grants, decision, visits, collected }
 }
 
 /** The server has it no longer: it is only on its computer, as before it was shared. */
-const offServer = (rec: Rec): Rec => ({ ...rec, id: null, visibility: 'private', canOpen: rec.ownId !== undefined, canEdit: false, collected: undefined, grants: [], visits: [] })
+const offServer = (rec: Rec): Rec => ({ ...rec, id: null, visibility: 'private', canOpen: rec.ownId !== undefined, canEdit: false, collected: undefined, grants: [], decision: undefined, visits: [] })
 
 /**
  * The server has the session of this name no longer, or not for this person. One of their own is only on its computer

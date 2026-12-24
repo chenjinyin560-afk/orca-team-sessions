@@ -11,6 +11,8 @@ import { now } from '../clock.mjs'
 const DAY = 86_400_000
 const RECENT = 30 * DAY
 const [MOST_WORDS, MOST_MISSED] = [120, 40]
+/** What stands beside an entry of a session that has done what it says. */
+export const DID_IT = '照着做了一遍'
 
 /** @param {{ tables: import('./tables.mjs').Tables }} server */
 export function createUse({ tables }) {
@@ -21,7 +23,7 @@ export function createUse({ tables }) {
   }
 
   /** What somebody said without a reason, now that they have given one. */
-  const forgetEmpty = (entryId, userId) => void tables.run(`DELETE FROM knowledge_votes WHERE entry_id = ? AND user_id = ? AND how = 'wrong' AND why = '' AND at > ?`, entryId, userId, now() - DAY)
+  const forgetEmpty = (entryId, userId) => void tables.run(`DELETE FROM knowledge_votes WHERE entry_id = ? AND user_id = ? AND how = 'wrong' AND why IN ('', ?) AND at > ?`, entryId, userId, DID_IT, now() - DAY)
   const unvote = (id) => void tables.run('DELETE FROM knowledge_votes WHERE id = ?', id)
 
   /** @param {{ userId: string, sessionId: string | null, what: 'find' | 'show', words?: string, entries: number[], version: number }} looked `sessionId`: only of a session that the whole team may see */

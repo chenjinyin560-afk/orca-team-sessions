@@ -18,11 +18,12 @@ const ASK_OWN_AGAIN = 30_000
 /** After so long, nobody waits for it any more: the owner's Orca was never seen again. */
 const TOO_OLD = 7 * 24 * 3_600_000
 const HEARD = 200
-/** What Orca did not write down where it came back to is tried again. */
+/** What Orca did not write down where it came back to, or did not take away here, is tried again. */
 const TRY_AGAIN = 60_000
 
 export type Said = Extract<Work, { kind: 'say' }>
-type Waiting = { id: string; work: Said; at: number }
+/** `isOver`: what became of it is known, and its author has it back if it did not go in; it is only that Orca did not take this note of it away. */
+type Waiting = { id: string; work: Said; at: number; isOver?: true }
 /** As the server says it; `waits` is no end. `why`: for a message that did not go in; '' when its author took it out. */
 export type FateSaid = { fate: 'waits' | 'in' | 'withdrawn' | 'unknown'; why: string }
 
@@ -58,8 +59,10 @@ export class WaitingMessages {
     const { storage } = this.#orca
     const kept = await Promise.all((await this.#keys()).map((key) => storage.get(key))) as (Waiting | null)[]
     if (ended !== this.#ended) return
-    const before = kept.filter((one) => one !== null).sort((one, other) => one.at - other.at)
+    const [over = [], before = []] = [true, false].map((isOver) => kept.filter((one) => one !== null && Boolean(one.isOver) === isOver) as Waiting[])
+    before.sort((one, other) => one.at - other.at)
     this.#waiting = [...before, ...this.#waiting]
+    for (const one of over) void this.#forget(one)
     for (const one of before) this.#end(one, this.#heard.get(one.id))
   }
 
@@ -78,7 +81,7 @@ export class WaitingMessages {
       this.#orca.log(`记下还在排队的消息失败：${error.message}`)
       return false
     })
-    if (ended !== this.#ended) await this.#forget(id)
+    if (ended !== this.#ended) await this.#forget(one)
     this.#end(one, this.#heard.get(id))
     this.#askLater()
     return isKept
@@ -98,7 +101,7 @@ export class WaitingMessages {
     this.#waiting = this.#waiting.filter((waiting) => waiting !== one)
     const isDone = fate === 'in' || (fate === 'withdrawn' && why === '')
     const failure: Failure = fate === 'withdrawn' ? { ok: false, kind: 'refused', text: `它在排队时，${why}，所以没有送进去` } : { ok: false, kind: 'unsure', text: why || '它排过队，后来怎么样了查不到，不确定送到没有' }
-    void (isDone ? this.#forget(one.id) : this.#bringBack(one, failure))
+    void (isDone ? this.#forget(one) : this.#bringBack(one, failure))
   }
 
   /** Its words are written down where they come back to before they go from here. As long as they are not, an Orca that starts anew finds them here, and asks once more what became of them. */
@@ -106,16 +109,31 @@ export class WaitingMessages {
     const ended = this.#ended
     const isKept = await this.#cameBack(one.work, failure, one.id)
     if (ended !== this.#ended || this.#isOver) return
-    if (isKept) return this.#forget(one.id)
-    const again = setTimeout(() => {
-      this.#trying.delete(again)
-      void this.#bringBack(one, failure)
-    }, TRY_AGAIN)
-    this.#trying.add(again)
+    if (isKept) return this.#forget(one)
+    this.#tryLater(() => void this.#bringBack(one, failure))
   }
 
-  #forget(id: string): Promise<void> {
-    return this.#orca.storage.delete(`${KEY}${id}`).catch((error: Error) => this.#orca.log(`去掉排过队的消息失败：${error.message}`))
+  /** An Orca that starts anew would ask what became of it, and bring it to its author a second time. So where the note of it is not taken away, that says itself that it is over, until it is gone. */
+  async #forget(one: Waiting): Promise<void> {
+    const { storage } = this.#orca
+    const [key, ended] = [`${KEY}${one.id}`, this.#ended]
+    const isGone = await storage.delete(key).then(() => true, (error: Error) => {
+      this.#orca.log(`去掉排过队的消息失败：${error.message}`)
+      return false
+    })
+    // Sent once more under its old name, it waits there again.
+    const isStill = () => !this.#isOver && ended === this.#ended && !this.#waiting.some(({ id }) => id === one.id)
+    if (isGone || !isStill()) return
+    await storage.set(key, { ...one, isOver: true }).catch(() => {})
+    if (isStill()) this.#tryLater(() => void (isStill() && this.#forget(one)))
+  }
+
+  #tryLater(work: () => void): void {
+    const again = setTimeout(() => {
+      this.#trying.delete(again)
+      work()
+    }, TRY_AGAIN)
+    this.#trying.add(again)
   }
 
   /** What became of all of them, as when the server or this Orca was away for a while. */

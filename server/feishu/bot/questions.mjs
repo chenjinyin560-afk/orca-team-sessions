@@ -7,6 +7,7 @@ import { now } from '../../clock.mjs'
 import { isBot, NEW } from './answerers.mjs'
 import { note } from './cards.mjs'
 import { messageIn, wordsIn } from './reading.mjs'
+import { whyNotThere } from './rules.mjs'
 import { asksOfTicket, fromTickets } from './ticket-words.mjs'
 import { SAYS, saysWrong, short, wantsAnew, wantsHands, wantsOther } from './words.mjs'
 
@@ -84,7 +85,7 @@ export function createQuestions({ store, records, rules, answerers, places, peop
     const ask = records.together(() => {
       records.handled(heardAs(bot, heard)) // from here on, the question itself is what is not forgotten
       return records.addAsk({
-        botId: bot.id, placeId: place.id, chatId: heard.chatId, messageId: heard.messageId, threadId: heard.threadId, openId: heard.openId, userId: person.user?.id ?? null, name: person.name,
+        botId: bot.id, placeId: place.id, chatId: heard.chatId, messageId: heard.messageId, threadId: heard.threadId, openId: heard.openId, userId: person.user?.id ?? null, linkNo: person.user ? records.person(bot.id, heard.openId).linkNo : null, name: person.name,
         words: first || words, quoted: about, how: 'sending'
       })
     })
@@ -137,7 +138,7 @@ export function createQuestions({ store, records, rules, answerers, places, peop
     const answerer = places.answererAt(place)
     if (!answerer) return nobodyAnswers(bot, place, person, ask)
     if (place.kind === 'group' && !place.hands && wantsHands(ask.words)) return leaveIt(ask, '群里只回答，不动代码', SAYS.onlyAnswers(answerer.owner))
-    if (rules.mayWrite(person, answerer)) return bringing.bring(ask, place, answerer, person)
+    if (rules.mayWrite(person, answerer, place)) return bringing.bring(ask, place, answerer, person)
     if (place.kind === 'own' || place.strangers) return consents.askOwner(bot, place, ask, answerer)
     records.changeAsk(ask.id, { how: 'left', why: `不在 ${answerer.owner} 同意过的人里`, ownerId: answerer.ownerId, sessionId: answerer.key, sessionTitle: answerer.title })
     const key = `${place.id} ${person.openId}`
@@ -165,7 +166,7 @@ export function createQuestions({ store, records, rules, answerers, places, peop
     // Somebody who is not in the team, in their private chat: whoever made the bot says what becomes of it.
     if (bot.others === 'no') return leaveIt(ask, '只答团队里的人', consents.withHint(place, ask.openId, SAYS.onlyTeam))
     const chosen = bot.others !== 'ask' ? answerers.find(bot.others, { ownerId: bot.othersBy }) : null
-    if (chosen?.session && chosen.session.visibility !== 'private') return bringing.bring(ask, place, chosen, person, { isAllowed: true })
+    if (chosen?.session && chosen.session.visibility !== 'private' && !whyNotThere(place, chosen)) return bringing.bring(ask, place, chosen, person, { isAllowed: true })
     consents.askOwner(bot, place, ask, null)
   }
 }

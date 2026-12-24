@@ -7,8 +7,8 @@
  * - `agreed`: they signed in to the bot's app in Feishu, from their own panel. Feishu says who that was;
  * - `email`: their own computer said with which address they are signed in to 飞书项目, and Feishu found somebody by it.
  *
- * The last one costs nobody anything, and proves nothing: a member could name the address of somebody else. That person
- * would then count as this member in Feishu, and what they write to the bot privately would be read by the member's agent. So
+ * Only `agreed` proves anything. The last one costs nobody anything, and a member could name the address of somebody else, or
+ * say that they are whoever pressed. That person would then count as this member in Feishu, and what they write to the bot privately would be read by the member's agent. So
  * they are told in that same chat before it is so, and whom that does not reach is not connected; one press ends it, and the
  * address alone never connects those two again. It takes nobody from anyone, and gives way to whoever has really agreed.
  *
@@ -36,11 +36,11 @@ const nameOf = (...parts) => createHash('sha256').update(parts.join(' ')).digest
  *   look for people; Feishu could not be asked. Empty: it was not tried
  *
  * @param {{ store: import('../../store.mjs').Store, records: ReturnType<typeof import('./records.mjs').createRecords>, clientOf: (botId: string) => any,
- *   sayTo: (botId: string, openId: string, message: import('../api.mjs').Message, once: string) => Promise<import('../api.mjs').Sent>, sayInstead: (botId: string, sent: import('../api.mjs').Sent, message: import('../api.mjs').Message) => void, onMaker: (bot: object) => void, onKnown: (bot: object, openId: string, user: { id: string, name: string }, chatId: string | null) => void,
+ *   sayTo: (botId: string, openId: string, message: import('../api.mjs').Message, once: string) => Promise<import('../api.mjs').Sent>, sayInstead: (botId: string, sent: import('../api.mjs').Sent, message: import('../api.mjs').Message) => void, onKnown: (bot: object, openId: string, user: { id: string, name: string }, chatId: string | null) => void,
  *   onUnknown: (botId: string, userId: string, isSomebodyElse: boolean) => void, notes: { leave: (userId: string, note: { key: string, kind: string, text: string, isNews?: boolean }) => void }, changed: () => void, log: (line: string) => void }} server
- *   `sayInstead`: puts something else in the place of what `sayTo` said. `onMaker`: a bot knows now who made it. `onUnknown`: a bot does not know a member any more; `isSomebodyElse`: whom it took for them was not
+ *   `sayInstead`: puts something else in the place of what `sayTo` said. `onUnknown`: a bot does not know a member any more; `isSomebodyElse`: whom it took for them was not
  */
-export function createPeople({ store, records, clientOf, sayTo, sayInstead, onMaker, onKnown, onUnknown, notes, changed, log }) {
+export function createPeople({ store, records, clientOf, sayTo, sayInstead, onKnown, onUnknown, notes, changed, log }) {
   /** Member -> their address in Feishu, '' for none. Only here: their computer says it again after this server was started anew. */
   const emails = new Map()
   /** Bot and member -> why it does not know them. @type {Map<string, { why: WhyNot, by: string }>} */
@@ -51,7 +51,7 @@ export function createPeople({ store, records, clientOf, sayTo, sayInstead, onMa
   const ended = new Map()
   /** By bot, person and member: what is under way, and what was told once. */
   const [connecting, toldTaken] = [new Map(), new Set()]
-  return { whoIs, linkedOpenId, whyUnknown, hearAddress, findAll, signIns, signOut, partFrom, askMaker, whoPressed, isMaker }
+  return { whoIs, holderOf, linkedOpenId, whyUnknown, hearAddress, findAll, signIns, signOut, partFrom, askMaker, whoPressed, isMaker }
 
   /** As long as this stays the same, what was begun for a member with a bot still holds. */
   function stampOf(botId, userId) {
@@ -110,11 +110,10 @@ export function createPeople({ store, records, clientOf, sayTo, sayInstead, onMa
     if (records.isNotThem(botId, openId, userId)) return noteWhy(botId, userId, 'refused')
     const other = holderOf(botId, openId)
     if (other && other.id !== userId) return isTaken(botId, openId, userId, other)
-    if (userId === bot.madeBy && openId === records.bot(botId)?.pressedBy) return linkMaker(bot, openId)
     await connect(botId, openId, userId, 'email')
   }
 
-  /** One after the other for the same two: what they agreed to themselves does not get lost as they are being told what their address led to. @param {'agreed' | 'email'} how */
+  /** One after the other for the same two: what they agreed to themselves does not get lost as they are being told what their address led to. @param {'agreed' | 'made' | 'email'} how */
   async function connect(botId, openId, userId, how) {
     const [key, stamp] = [`${botId} ${openId} ${userId}`, stampOf(botId, userId)]
     const mine = Promise.resolve(connecting.get(key)).then(() => connectNow(botId, openId, userId, how, stamp))
@@ -131,7 +130,7 @@ export function createPeople({ store, records, clientOf, sayTo, sayInstead, onMa
     const said = note(SAYS.connected(user.name), button('不是我', { do: 'notMe', user: userId }))
     const sent = await sayTo(botId, openId, said, nameOf(botId, openId, userId, how)).catch(({ message }) => log(`机器人没能告诉一位同事认出他了：${message}`))
     if (stamp !== stampOf(botId, userId)) return void (sent && sayInstead(botId, sent, note(SAYS.notConnected(user.name))))
-    if (!sent && how === 'email') return noteWhy(botId, userId, 'notReached')
+    if (!sent && how !== 'agreed') return noteWhy(botId, userId, 'notReached') // nobody proved it: so nobody is taken for somebody without being told
     // They may have pressed 不是我 by now, or somebody else has agreed.
     const other = holderOf(botId, openId)
     if (records.isNotThem(botId, openId, userId) || (other && other.id !== userId)) return noteWhy(botId, userId, 'refused')
@@ -160,23 +159,18 @@ export function createPeople({ store, records, clientOf, sayTo, sayInstead, onMa
     return pressedName === null ? undefined : { name: pressedName }
   }
 
-  /** The maker has said in their panel whether that was them. */
-  function isMaker(user, bot, isMe) {
+  /** The maker has said in their panel whether that was them. It counts once whoever that is was told, who can say that it is not so. */
+  async function isMaker(user, bot, isMe) {
     if (bot.madeBy !== user.id) throw new Refusal(403, 'forbidden', '只有建它的人能说')
     if (!whoPressed(bot)) throw new Refusal(409, 'settled', '已经不用再问了')
-    if (isMe) return linkMaker(bot, bot.pressedBy)
-    records.noteNotThem(bot.id, bot.pressedBy, user.id)
-    records.changeBot(bot.id, { pressedBy: null, pressedName: null })
-  }
-
-  function linkMaker(bot, openId) {
-    const other = holderOf(bot.id, openId)
-    if (other && other.id !== bot.madeBy) return isTaken(bot.id, openId, bot.madeBy, other)
-    endWhatIsUnderWay(`${bot.id} ${bot.madeBy}`)
-    records.link(bot.id, openId, bot.madeBy, 'made')
-    signIns.isSettled(bot.madeBy, bot.id)
-    noteWhy(bot.id, bot.madeBy, '')
-    onMaker(records.changeBot(bot.id, { pressedBy: null, pressedName: null }))
+    const { id, pressedBy } = bot
+    if (!isMe) {
+      records.noteNotThem(id, pressedBy, user.id)
+      return void records.changeBot(id, { pressedBy: null, pressedName: null })
+    }
+    endWhatIsUnderWay(`${id} ${user.id}`)
+    await connect(id, pressedBy, user.id, 'made')
+    if (linkedOpenId(id, user.id) !== pressedBy) throw new Refusal(409, 'not_reached', '机器人在飞书里私聊不到这个人，先不能认。用你自己的飞书扫一次，它就认得你')
   }
 
   // ----- somebody else is that person -----

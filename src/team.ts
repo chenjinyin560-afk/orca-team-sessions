@@ -16,7 +16,8 @@ import { unsharedIn, type Unshared } from './unshared'
 import type { FateSaid } from './worker/waiting'
 import { Vault } from './vault'
 
-const LOGIN = 'login'
+/** Another copy of this plugin is told by it whether this one is in a team: see two-copies/. */
+export const LOGIN = 'login'
 /** The logins that their owner has left with, while their servers still take them for good. */
 const LEFT = 'left'
 /**

@@ -6,6 +6,7 @@
 import { isClaude, sourceOf } from '../../../host/agents.mjs'
 import { quotable } from '../../../host/quotable.mjs'
 import { Refusal } from '../../http.mjs'
+import { SAYS } from './words.mjs'
 
 /**
  * How it is kept that somebody's agent only answers. `tools`: it is given nothing but tools that read. `sandbox`: its system
@@ -18,6 +19,20 @@ export function readOnlyWay({ session }) {
   if (!session) return 'asked'
   const { agent } = sourceOf(session.sourceId)
   return isClaude(agent) ? 'tools' : agent.kind === 'codex' ? 'sandbox' : 'asked'
+}
+
+/**
+ * Whether this one can answer there at all, whoever wants it. Where it is only to answer, it has to be one that can be kept
+ * to that: a new session never can. And to somebody outside the team only a copy speaks that can do nothing but read: what
+ * they write never gets into a session. In a group all who are in it read the answer, so all of the team may see the session.
+ * @param {{ kind: string, userId?: string | null, hands?: boolean }} place @param {import('./answerers.mjs').Answerer} answerer
+ * @param {{ opens?: boolean }} [how] `opens`: with this, its owner opens it to the whole team
+ * @returns {string} why not, for whoever chose it; '' when it can
+ */
+export function whyNotThere({ kind, userId, hands }, answerer, { opens = false } = {}) {
+  if (kind === 'group' && answerer.kind === 'new' && !hands) return SAYS.newCanAct
+  if (kind === 'group') return opens || !answerer.session || answerer.session.visibility === 'team' ? '' : SAYS.notForTeam
+  return userId || readOnlyWay(answerer) !== 'asked' ? '' : SAYS.notForOutsiders(answerer)
 }
 
 /** @param {{ store: import('../../store.mjs').Store, records: ReturnType<typeof import('./records.mjs').createRecords> }} server */
@@ -86,13 +101,14 @@ export function createRules({ store, records }) {
 
   /**
    * Whose words get to somebody's agent without asking them. An Orca Bot is its owner's alone: nobody else can be known to
-   * have been let in there, and it cannot be kept from doing something either.
-   * @param {{ botId: string, openId: string, user: { id: string } | null }} person @param {import('./answerers.mjs').Answerer} answerer
+   * have been let in there, and it cannot be kept from doing something either. Where the agent may do something, only those
+   * count whom its owner let in for that.
+   * @param {{ botId: string, openId: string, user: { id: string } | null }} person @param {import('./answerers.mjs').Answerer} answerer @param {{ hands: boolean }} place
    */
-  function mayWrite({ botId, openId, user }, { key, session, ownerId }) {
+  function mayWrite({ botId, openId, user }, { key, session, ownerId }, { hands }) {
     const member = user && isIn(user.id) ? user : null
     if (member && (session ? ['owner', 'edit'].includes(store.roleOf(member.id, session)) : ownerId === member.id)) return true
-    return records.isLetIn(key, botId, openId)
+    return records.isLetIn(key, botId, openId, hands)
   }
 
   /**

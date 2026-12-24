@@ -1,5 +1,6 @@
 /** What stands where the answer will be, as long as somebody's agent is at work on it: a card that says what it is at, or whose text grows. */
 import { answerCard, cardNamed, GROWS } from './cards.mjs'
+import { NotAnyMore } from './outbox.mjs'
 import { nowAt } from './steps.mjs'
 import { SAYS } from './words.mjs'
 
@@ -49,20 +50,21 @@ export function createWorkCards({ records, outbox, standing, clientOf, log, head
   }
 
   async function makeFirst(ask, place, words) {
-    if (await standing.check(ask)) return
-    const cardId = place.style === 'stream' && !cannotStream.has(ask.botId) ? await growing(ask, place, words) : null
+    const still = standing.still(ask, { as: 'going' })
+    const cardId = place.style === 'stream' && !cannotStream.has(ask.botId) ? await growing(ask, place, words, still) : null
     const message = cardId ? cardNamed(cardId) : workCard(ask, { ...place, style: 'steps' }, words)
-    const sent = await outbox.quietly(() => outbox.say(whereTo(ask, place), message, { once: `${ask.id} card ${cardId ?? ''}`, askId: ask.id, sessionId: ask.sessionId }))
+    const sent = await outbox.quietly(() => outbox.say(whereTo(ask, place), message, { once: `${ask.id} card ${cardId ?? ''}`, still, askId: ask.id, sessionId: ask.sessionId }))
     if (!sent) return
     keepTopic(place, ask, sent)
     records.changeAsk(ask.id, { replyId: sent.messageId, ...(cardId && { cardId }) })
   }
 
   /** Without the right to it, such an answer comes as one of the kind `steps`. */
-  async function growing(ask, place, words) {
+  async function growing(ask, place, words, still) {
     try {
-      return await clientOf(ask.botId)?.makeCard(workCard(ask, place, words, null, true).content)
+      return await clientOf(ask.botId)?.makeCard(workCard(ask, place, words, null, true).content, still)
     } catch (error) {
+      if (error instanceof NotAnyMore) return null
       if (error.kind === 'scope') cannotStream.add(ask.botId)
       log(`没能建流式卡片，改用分步折叠：${error.message}`)
       return null
@@ -79,10 +81,10 @@ export function createWorkCards({ records, outbox, standing, clientOf, log, head
     clearTimeout(known.timer)
     const draw = async () => {
       shown.set(ask.id, { at: Date.now(), words, timer: null })
-      if (await standing.check(ask) || records.ask(ask.id)?.how !== 'going') return
+      const still = standing.still(ask, { as: 'going' })
       await outbox.quietly(() => (ask.cardId
-        ? clientOf(ask.botId)?.putText(ask.cardId, GROWS, words, numberNow())
-        : outbox.change(ask.botId, ask.chatId, ask.replyId, workCard(ask, { ...place, style: 'steps' }, words, steps))))
+        ? clientOf(ask.botId)?.putText(ask.cardId, GROWS, words, numberNow(), still)
+        : outbox.change(ask.botId, ask.chatId, ask.replyId, workCard(ask, { ...place, style: 'steps' }, words, steps), still)))
     }
     const wait = known.at + EVERY[ask.cardId ? 'stream' : 'steps'] - Date.now()
     if (wait <= 0) void draw()

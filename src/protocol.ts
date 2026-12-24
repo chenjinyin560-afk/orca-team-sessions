@@ -153,8 +153,8 @@ export type Session = Gist & {
 /** `name`: only as a server tells of it. */
 export type Grant = { userId: string; role: Role; name?: string }
 export type Visit = { name: string; kind: 'view' | 'message' | 'takeover'; at: number }
-/** Both are only for its owner, as the `grants` that come with them. `collected`: the team stores it by itself, so it stays on the server when it stops being shared. */
-export type SessionDetails = Session & { visits?: Visit[]; collected?: boolean }
+/** All are only for its owner, as the `grants` that come with them. `collected`: the team stores it by itself, so it stays on the server when it stops being shared. `decision`: which of their decisions about who may see it these are; an older server does not say. */
+export type SessionDetails = Session & { visits?: Visit[]; collected?: boolean; decision?: number }
 /**
  * `unsure`: it may be in the session. `repeated`: it was there already, and was not typed again. `queued`: it waits there, among
  * those that `session.queue` tells of. `taken_back`: somebody deleted it before it was there. `why` is for the first two, and
@@ -508,7 +508,8 @@ declare module 'orca' {
     'session.whole': { input: { id: string; of: TextPlace }; output: Answer<Shortened> }
     /** Puts one of this person's sessions on the server; says what was left out and what is not committed. `confirmed`: see `Shared`. The panel begins it as a job. */
     'session.share': { input: { hostId: string; sessionId: string; access: Access; confirmed?: boolean }; output: Answer<Shared> }
-    'session.setAccess': { input: { id: string; access: Access }; output: Answer<null> }
+    /** `decision`: that on which this one is based, as `session.get` gave it. When there is a newer one, nothing is saved: `changed`. */
+    'session.setAccess': { input: { id: string; access: Access; decision?: number }; output: Answer<null | 'changed'> }
     /** `ifPrivate`: only if nobody else may see it still, as its owner was told when they were asked. */
     'session.remove': { input: { id: string; ifPrivate?: true }; output: Answer<null> }
     /** What waits in it. Whoever goes on looking asks again every 30 seconds, and hears of every change meanwhile. */

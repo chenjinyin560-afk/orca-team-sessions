@@ -164,6 +164,20 @@ export class SkillStore {
     })
   }
 
+  /** What a version said that is not in use is not to be read any more as it was. @param {string} id @param {number} version @param {Content} content the same without some words */
+  rewrite(id, version, { note, fingerprint, bytes, about, more, files }) {
+    this.#tables.together(() => {
+      this.#tables.run('UPDATE skill_versions SET note = ?, fingerprint = ?, bytes = ?, about = ?, json = ? WHERE skill_id = ? AND version = ?', note, fingerprint, bytes, about, JSON.stringify(more), id, version)
+      this.#tables.run('DELETE FROM skill_files WHERE skill_id = ? AND version = ?', id, version)
+      for (const { path, data, mayRun } of files) this.#tables.run('INSERT INTO skill_files (skill_id, version, path, hash, may_run) VALUES (?, ?, ?, ?, ?)', id, version, path, this.#keep(data), mayRun ? 1 : 0)
+      this.#forgetUnused()
+    })
+  }
+
+  #forgetUnused() {
+    this.#tables.run('DELETE FROM skill_contents WHERE hash NOT IN (SELECT hash FROM skill_files UNION SELECT hash FROM skill_suggested_files)')
+  }
+
   /** @returns {{ path: string, data: Buffer, mayRun: boolean }[]} */
   filesOf(id, version) {
     return asFiles(this.#tables.all('SELECT f.path, f.may_run AS mayRun, c.data FROM skill_files f JOIN skill_contents c ON c.hash = f.hash WHERE f.skill_id = ? AND f.version = ? ORDER BY f.path', id, version))
@@ -321,7 +335,7 @@ export class SkillStore {
   #settleSuggestion(id, state, deciderId, said = '') {
     this.#tables.run('UPDATE skill_suggestions SET state = ?, decider_id = ?, decided_at = ?, said = ? WHERE id = ?', state, deciderId, now(), said, id)
     this.#tables.run('DELETE FROM skill_suggested_files WHERE suggestion_id = ?', id)
-    this.#tables.run('DELETE FROM skill_contents WHERE hash NOT IN (SELECT hash FROM skill_files UNION SELECT hash FROM skill_suggested_files)')
+    this.#forgetUnused()
   }
 
   /** One step of all that people did; what it was about stands in its words, as this list knows sessions alone by an id. */

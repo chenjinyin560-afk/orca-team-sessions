@@ -12,7 +12,7 @@ import { createFeishuApi } from './api.mjs'
 import { createAnswerers } from './bot/answerers.mjs'
 import { createAnswers } from './bot/answers.mjs'
 import { createApprovals } from './bot/approvals.mjs'
-import { createBots, greeting } from './bot/bots.mjs'
+import { createBots } from './bot/bots.mjs'
 import { createBringing } from './bot/bringing.mjs'
 import { note } from './bot/cards.mjs'
 import { createChoosing } from './bot/choosing.mjs'
@@ -73,7 +73,7 @@ export function bot(needs) {
   const answerers = createAnswerers(store)
   const rules = createRules({ store, records })
   const people = createPeople({
-    store, records, clientOf, onKnown, onMaker: greet, notes, changed, log, sayTo: (botId, openId, message, once) => outbox.say({ botId, openId }, message, { once }),
+    store, records, clientOf, onKnown, notes, changed, log, sayTo: (botId, openId, message, once) => outbox.say({ botId, openId }, message, { once }),
     sayInstead: (botId, { chatId, messageId }, message) => void outbox.quietly(() => outbox.change(botId, chatId, messageId, message)),
     /** What was chosen for their private chat is kept for when they are back; not where the chat was somebody else's. */
     onUnknown(botId, userId, isSomebodyElse) {
@@ -90,7 +90,7 @@ export function bot(needs) {
   const bringing = createBringing({ live, send, records, standing, rules, answerers, places, people, answers, copies: createCopies({ live, records }), ownersOrca: createOwnersOrca({ live, records }), log })
   const wrongs = createWrongs({ records, answers, people, outbox, standing, log, notes })
   const choosing = createChoosing({ store, records, rules, answerers, places, people, bringing, tickets, outbox })
-  const consents = createConsents({ store, records, rules, answerers, places, standing, people, answers, bringing, outbox, notes })
+  const consents = createConsents({ store, records, rules, answerers, places, standing, people, answers, choosing, bringing, outbox, notes })
   const questions = createQuestions({ store, records, rules, answerers, places, people, choosing, consents, answers, bringing, wrongs, tickets, outbox, clientOf, onHeard: bots.heardOne, log })
   const approvals = createApprovals({ store, live, records, outbox, clientOf, log })
   const presses = createPresses({ store, records, people, answers, outbox, consents, choosing, bringing, wrongs, approvals, log })
@@ -143,16 +143,6 @@ export function bot(needs) {
 
   function askMaker(one) {
     void people.askMaker(one).catch(({ message }) => log(`没能弄清在飞书里点同意的是谁：${message}`))
-  }
-
-  /** To whoever has made a bot: whom it takes them for, and that they can choose who answers them there. */
-  function greet(one) {
-    const maker = store.findUser(one.madeBy)
-    const openId = maker && people.linkedOpenId(one.id, maker.id)
-    if (!openId) return
-    void outbox.quietly(() => outbox.say({ botId: one.id, openId }, greeting(one, maker.name))).then((sent) => {
-      if (sent) onKnown(one, openId, { id: maker.id, name: maker.name }, sent.chatId)
-    })
   }
 
   /** Whatever fails in it is written down, and the rest of the server goes on. While the bots are turned off here, nothing is done but to end their connections. */

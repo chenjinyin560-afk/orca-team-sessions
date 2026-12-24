@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { rm } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { howItEnded } from '../../../host/command-failure.mjs'
 
 const run = promisify(execFile)
 const isWindows = process.platform === 'win32'
@@ -79,9 +80,9 @@ export function environmentOf(root, def, secret = {}) {
   }
 }
 
-/** @returns {Promise<string>} as `2.1.358`; throws when it cannot be started */
-export async function versionOf(root, def, program) {
-  const { stdout } = await run(program.file, [...program.before, '--version'], { env: environmentOf(root, def), timeout: ASKS_FOR, windowsHide: true })
+/** @param {AbortSignal} [signal] @returns {Promise<string>} as `2.1.358`; throws when it cannot be started */
+export async function versionOf(root, def, program, signal) {
+  const { stdout } = await run(program.file, [...program.before, '--version'], { env: environmentOf(root, def), timeout: ASKS_FOR, windowsHide: true, signal })
   const version = /\d+\.\d+\.\d+/.exec(stdout)?.[0]
   if (!version) throw new Error(`${def.name} 没有说自己是第几版`)
   return version
@@ -102,16 +103,17 @@ function npm() {
   return file
 }
 
-/** Puts it into the server's own folder: this one version, which npm checks against what the registry says of it. */
-export async function installProgram(root, def) {
+/** Puts it into the server's own folder: this one version, which npm checks against what the registry says of it. @param {AbortSignal} signal */
+export async function installProgram(root, def, signal) {
   const folder = path.join(root, 'programs')
   mkdirSync(folder, OWN)
   const env = { ...environmentOf(root, def), npm_config_cache: path.join(folder, 'cache'), npm_config_update_notifier: 'false' }
   try {
-    await run(process.execPath, [npm(), 'install', '--prefix', folder, '--no-audit', '--no-fund', '--save-exact', `${def.package}@${def.version}`], { env, cwd: folder, timeout: INSTALLS_FOR, windowsHide: true, maxBuffer: 16 * 1024 * 1024 })
+    await run(process.execPath, [npm(), 'install', '--prefix', folder, '--no-audit', '--no-fund', '--save-exact', `${def.package}@${def.version}`], { env, cwd: folder, timeout: INSTALLS_FOR, windowsHide: true, maxBuffer: 16 * 1024 * 1024, signal })
   } catch (error) {
     if (error.killed) throw new Error('装了 10 分钟还没装完，停下了。看看这台服务器连不连得上 npm')
-    throw new Error(`没有装上：${/npm (?:error|ERR!) (?!code)(.{1,200})/.exec(String(error.stderr))?.[1] ?? '看看这台服务器连不连得上 npm'}`)
+    const code = /npm (?:error|ERR!) code ([A-Z][\w-]{1,40})/.exec(String(error.stderr))?.[1] ?? ''
+    throw Object.assign(new Error(`没有装上${code && `（npm 说 ${code}）`}：看看这台服务器连不连得上 npm`), { inLog: howItEnded('npm', ['install'], error, code) })
   } finally {
     await forgetFolder(path.join(folder, 'cache')).catch(() => {})
   }

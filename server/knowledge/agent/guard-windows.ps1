@@ -35,5 +35,6 @@ public static class Job {
 [Job]::Make()
 [Console]::Out.WriteLine('ready')
 while ($null -ne ($line = [Console]::In.ReadLine())) {
+  if ($line.StartsWith('-')) { continue } # that one has ended; the system has taken it out of the job
   try { [Job]::Take([int]$line); [Console]::Out.WriteLine("ok $line") } catch { [Console]::Out.WriteLine("no $line") }
 }

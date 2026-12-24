@@ -3,13 +3,13 @@
  * card once the answer is there. `steps` is a card from the beginning, which says what the agent is at and becomes the
  * answer. `stream` is likewise, and the text in it grows. A group that has no topics gets an answer that quotes instead.
  *
- * Whether it may still stand there is asked before each of these (`standing.mjs`). An answer is written down first, as one
+ * Whether it may still stand there is asked right before each of these goes out (`standing.mjs`). An answer is written down first, as one
  * that is not in Feishu yet, and is only an answer once Feishu has it: also a server that starts anew brings it then.
  */
 import { cleanTextAgain } from '../../../host/clean.mjs'
 import { now } from '../../clock.mjs'
 import { answerCard, callFor, note, ticketCard } from './cards.mjs'
-import { notConnected } from './outbox.mjs'
+import { NotAnyMore, notConnected } from './outbox.mjs'
 import { LET_GO } from './standing.mjs'
 import { createWorkCards, numberNow } from './work-cards.mjs'
 import { headWords, SAYS } from './words.mjs'
@@ -132,11 +132,7 @@ export function createAnswers({ records, answerers, outbox, standing, clientOf, 
       await firstCard(id)
       const ask = records.ask(id)
       const place = ask && records.place(ask.placeId)
-      if (!place) return
-      const why = await standing.check(ask)
-      if (why === 'unclear') return // it is looked at again
-      if (why) return letGo(ask, why)
-      await bringInto(place, records.ask(id), notes)
+      if (place && ask.how === 'unsent') await bringInto(place, ask, notes)
     } finally {
       bringing.delete(id)
     }
@@ -150,28 +146,30 @@ export function createAnswers({ records, answerers, outbox, standing, clientOf, 
     const isNewHere = ask.userId !== null && ask.way !== 'ticket' && (place.kind === 'own' || (ask.userId === ask.ownerId && (place.hands || ask.way === 'bot'))) && records.answersFor(ask.botId, ask.openId) === 0
     const done = ask.way === 'ticket' ? { how: 'ticket' } : { how: 'ok', why: '' }
     const message = cardOf(ask, { notes: [...notes, ...(isFirst ? [SAYS.whoSees(ask.toName)] : []), ...(isNewHere ? [place.kind === 'own' ? SAYS.canAnew : SAYS.canAnewInGroup] : [])] })
+    const still = standing.still(ask, { as: 'unsent' })
     try {
       if (!ask.replyId) {
-        const sent = await outbox.say(whereTo(ask, place), message, { once: `${ask.id} answer`, askId: ask.id, sessionId: ask.sessionId })
+        const sent = await outbox.say(whereTo(ask, place), message, { once: `${ask.id} answer`, still, askId: ask.id, sessionId: ask.sessionId })
         keepTopic(place, ask, sent)
         records.changeAsk(ask.id, { ...done, replyId: sent.messageId })
         return
       }
-      await put(ask, message)
+      await put(ask, message, still)
       records.changeAsk(ask.id, done)
       if (ask.took > CALLS_AFTER) await outbox.say(whereTo(ask, place), callFor(ask.openId, SAYS.answered), { once: `${ask.id} call`, askId: ask.id, sessionId: ask.sessionId })
     } catch (error) {
+      if (error instanceof NotAnyMore) return error.why === 'unclear' || records.ask(ask.id)?.how !== 'unsent' ? undefined : letGo(ask, error.why) // unclear: it is tried again
       log(`机器人没能把答案发到飞书：${error.message}`)
       if (!['network', 'busy', 'quota'].includes(error.kind)) records.changeAsk(ask.id, { how: 'failed', why: `答了，但没能发到飞书：${error.message}` })
     }
   }
 
-  /** The answer takes the place of what stood there while it was worked on. */
-  async function put(ask, message) {
-    if (!ask.cardId) return outbox.change(ask.botId, ask.chatId, ask.replyId, message)
+  /** Takes the place of what stood there while it was worked on. @param {() => unknown} [still] for an answer, see outbox.mjs */
+  async function put(ask, message, still) {
+    if (!ask.cardId) return outbox.change(ask.botId, ask.chatId, ask.replyId, message, still)
     const client = clientOf(ask.botId)
     if (!client) throw notConnected()
-    await client.putCard(ask.cardId, message.content, numberNow())
+    await client.putCard(ask.cardId, message.content, numberNow(), still)
     // It stays one that grows until that is ended, and cannot be passed on as long.
     await outbox.quietly(() => client.endStream(ask.cardId, numberNow()))
   }

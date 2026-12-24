@@ -11,7 +11,7 @@ import { pressed } from '../parts/rows'
 import { keyOfBeside } from '../shell/page'
 import { besideEntry, isDoing } from './acts'
 import { Difference, Doubted, IdeaCard, RootItem, wantsLook } from './cards'
-import { FieldsForm, isAdmin, LastDone, LeftOut, Spin, StateTag, Why, type Given, type OwnHere } from './parts'
+import { FieldsForm, isAdmin, LastDone, LeftOut, LookFirst, Spin, StateTag, Why, type Given, type OwnHere } from './parts'
 import { nameOfRepository, runWords, spentWords, whyNoNight } from './words'
 
 const NAMES = Object.fromEntries(HEADINGS.map(({ id, name }) => [id, name]))
@@ -47,6 +47,7 @@ function Waiting({ app, own, page }: Given & { page: KnowledgePage }) {
     <${NoNight} app=${app} own=${own} night=${night} />
     ${night.now && html`<${Going} app=${app} own=${own} run=${night.now} night=${night} />`}
     ${doubted.map((entry) => html`<${Doubted} key=${entry.id} app=${app} own=${own} page=${page} entry=${entry} />`)}
+    ${mayDecide && others.length > 0 && html`<${LookFirst} />`}
     ${asked.map(card)}
     ${found.length > 0 && html`
       <div class="row gap6 mt12 knowledge-top">

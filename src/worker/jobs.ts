@@ -11,6 +11,8 @@ import { asJson, failureOfChange } from './answers'
 
 /** Each is kept under a key of its own: Orca takes no value over 256 KiB, and any number of messages may wait for their author. */
 const KEY = 'job '
+/** How the names of those begin that hold a message which waited somewhere and came back. */
+const BACK = 'back '
 /** Where the plugin of before had all of them, in one value. */
 const BEFORE = 'jobs'
 /** What ended this long ago is not worth telling any more. */
@@ -51,7 +53,7 @@ export class Jobs {
   #isClosed = false
   /** Counts the logins that have ended: what came back of a message of one of them is nothing to the next. */
   #ended = 0
-  /** The jobs of messages that came back, since this Orca runs. */
+  /** The jobs of messages that came back, since this Orca runs, and of those that were here when it began. */
   readonly #back = new Set<string>()
   /** What was kept from before Orca was closed has been read. */
   readonly ready: Promise<void>
@@ -71,6 +73,8 @@ export class Jobs {
     const keys = (await storage.keys()).filter((key) => key.startsWith(KEY))
     const kept = (await Promise.all(keys.map((key) => storage.get(key))) as (Job | null)[]).filter((job) => job !== null)
     for (const job of kept) this.#written.set(job.id, job)
+    // Its author may send one of these once more before anybody asks again what became of it where it waited.
+    for (const { id } of kept) if (id.startsWith(BACK)) this.#back.add(id)
     const before = await storage.get(BEFORE) as Job[] | null
     const now = Date.now()
     const failure: Failure = { ok: false, kind: 'unsure', text: INTERRUPTED }
@@ -121,7 +125,7 @@ export class Jobs {
     const ended = this.#ended
     await this.ready
     if (ended !== this.#ended) return true
-    const id = `back ${from}`
+    const id = `${BACK}${from}`
     const there = this.#jobs.find((one) => one.id === id)
     if (!there && this.#back.has(id)) return true
     if (there && this.#written.get(id) === there) return true

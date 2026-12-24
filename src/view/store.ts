@@ -17,6 +17,7 @@ import { initialOwn, type OwnState } from './own'
 import type { Places } from './places'
 import { initialAgentDrafts, type AgentDraftsState } from './agent-drafts/state'
 import type { Firsts } from './first-steps/acts'
+import { initialCopies, type CopiesState } from './joining/copies'
 import { initialAdding, type AddingState } from './computers/state'
 import { initialCircle, type CircleDialog, type CircleState, type GoesOn } from './session-circle/state'
 import type { Beside, PageId, Shown } from './shell/page'
@@ -148,6 +149,8 @@ export type State = {
 
   settings: SettingsState
   accounts: AccountsState
+  /** Another copy of this plugin in the same Orca. */
+  copies: CopiesState
   /** Whether this person has done anything here yet: see first-steps/. */
   firsts: Firsts
 
@@ -164,7 +167,7 @@ export function initialState(now: number): State {
     records: {}, people: [], projects: [], team: unread(), typed: '', search: '', narrowing: {}, isNarrowing: false, limit: PAGE,
     older: { reading: false, failure: null }, allRunning: false, folded: [],
     computers: unread(), computersMore: initialAdding(), mine: {}, ownView: FIRST_VIEW, ownShown: BATCH, own: initialOwn(), workspaces: unread(), agents: { ...unread(), workspaceId: null }, models: {}, lastCopy: NO_COPY, showing: [], notShown: {}, inChats: {}, adding: [], notAdded: {}, opensIn: 'chat', sendsWith: 'enter',
-    settings: initialSettings(), accounts: initialAccounts(), firsts: 'unknown',
+    settings: initialSettings(), accounts: initialAccounts(), copies: initialCopies(), firsts: 'unknown',
     jobs: [], notices: []
   }
 }

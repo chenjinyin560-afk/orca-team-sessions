@@ -4,6 +4,7 @@ import { now } from '../../clock.mjs'
 import { oneOf, Refusal, text } from '../../http.mjs'
 import { keyOfBot, NEW } from './answerers.mjs'
 import { introduction } from './bots.mjs'
+import { whyNotThere } from './rules.mjs'
 
 /** For so long something can be taken back. */
 const UNDO_LASTS = 10 * 60_000
@@ -85,11 +86,14 @@ export function botRoutes({ records, rules, answerers, places, people, bots, con
     if (['ask', 'no'].includes(wanted)) return wanted
     const answerer = answerers.find(text(wanted, 'others'))
     if (answerer?.ownerId !== user.id) throw new Refusal(403, 'forbidden', '只能让你自己的会话来答')
+    const unfit = whyNotThere({ kind: 'own' }, answerer)
+    if (unfit) throw new Refusal(409, 'only_answers', unfit)
     if (answerer.session.visibility === 'private') throw new Refusal(409, 'private', '这个会话没有共享，先共享它')
     return answerer.key
   }
 
   const placing = [
+    ['GET', '/api/feishu/bot/places/:id/asks', APP, ({ user, params }) => listing.askedIn(user, find('place', params.id))],
     ['PATCH', '/api/feishu/bot/places/:id', APP, ({ user, params, body }) => {
       const place = placeToChange(user, params.id)
       if (body.hands && !rules.mayGiveHands(user, place)) throw new Refusal(403, 'forbidden', '只有答题的会话的主人，能让群里叫它动手')
@@ -124,7 +128,8 @@ export function botRoutes({ records, rules, answerers, places, people, bots, con
     ['POST', '/api/feishu/bot/asks/:id/later', APP, ({ user, params }) => bringing.bringLater(asked(user, params.id))],
     ['POST', '/api/feishu/bot/asks/:id/again', APP, ({ user, params, body }) => {
       const ask = asked(user, params.id)
-      const other = body.session ? chosen(user, body) : null
+      const other = body.isTied ? places.answererAt(records.placeIn(ask.placeId, ask.threadId) ?? {}) : body.session || body.orcaBot ? chosen(user, body) : null
+      if (body.isTied && !other) throw new Refusal(409, 'gone', '那里还没有接会话')
       if (other && other.ownerId !== user.id) throw new Refusal(403, 'forbidden', '只能换成你自己的会话')
       return bringing.bringAgain(ask, other)
     }],
@@ -153,6 +158,7 @@ export function botRoutes({ records, rules, answerers, places, people, bots, con
   const oneself = [
     // What the caller's own computer says of them, which nobody can check: see people.mjs for what comes of a wrong one.
     ['PUT', '/api/feishu/bot/me/email', APP, ({ user, body }) => people.hearAddress(user.id, body.email)],
+    ['PUT', '/api/feishu/bot/me/tells-all', APP, ({ user, body }) => records.setTellsAll(user.id, body.isOn === true)],
     ['POST', '/api/feishu/bot/me/sign-in', APP, ({ user, body }) => people.signIns.begin(user.id, find('bot', text(body.bot, 'bot')))],
     ['DELETE', '/api/feishu/bot/me/sign-in', APP, ({ user }) => people.signIns.stop(user.id)],
     ['DELETE', '/api/feishu/bot/me', APP, ({ user }) => people.signOut(user.id)]

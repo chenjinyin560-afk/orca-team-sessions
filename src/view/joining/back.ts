@@ -16,6 +16,6 @@ export function ComeBack({ app: { acts }, before }: { app: App; before: LastTeam
     <div class="note plain mt12">
       <b>你以前在这台电脑上用过${before.name && `，名字是「${before.name}」`}，服务器是 ${placeOf(before.server)}。</b>
       ${line(first)}
-      ${rest.length > 0 && (isAll ? rest.map(line) : html`<button class="link mt4" onClick=${() => setAll(true)}>还有别的办法</button>`)}
+      ${rest.length > 0 && (isAll ? rest.map(line) : html`<button class="link mt4" onClick=${() => setAll(true)}>${rest.every(({ isForAdmins }) => isForAdmins) ? '我自己就是管理员' : '还有别的办法'}</button>`)}
     </div>`
 }

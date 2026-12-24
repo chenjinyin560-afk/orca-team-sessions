@@ -25,6 +25,9 @@
 .item.feishu-asking { border-radius: 8px; background: var(--p-warnbg); border-top-color: transparent; margin-bottom: 4px; user-select: auto; }
 .item.feishu-asking:hover { background: var(--p-warnbg); }
 .item.feishu-asked { user-select: auto; }
+.feishu-said { padding: 6px 0; }
+.feishu-said + .feishu-said { border-top: 1px solid var(--p-bd); }
+.feishu-said .pre { white-space: pre-wrap; margin-top: 2px; }
 .feishu-at { flex: none; width: 34px; padding-top: 2px; font-variant-numeric: tabular-nums; line-height: 1.35; }
 
 /* what is still to be done until a bot is in use */

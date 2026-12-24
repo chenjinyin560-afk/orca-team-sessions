@@ -6,16 +6,19 @@ import { now } from '../clock.mjs'
 import { Refusal } from '../http.mjs'
 import { fieldsFrom } from './entries.mjs'
 
+/** What somebody changes of an entry, by the names that they know it by. */
+const FIELDS = { when: '什么时候', do: '照这个做', good: '怎样算成了', repository: '给谁用', kind: '是哪一种' }
+
 export function requireAdmin(user) {
   if (!user.isAdmin) throw new Refusal(403, 'forbidden', '只有管理员能定。你可以提给管理员')
 }
 
 /**
  * @param {{ store: import('../store.mjs').Store, log: (line: string) => void, changed: (about?: string) => void, visible: (sessionId: unknown) => string | null, entries: ReturnType<typeof import('./entries.mjs').createEntries>,
- *   proposals: ReturnType<typeof import('./proposals.mjs').createProposals>, standards: ReturnType<typeof import('./standards.mjs').createStandards>, skill: ReturnType<typeof import('./skill.mjs').createSkill>, use: ReturnType<typeof import('./use.mjs').createUse>, trials: ReturnType<typeof import('./trials.mjs').createTrials> }} parts
+ *   proposals: ReturnType<typeof import('./proposals.mjs').createProposals>, standards: ReturnType<typeof import('./standards.mjs').createStandards>, skill: ReturnType<typeof import('./skill.mjs').createSkill>, use: ReturnType<typeof import('./use.mjs').createUse>, trials: ReturnType<typeof import('./trials.mjs').createTrials>, blackOut: ReturnType<typeof import('./black-out.mjs').createBlackOut> }} parts
  *   `visible`: a session as far as the whole team may see it
  */
-export function createByPeople({ log, changed, visible, entries, proposals, standards, skill, use, trials }) {
+export function createByPeople({ log, changed, visible, entries, proposals, standards, skill, use, trials, blackOut: takeOutOfAll }) {
   /** The entries are other ones now: everybody hears of it, and the skill is offered anew where its list is not right any more. @template T @param {T} result @returns {T} */
   function done(result) {
     skill.refresh()
@@ -46,11 +49,28 @@ export function createByPeople({ log, changed, visible, entries, proposals, stan
     return done({ entry: id, undo: entries.undoable(user, () => entries.put({ ...entries.one(id), state: 'no' })) })
   }
 
+  /**
+   * What this person has written, put into the entry as it is now: what they left as it was stays as somebody else has made it
+   * since. Only where both have changed the same, one of them has to give way, and that is for this person to choose.
+   * @param {object} entry @param {unknown} rev which writing of it they had before them @param {any} body
+   */
+  function joined(entry, rev, body) {
+    if (rev === undefined) return { ...entry, ...body }
+    const then = entries.asOf(entry.id, rev)
+    if (!then || then.state !== entry.state) {
+      entries.requireAsSeen([entry.id], { [entry.id]: rev })
+      return { ...entry, ...body }
+    }
+    const mine = Object.keys(FIELDS).filter((name) => typeof body[name] === 'string' && body[name].trim() !== then[name])
+    const both = mine.filter((name) => entry[name] !== then[name] && entry[name] !== body[name].trim())
+    if (both.length > 0) throw new Refusal(409, 'changed', `你写的这会儿，别人也改了${both.map((name) => `“${FIELDS[name]}”`).join('、')}。看看他写的，挑一个`)
+    return { ...entry, ...Object.fromEntries(mine.map((name) => [name, body[name]])) }
+  }
+
   /** @param {any} body the fields, and `rev`: which writing of it this person had before them */
   function edit(user, id, { rev, why = '', ...body }) {
     const entry = entries.one(id)
-    entries.requireAsSeen([entry.id], rev === undefined ? undefined : { [entry.id]: rev })
-    const { when, do: act, good, repository, kind, signs } = fieldsOf({ ...entry, signs: [], ...body })
+    const { when, do: act, good, repository, kind, signs } = fieldsOf({ ...joined(entry, rev, body), signs: [] })
     const fields = { when, do: act, good, repository, kind, signs: [...new Set([...entry.signs.filter((sign) => when === entry.when || when.includes(sign)), ...signs])], said: entry.said }
     if (!user.isAdmin) return propose(user, { what: 'change', entries: [entry.id], ...fields, why: String(why).slice(0, 300) })
     trials.forget(entry.id)
@@ -90,7 +110,7 @@ export function createByPeople({ log, changed, visible, entries, proposals, stan
 
   function blackOut(user, id, rev) {
     requireAdmin(user)
-    entries.blackOut(user, id, rev)
+    takeOutOfAll(user, id, rev)
     log(`知识 #${id} 的一次旧修改被 ${user.name} 涂掉了`)
     return told({ undo: null })
   }

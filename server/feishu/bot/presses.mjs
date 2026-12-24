@@ -6,7 +6,6 @@
  * and never what the card was made for.
  */
 import { setTimeout as sleep } from 'node:timers/promises'
-import { NEW } from './answerers.mjs'
 import { button, note } from './cards.mjs'
 import { pressIn } from './reading.mjs'
 import { SAYS, short } from './words.mjs'
@@ -71,7 +70,7 @@ export function createPresses({ store, records, people, answers, outbox, consent
 
   async function letIn({ ask, member, value }) {
     if (!member) return words(SAYS.whoAreYou, 'warning')
-    await consents.decide(member, ask, { how: value.how, ...(value.session === 'new' && { key: NEW }) })
+    await consents.decide(member, ask, { how: value.how, ...(value.session && { key: String(value.session) }) })
     const said = { always: `以后 ${ask.name} 都能直接问。`, once: `只答 ${ask.name} 这一次。`, no: `没理 ${ask.name}。` }[value.how]
     return shows(note(`${ask.name}：“${short(ask.words, 80)}”\n${said}`), words(said))
   }

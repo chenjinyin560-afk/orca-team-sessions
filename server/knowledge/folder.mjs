@@ -3,7 +3,7 @@
  * empty place for what they find. It is made for one run and gone after it. Only sessions that the whole team may see are laid out,
  * as the server has them: cleaned, and without the folders of the computer that they are from.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { setImmediate as soon } from 'node:timers/promises'
 import { shortened } from '../../host/knowledge/text.mjs'
@@ -17,10 +17,10 @@ export const written = (folder) => folder.replaceAll('\\', '/')
 /**
  * @param {string} folder
  * @param {{ entries: object[], roots: object[], last: object[], skill: object, standards: { name: string, text: string, kinds: string[] }[], sessions: { name: string, title: string }[] }} materials
- * @param {(name: string) => Generator<object[]>} piecesOf what was said in one of the sessions, a piece at a time
- * @param {(words: string) => void} onStep
+ * @param {{ piecesOf: (name: string) => Generator<object[]>, cutAt: (name: string) => number | null }} said what was said in one of the sessions, a piece at a time; and then whether there is more of it, and up to where this went
+ * @param {{ onStep: (words: string) => void, mustStop: () => void }} told `mustStop`: throws once nobody wants it any more
  */
-export async function layOut(folder, { entries, roots, last, skill, standards, sessions }, piecesOf, onStep) {
+export async function layOut(folder, { entries, roots, last, skill, standards, sessions }, { piecesOf, cutAt }, { onStep, mustStop }) {
   for (const name of ['', 'knowledge', 'skill', 'sessions', 'result', 'result/notes']) mkdirSync(path.join(folder, name), OWN)
   const put = (name, text) => writeFileSync(path.join(folder, name), text.endsWith('\n') ? text : `${text}\n`, { mode: 0o600 })
   put('TASK.md', taskText())
@@ -39,9 +39,11 @@ export async function layOut(folder, { entries, roots, last, skill, standards, s
     for (const piece of piecesOf(session.name)) {
       items.push(...piece)
       await soon() // whoever else asks the server something gets their answer in between
+      mustStop()
     }
-    if (items.length > 0) index.push(...putSession(session, items, folder, put)) // else it was taken out meanwhile
+    if (items.length > 0) index.push(...putSession({ ...session, cutAt: cutAt(session.name) }, items, folder, put)) // else it is a copy with nothing of its own
     await soon()
+    mustStop()
   }
   put('sessions/INDEX.md', index.join('\n') || '这次没有会话。')
 }
@@ -56,7 +58,7 @@ function putSession(session, items, folder, put) {
     days.get(day).push(item)
   }
   const about = `${session.owner}，仓库 ${session.repository || '没有'}`
-  const more = [session.copyOf && `是 ${session.copyOf} 的复制品`, session.from > 0 && `#${session.from} 以前的上次读过，放几句在前面是为了看得懂`].filter(Boolean).join('；')
+  const more = [session.copyOf && `是 ${session.copyOf} 的复制品，一样的部分没有放`, session.cutAt && `太长，这次只放到 #${session.cutAt}，后面的下次接着读，没看到结果的先不要写`, session.from > 0 && `#${session.from} 以前的上次读过，放几句在前面是为了看得懂`].filter(Boolean).join('；')
   return [...days].map(([day, said]) => {
     const head = `# ${session.name} ${day}「${shown(session.title)}」\n${about}${more && `。${more}`}\n\n`
     const all = fullText(said)
@@ -88,7 +90,26 @@ export function partsOf(folder) {
   return parts
 }
 
-export const hasNotes = (folder, name) => existsSync(path.join(folder, 'result', 'notes', `${name}.md`))
+/** How much later than the note that was written from it a line may have been heard of here. */
+const LAG = 2_000
+
+/**
+ * Up to where a session was read, line by line of its short files, and written down: by what the agent was shown, and not by what
+ * it says. What it was shown after its last word on the session is in no note.
+ * @param {string} folder @param {string} name
+ * @param {Map<number, number>} seen the lines that it was shown, and when
+ * @param {number} from up to where it was read before
+ * @returns {number | null} null: to its end; 0: nothing of what is new; else the last number before the first line that is missing
+ */
+export function readUpTo(folder, name, seen, from) {
+  const [own, note] = [path.join(folder, 'sessions', name), path.join(folder, 'result', 'notes', `${name}.md`)]
+  if (!existsSync(note)) return 0
+  const until = statSync(note).mtimeMs + LAG
+  const lines = readdirSync(own).filter((file) => file.endsWith('.short.md')).flatMap((file) => [...readFileSync(path.join(own, file), 'utf8').matchAll(/^#(\d+) /gm)].map(([, seq]) => Number(seq)))
+  const wanted = [...new Set(lines)].filter((seq) => seq > from).sort((one, other) => one - other)
+  const at = wanted.findIndex((seq) => !((seen.get(seq) ?? Infinity) <= until))
+  return at === -1 ? null : at === 0 ? 0 : wanted[at] - 1
+}
 
 /** What the agents have written so far. */
 export function resultIn(folder) {

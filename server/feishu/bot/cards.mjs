@@ -176,14 +176,19 @@ export function approvalCard({ title, what, code, options = [], isOver }, presse
   return card({ title, color: isOver ? 'grey' : 'orange', elements, summary: title })
 }
 
-/** To the owner of a session: somebody wants to ask their agent. @param {{ who: string, where: string, words: string, name: string | null, askId: string }} asked `name`: null when nobody knows yet which session it is for */
-export function consentCard({ who, where, words, name, askId }) {
+/**
+ * To the owner of a session: somebody wants to ask their agent.
+ * @param {{ who: string, where: string, words: string, name: string | null, offered?: { id: string, name: string }[], askId: string }} asked `name`: null for somebody
+ *   outside the team, for whom it is not chosen yet which session answers; then `offered` are the ones that can
+ */
+export function consentCard({ who, where, words, name, offered = [], askId }) {
   const value = { do: 'let', ask: askId }
-  const yes = name === null ? [button('新开一个来答他', { ...value, how: 'always', session: 'new' }, 'primary')]
+  const yes = name === null ? offered.map((one, nth) => button(`让「${one.name}」答他`, { ...value, how: 'always', session: one.id }, nth === 0 ? 'primary' : 'default'))
     : [button(`让「${name}」答他`, { ...value, how: 'always' }, 'primary'), button('只答这一次', { ...value, how: 'once' })]
+  const about = name !== null ? [] : [grey(offered.length > 0 ? SAYS.copyForOutsiders : SAYS.noneForOutsiders)]
   return card({
     title: `${who} ${where}，想问你的 AI 一句`, color: 'orange', summary: `${who}：${words}`,
-    elements: [markdown(asMarkdown(`“${words}”`)), beside(...yes, button('不理', { ...value, how: 'no' }))]
+    elements: [markdown(asMarkdown(`“${words}”`)), ...about, beside(...yes, button('不理', { ...value, how: 'no' }))]
   })
 }
 

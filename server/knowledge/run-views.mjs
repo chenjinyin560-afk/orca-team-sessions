@@ -1,7 +1,9 @@
 /** The runs as they are kept, and what is shown of them. */
 import { Refusal } from '../http.mjs'
 
-/** The run that goes on. `at`: what the agents are at; `read`, `all`: how many of the sessions they have read; `stop`: ends them. @typedef {{ id: number, at: string, read: number, all: number, spent: object | null, toldAt: number, stop: (why: string) => void, isHalted: boolean }} Going */
+/** The run that goes on. `at`: what the agents are at; `read`, `all`: how many of the sessions they have read; `halt`: ends it, from the moment on that it has its turn. @typedef {{ id: number, at: string, read: number, all: number, spent: object | null, toldAt: number, halt: AbortController }} Going */
+/** Why nothing is to be seen of a run any more: what agents made of a session goes with it, whoever looks and wherever. */
+const NOT_OPEN = '它读过的会话里，有的已经删掉，或者不再给读，所以这次写了什么不能看了'
 
 /**
  * @param {{ tables: import('./tables.mjs').Tables, sources: ReturnType<typeof import('./sources.mjs').createSources>, month: ReturnType<typeof import('./month.mjs').createMonth>, now: () => Going | null }} parts `now`: the one that goes on
@@ -19,13 +21,16 @@ export function createRunViews({ tables, sources, month, now }) {
   /** Until one has come to its end. */
   const isFirst = () => tables.get(`SELECT 1 FROM knowledge_runs WHERE state = 'done' AND json_extract(json, '$.kind') = 'night'`) === undefined
 
+  /** Whether what a run brought may still be seen: all that is shown of one goes by this. */
+  const isOpen = (run) => sources.areOpen(run.sessions ?? [])
+
   /**
    * What the agents did, for everybody to read. Once one of the sessions that they read is not open to all any more, neither is this: it quotes from them.
    * @returns {{ lines: { id: number, text: string }[], why: string }}
    */
   function logOf(id, after) {
     const run = one(id)
-    if (!(run.sessions ?? []).every(({ id: sessionId }) => sources.mayRead(sessionId))) return { lines: [], why: '它读过的会话里，有的已经删掉或者不再共享，这份记录不能看了' }
+    if (!isOpen(run)) return { lines: [], why: NOT_OPEN }
     return { lines: tables.all('SELECT id, text FROM knowledge_log WHERE run_id = ? AND id > ? ORDER BY id LIMIT 500', run.id, Number(after) || 0), why: '' }
   }
 
@@ -33,14 +38,15 @@ export function createRunViews({ tables, sources, month, now }) {
   function latest() {
     const rows = tables.all(`SELECT ${COLUMNS} FROM knowledge_runs WHERE json_extract(json, '$.kind') = 'night' ORDER BY id DESC LIMIT 2`).map(asRun)
     const show = (run) => {
-      const { id, state, askedAt, beganAt, endedAt, agent, model, sessions = [], read = sessions.length, left = 0, unread = [], note = '', why = '', count = 0, dropped = [], written = null } = run
+      const { id, state, askedAt, beganAt, endedAt, agent, model, sessions = [], read = sessions.length, partly = 0, left = 0, why = '', count = 0 } = run
+      const { unread = [], note = '', dropped = [], written = null } = isOpen(run) ? run : {}
       const [going] = [now()]
       const at = going?.id === id ? going : null
-      return { id, state, askedAt, beganAt, endedAt, agent, model, read, left, unread, note, why, count, dropped, written, spent: at?.spent ?? run.spent ?? null, step: at?.at ?? '', progress: at && { read: at.read, all: at.all } }
+      return { id, state, askedAt, beganAt, endedAt, agent, model, read, partly, left, unread, note, why, count, dropped, written, notOpen: isOpen(run) ? '' : NOT_OPEN, spent: at?.spent ?? run.spent ?? null, step: at?.at ?? '', progress: at && { read: at.read, all: at.all } }
     }
     return {
       now: rows.filter(({ state }) => ['waiting', 'running'].includes(state)).map(show)[0] ?? null, last: rows.filter(({ state }) => ['done', 'failed', 'halted'].includes(state)).map(show)[0] ?? null,
-      isFirst: isFirst(), month: { spent: month.spent(), isOver: month.isSpent() }
+      isFirst: isFirst(), month: { spent: month.spent(), isOver: month.whyNot() !== '' }
     }
   }
 
@@ -48,8 +54,9 @@ export function createRunViews({ tables, sources, month, now }) {
   function trials() {
     const going = now()
     return tables.all(`SELECT ${COLUMNS} FROM knowledge_runs WHERE json_extract(json, '$.kind') = 'trial' ORDER BY id DESC LIMIT 3`).map(asRun)
+      .map((run) => (isOpen(run) ? run : { ...run, outcomes: [], sessions: [], why: run.why || NOT_OPEN }))
       .map(({ id, state, askedAt, endedAt, why = '', outcomes = [], sessions = [], spent = null }) => ({ id, state, askedAt, endedAt, why, outcomes, titles: sessions.map(({ title }) => title), spent: going?.id === id ? going.spent ?? spent : spent, step: going?.id === id ? going.at : '' }))
   }
 
-  return { one, queued, isFirst, logOf, latest, trials }
+  return { one, queued, isFirst, isOpen, logOf, latest, trials }
 }

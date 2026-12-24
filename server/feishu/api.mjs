@@ -33,7 +33,8 @@ const KINDS_OF_PICTURE = [['image/png', /^\x89PNG/], ['image/jpeg', /^\xff\xd8\x
 const KINDS = {
   token: [99991661, 99991663, 99991664, 99991668],
   secret: [10003, 10014, 20001, 99991660, 99991665, 99991543],
-  busy: [99991400, 230020, 11232, 11233, 11247],
+  /** The last one: the same message is being sent already, as its answer got lost. */
+  busy: [99991400, 230020, 11232, 11233, 11247, 230049],
   quota: [99991403],
   scope: [99991672, 99991679, 230027, 10012],
   /** The bot is not in that group any more, or the group is gone. */
@@ -235,7 +236,7 @@ function createClient({ open, accounts, log, WebSocket, appId, secret }) {
   /** `isExternal`: people of other companies are in it. `isOpen`: false once it was dissolved. */
   async function chat(chatId) {
     const { data = {} } = await call('GET', `/open-apis/im/v1/chats/${inPath(chatId)}`)
-    return { id: chatId, name: String(data.name ?? ''), people: Number(data.user_count) || 0, isExternal: Boolean(data.external), isOpen: data.chat_status !== 'dissolved' }
+    return { id: chatId, name: String(data.name ?? ''), people: Number(data.user_count) || 0, isExternal: Boolean(data.external), isOpen: !String(data.chat_status).startsWith('dissolved') }
   }
 
   /** @returns {Promise<{ openId: string, name: string }[]>} */
@@ -252,22 +253,22 @@ function createClient({ open, accounts, log, WebSocket, appId, secret }) {
   }
 
   // ----- saying something -----
-  // `once`: the same message is not there twice under one name, however often it is tried within an hour. None goes out without.
+  // `once`: the same message is not there twice under one name, however often it is tried within an hour. None goes out without. `still`: see `call`.
 
   /** @param {{ chat: string } | { person: string }} to @param {Message} said @returns {Promise<Sent>} */
-  function send(to, { type, content }, once) {
+  function send(to, { type, content }, once, still) {
     const kind = 'person' in to ? 'open_id' : 'chat_id'
-    return call('POST', `/open-apis/im/v1/messages?receive_id_type=${kind}`, { receive_id: to.person ?? to.chat, msg_type: type, content: JSON.stringify(cleaned(content)), uuid: once.slice(0, 50) }).then(sentAs)
+    return call('POST', `/open-apis/im/v1/messages?receive_id_type=${kind}`, { receive_id: to.person ?? to.chat, msg_type: type, content: JSON.stringify(cleaned(content)), uuid: once.slice(0, 50) }, still).then(sentAs)
   }
 
   /** Under a message: quoting it, or in a topic of its own. @returns {Promise<Sent>} */
-  function reply(messageId, { type, content }, { inThread = false, once }) {
-    return call('POST', `/open-apis/im/v1/messages/${inPath(messageId)}/reply`, { msg_type: type, content: JSON.stringify(cleaned(content)), reply_in_thread: inThread, uuid: once.slice(0, 50) }).then(sentAs)
+  function reply(messageId, { type, content }, { inThread = false, once, still }) {
+    return call('POST', `/open-apis/im/v1/messages/${inPath(messageId)}/reply`, { msg_type: type, content: JSON.stringify(cleaned(content)), reply_in_thread: inThread, uuid: once.slice(0, 50) }, still).then(sentAs)
   }
 
   /** Puts another card in the place of one of its own. Nobody hears a sound by that. */
-  function change(messageId, { content }) {
-    return call('PATCH', `/open-apis/im/v1/messages/${inPath(messageId)}`, { content: JSON.stringify(cleaned(content)) })
+  function change(messageId, { content }, still) {
+    return call('PATCH', `/open-apis/im/v1/messages/${inPath(messageId)}`, { content: JSON.stringify(cleaned(content)) }, still)
   }
 
   function react(messageId, emoji) {
@@ -288,13 +289,18 @@ function createClient({ open, accounts, log, WebSocket, appId, secret }) {
     return found
   }
 
-  /** What Feishu was too busy for and what the network lost is tried again; nothing else gets better by that. */
-  async function call(method, path, body) {
+  /**
+   * What Feishu was too busy for and what the network lost is tried again; nothing else gets better by that.
+   * @param {() => unknown} [still] asked right before each try, as what waited may not be so any more; it throws when nothing is to go out
+   */
+  async function call(method, path, body, still) {
     if (Date.now() < pausedUntil) throw new FeishuError('公司这个月的飞书调用次数用完了', { kind: 'quota' })
     let isTokenNew = false
     for (let tries = 0; ; tries++) {
       try {
-        return await ask(method, path, body, await tokenNow())
+        const bearer = await tokenNow()
+        await still?.()
+        return await ask(method, path, body, bearer)
       } catch (error) {
         if (error.kind === 'quota') pausedUntil = Date.now() + QUOTA_PAUSE
         if (error.kind === 'token' && !isTokenNew) {
@@ -334,20 +340,20 @@ function createClient({ open, accounts, log, WebSocket, appId, secret }) {
   }
 }
 
-/** Such a card is made first and sent by its name. Each change has a number that is larger than the one before. @param {(method: string, path: string, body?: object) => Promise<any>} call */
+/** Such a card is made first and sent by its name. Each change has a number that is larger than the one before. @param {(method: string, path: string, body?: object, still?: () => unknown) => Promise<any>} call */
 function growingCards(call) {
   return { makeCard, putText, putCard, endStream }
 
-  async function makeCard(card) {
-    const said = await call('POST', '/open-apis/cardkit/v1/cards', { type: 'card_json', data: JSON.stringify(cleaned(card)) })
+  async function makeCard(card, still) {
+    const said = await call('POST', '/open-apis/cardkit/v1/cards', { type: 'card_json', data: JSON.stringify(cleaned(card)) }, still)
     return String(said.data?.card_id ?? '')
   }
   /** All of the text each time; Feishu shows what is new of it as if it were typed. */
-  function putText(cardId, element, text, number) {
-    return call('PUT', `/open-apis/cardkit/v1/cards/${inPath(cardId)}/elements/${inPath(element)}/content`, { content: cleanTextAgain(text), sequence: number, uuid: randomUUID() })
+  function putText(cardId, element, text, number, still) {
+    return call('PUT', `/open-apis/cardkit/v1/cards/${inPath(cardId)}/elements/${inPath(element)}/content`, { content: cleanTextAgain(text), sequence: number, uuid: randomUUID() }, still)
   }
-  function putCard(cardId, card, number) {
-    return call('PUT', `/open-apis/cardkit/v1/cards/${inPath(cardId)}`, { card: { type: 'card_json', data: JSON.stringify(cleaned(card)) }, sequence: number, uuid: randomUUID() })
+  function putCard(cardId, card, number, still) {
+    return call('PUT', `/open-apis/cardkit/v1/cards/${inPath(cardId)}`, { card: { type: 'card_json', data: JSON.stringify(cleaned(card)) }, sequence: number, uuid: randomUUID() }, still)
   }
   function endStream(cardId, number) {
     return call('PATCH', `/open-apis/cardkit/v1/cards/${inPath(cardId)}/settings`, { settings: JSON.stringify({ config: { streaming_mode: false } }), sequence: number, uuid: randomUUID() })

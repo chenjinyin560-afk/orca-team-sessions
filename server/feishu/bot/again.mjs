@@ -7,6 +7,7 @@ import { Refusal } from '../../http.mjs'
 import { WAY } from '../../on-the-way.mjs'
 import { isNew } from './answerers.mjs'
 import { button } from './cards.mjs'
+import { whyNotThere } from './rules.mjs'
 import { LET_GO } from './standing.mjs'
 import { SAYS } from './words.mjs'
 
@@ -42,10 +43,11 @@ export function createAgain({ records, standing, rules, answerers, people, answe
     const place = records.placeIn(ask.placeId, ask.threadId)
     const answerer = other ?? answerers.find(ask.sessionId, { title: ask.sessionTitle, ownerId: ask.ownerId })
     if (!place || !answerer) throw new Refusal(409, 'gone', '原来答它的会话不在了，换一个')
-    if (place.kind === 'group' && !place.hands && isNew(answerer.key)) throw new Refusal(409, 'only_answers', SAYS.newCanAct)
+    const unfit = whyNotThere(place, answerer)
+    if (unfit) throw new Refusal(409, 'only_answers', unfit)
     records.changeAsk(ask.id, { how: 'sending', replyId: null, cardId: null }) // nobody else brings it from here on
     const person = await people.whoIs(ask.botId, ask.openId, ask.chatId)
-    if (!other && !ask.isAllowed && !rules.mayWrite(person, answerer)) {
+    if (!other && !ask.isAllowed && !rules.mayWrite(person, answerer, place)) {
       records.changeAsk(ask.id, { how: 'failed', why: '他不能往这个会话里发话了' })
       throw new Refusal(403, 'forbidden', '他不能往这个会话里发话了')
     }

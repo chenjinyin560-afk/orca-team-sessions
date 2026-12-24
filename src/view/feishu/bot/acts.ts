@@ -1,5 +1,5 @@
 /** What a press on the bots leads to. The server has them: a press asks it, and what is on screen is read anew when it has answered. */
-import type { Act, Bot, Done, Look, Place, Who } from '../../../feishu/bot/protocol'
+import type { Act, Asked, Bot, Done, Look, Place, Who } from '../../../feishu/bot/protocol'
 import type { Answer } from '../../../protocol'
 import type { Needs } from '../../shell/page'
 import { unread, type Read } from '../../store'
@@ -50,10 +50,16 @@ export function createBotActs({ get, set, ask, openLink, clock, tell, panel, isS
     const { answer, isNewest } = await latest('choices', () => ask('feishu.bot.choices'))
     if (isNewest) set(({ choices }) => ({ choices: after(choices, answer) }))
   }
+  async function readAsked(place: string): Promise<void> {
+    set(({ asked }) => ({ asked: { place, read: { ...(asked?.place === place ? asked.read : unread<Asked[]>()), reading: true } } }))
+    const { answer, isNewest } = await latest('asked', () => ask('feishu.bot.asked', { place }))
+    if (isNewest) set(({ asked }) => (asked?.place === place ? { asked: { place, read: after(asked.read, answer) } } : {}))
+  }
   /** What is on screen. */
   async function readAnew(): Promise<void> {
-    const { open } = get()
-    await Promise.all([isShown() ? readAll() : readTodo(), open && isOpen(open.id) ? readOne(open.id) : null])
+    const { open, asked, row } = get()
+    const isBeside = open && isOpen(open.id)
+    await Promise.all([isShown() ? readAll() : readTodo(), isBeside ? readOne(open.id) : null, isBeside && asked?.place === row ? readAsked(row) : null])
   }
 
   // ----- doing -----
@@ -151,8 +157,9 @@ export function createBotActs({ get, set, ask, openLink, clock, tell, panel, isS
   async function decide(id: string, how: 'always' | 'once' | 'no', words: string, who?: Who): Promise<void> {
     if (await press(`ask ${id}`, { do: 'decide', ask: id, how, ...(who && { who }) }, { patience: isLocal(who) ? SHARE_PATIENCE : FEISHU_PATIENCE })) tell('ok', words)
   }
-  async function again(id: string, who?: Who): Promise<void> {
-    await press(`ask ${id}`, { do: 'again', ask: id, ...(who && { who }) }, { patience: isLocal(who) ? SHARE_PATIENCE : FEISHU_PATIENCE })
+  /** Without `who`, to the same as before; with `isTied`, to whoever answers there by now. */
+  async function again(id: string, { who, isTied }: { who?: Who; isTied?: true } = {}): Promise<void> {
+    await press(`ask ${id}`, { do: 'again', ask: id, ...(who && { who }), ...(isTied && { isTied }) }, { patience: isLocal(who) ? SHARE_PATIENCE : FEISHU_PATIENCE })
   }
   async function later(id: string): Promise<void> {
     if (await press(`ask ${id}`, { do: 'later', ask: id })) tell('ok', '一上线就送，超过 2 小时会先问一声还要不要。')
@@ -179,6 +186,7 @@ export function createBotActs({ get, set, ask, openLink, clock, tell, panel, isS
     set(({ declined }) => ({ declined: [...declined, bot] }))
     return press('sign in', { do: 'stopSignIn' })
   }
+  const tellAll = (isOn: boolean) => press('tells all', { do: 'tellsAll', isOn })
   /** For whoever is only known to the bots: who is signed in to 飞书项目 ends both there. */
   async function signOut(): Promise<void> {
     if (await press('sign in', { do: 'signOut' })) tell('ok', '退出了飞书。')
@@ -189,7 +197,7 @@ export function createBotActs({ get, set, ask, openLink, clock, tell, panel, isS
   }
 
   return {
-    readAll, readTodo, readOne, readChoices, readAnew, hear, show, open, make, sayWhoPressed, askLink, keepSecret, remove, change, tie, untie, likeThis, takeBack, look, decide, again, later, leave, wrongDone, answerBack, signIn, stopSignIn, signOut,
+    readAll, readTodo, readOne, readChoices, readAsked, readAnew, hear, show, open, make, sayWhoPressed, askLink, keepSecret, remove, change, tie, untie, likeThis, takeBack, look, decide, again, later, leave, wrongDone, answerBack, signIn, stopSignIn, tellAll, signOut,
     /** Unfolds a row, and folds it away again. */
     toggleRow(id: string) {
       set(({ row }) => ({ row: row === id ? '' : id, isFine: false }))
@@ -205,7 +213,8 @@ export function createBotActs({ get, set, ask, openLink, clock, tell, panel, isS
 
 /** The dialogs of the bots, and what each is given. They look at the bot as it is now, not as it was when they opened. */
 export type BotDialog =
-  | { kind: 'botTie'; about: { bot: string; place: string; choice: Choosing } }
+  /** `ask`: the question that goes to it right after. */
+  | { kind: 'botTie'; about: { bot: string; place: string; choice: Choosing; ask?: string } }
   | { kind: 'botSecret'; about: { isNew: boolean } }
   | { kind: 'botRemove'; about: object }
   | { kind: 'botAnswer'; about: { ask: string; who: string; question: string; said: string } }

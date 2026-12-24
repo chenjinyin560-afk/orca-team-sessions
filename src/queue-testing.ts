@@ -67,11 +67,14 @@ export function standInQueue(sessionId = 'chat-1') {
   const goneAs = (messageId: string) => ({ disposition: chat.fates.get(messageId) ?? 'missing' })
 
   function hold({ messageId, editId, action, expectedBodyFingerprint }: Asked & { action: string; editId: string }): object {
-    if (action === 'release') return chat.held.delete(messageId), { status: 'released' }
-    if (action === 'renew') return { status: chat.held.get(messageId) === editId ? 'held' : 'expired' }
+    const isHeld = chat.held.get(messageId) === editId
+    if (action === 'release') return isHeld && chat.held.delete(messageId), { status: 'released' }
+    if (action === 'renew') return { status: isHeld ? 'held' : 'expired' }
     const card = chat.cards.find((one) => one.messageId === messageId)
     if (!card) return { status: 'gone' }
-    if (markOf(card) !== expectedBodyFingerprint) return { status: 'changed' }
+    // One name holds one message: for another one it is refused in these words.
+    const isElsewhere = [...chat.held].some(([other, by]) => by === editId && other !== messageId)
+    if (isElsewhere || markOf(card) !== expectedBodyFingerprint) return { status: 'changed' }
     chat.held.set(messageId, editId)
     return { status: 'held' }
   }
@@ -92,6 +95,7 @@ export function standInQueue(sessionId = 'chat-1') {
     if (method === 'agentSession.queuedMessageDelete') {
       if (!card) return value({ deleted: false, messageId, ...goneAs(messageId) })
       chat.cards = chat.cards.filter((one) => one !== card)
+      chat.held.delete(messageId)
       chat.fates.set(messageId, 'withdrawn')
       return value({ deleted: true, messageId })
     }

@@ -46,7 +46,7 @@ test('someone joins through the panel, sees what a colleague shares and who is i
   const bob = await flow.colleague('博')
   const shared = await sharing(bob, '博的会话', 'working')
   try {
-    assert.ok(page.find('#join-link') && page.shows('会读'), page.text())
+    assert.ok(page.find('#join-link') && page.shows('它会读什么、传什么、做什么'), page.text())
     await joinAs('安')
     await until(() => page.shows('博的会话'), page)
     assert.ok(page.shows('正在运行 1') && page.shows('全部 3 人') && page.root.querySelector('.person .runs')?.textContent === '1 个在运行', page.text())

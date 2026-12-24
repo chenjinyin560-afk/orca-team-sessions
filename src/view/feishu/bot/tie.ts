@@ -36,7 +36,7 @@ export function WhatComes({ place, one }: { place: Place; one: Choice }) {
 /** What stands over the page once it is so. */
 const connected = (bot: Bot, place: Place, one: Choice) => `接上了。${nameOf(place)} 里 @${bot.name}，就是${quoted(one, 10)}来答。`
 
-export function TieDialog({ app, state, acts, about }: { app: App; state: BotsState; acts: BotActs; about: { bot: string; place: string; choice: Choosing } }) {
+export function TieDialog({ app, state, acts, about }: { app: App; state: BotsState; acts: BotActs; about: { bot: string; place: string; choice: Choosing; ask?: string } }) {
   const [isAllowed, setAllowed] = useState(false)
   const open = state.open?.id === about.bot ? state.open.bot : null
   const bot = open?.value
@@ -49,12 +49,14 @@ export function TieDialog({ app, state, acts, about }: { app: App; state: BotsSt
   const hands = one.kind === 'new' || isAllowed
   const mayAsk = (one.lets ?? []).filter((name) => name !== app.state.status.value?.me?.name)
   const go = async () => {
-    if (await acts.tie(bot.id, { place }, who, connected(bot, place, one), hands)) acts.closeDialog()
+    if (!await acts.tie(bot.id, { place }, who, connected(bot, place, one), hands)) return
+    acts.closeDialog()
+    if (about.ask) void acts.again(about.ask, { isTied: true })
   }
   return html`
     <${Dialog} title=${`接到 ${nameOf(place)}`} onClose=${acts.closeDialog}
       foot=${html`<${Leave} isGoingOn=${isGoingOn} onClose=${acts.closeDialog} /><button class="btn pri" disabled=${isGoingOn || place.isExternal !== false} onClick=${go}>${isGoingOn ? '正在接…' : place.answerer && place.answerer.key !== one.key ? '换成它' : '接上'}</button>`}>
-      <div class="small muted">群里 @${bot.name}，由${quoted(one)}来答</div>
+      <div class="small muted">群里 @${bot.name}，由${quoted(one)}来答${about.ask && '。刚才没送到的那一句，接上以后就送给它'}</div>
       ${place.isExternal !== false ? html`<div class=${`note mt8 ${place.isExternal ? 'danger' : 'plain'}`}>${place.isExternal ? '这个群里有公司外面的人，先不能接：回答会给他们看到。' : '正在问飞书，群里有没有公司外面的人。问到了才能接。'}</div>` : html`
         <div class="mt8"><${WhatComes} place=${place} one=${one} /></div>
         ${one.kind === 'new' && html`<div class="note warn mt8">${NEW_CAN_ACT}</div>`}

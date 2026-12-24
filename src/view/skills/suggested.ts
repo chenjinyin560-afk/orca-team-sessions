@@ -51,6 +51,7 @@ function InFull({ app, own: { state, acts }, one }: { app: App; own: Mine; one: 
   return html`
     <${BesideHead} app=${app} title=${title} mark=${by && html`<${Avatar} id=${by.id} name=${by.name} size=${32} />`} sub=${html`<span class="title">${by?.name ?? '整理会话的 AI'} 提的，${suggestedWhat(one)} · ${ago(at, app.state.now)}</span>`} actions=${buttons} />
     <div class="body">
+      ${isAdmin && html`<div class="note warn mt8">发布以前，看一眼有没有人名、客户、地址：程序认不出这些。</div>`}
       <div class="skills-quote">“${why}”</div>
       ${!isAdmin && html`<div class="note info mt8">等管理员看。他发布或者退回，都会告诉你。</div>`}
       ${about && html`<div class="mt8 anywhere">${about}</div>`}

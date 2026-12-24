@@ -3,6 +3,9 @@
  * card is in their own private chat with the bot, with all of what the agent wants to do. Nobody else gets one. Once it is
  * not waited for any more, wherever that was settled, the card says so.
  *
+ * Such a card brings the title of a session, and a command out of it, to Feishu. So it is only sent of sessions that their
+ * owner has answer there; of all others only once they have turned that on, where it says what is sent.
+ *
  * Whether 批准 can stand on that card is for Orca to say. For what runs in one of its chats it takes that from a person at its
  * own window or phone alone, and refuses plugins on purpose: there the card says where to go. In a terminal the plugin could
  * type it, after a look at whether the screen shows this very question.
@@ -10,6 +13,7 @@
 import { now } from '../../clock.mjs'
 import { Refusal } from '../../http.mjs'
 import { approvalCard } from './cards.mjs'
+import { NotAnyMore } from './outbox.mjs'
 import { nameOf } from './words.mjs'
 
 /**
@@ -53,6 +57,10 @@ export function createApprovals({ store, live, records, outbox, clientOf, log })
   const waiting = new Map()
   return { look, answer }
 
+  function isTold({ id, ownerId }) {
+    return records.answersInFeishu(id, ownerId) || records.tellsAll(ownerId)
+  }
+
   /** From time to time. */
   function look() {
     const open = new Map()
@@ -67,7 +75,7 @@ export function createApprovals({ store, live, records, outbox, clientOf, log })
     for (const [key, { session, step }] of open) {
       const since = waiting.get(key) ?? now()
       waiting.set(key, since)
-      if (now() - since >= WAITS && !records.cardOut(key)) void show(key, session, step)
+      if (now() - since >= WAITS && isTold(session) && !records.cardOut(key)) void show(key, session, step)
     }
   }
 
@@ -80,9 +88,14 @@ export function createApprovals({ store, live, records, outbox, clientOf, log })
     const left = wait.isWhole || wait.isQuestion ? wait.what : `${wait.what}\n（这里看不全，或者里面有去掉的密码，到 Orca 里看。）`
     records.keepCard({ key, sessionId: session.id, botId: link.botId, openId: link.openId, title, what: left, code: wait.code }) // before it is sent, or it would be sent twice
     const card = approvalCard({ title, what: left, code: wait.code, options: wait.options }, canAnswer ? { yes: { do: 'approve', key, yes: true }, no: { do: 'approve', key, yes: false } } : null)
-    const sent = await outbox.quietly(() => outbox.say({ botId: link.botId, openId: link.openId }, card, { once: `${key} waits`, sessionId: session.id, text: title }))
+    const sent = await outbox.quietly(() => outbox.say({ botId: link.botId, openId: link.openId }, card, { once: `${key} waits`, still: () => requireTold(session, link), sessionId: session.id, text: title }))
     if (sent) records.keepCard({ key, messageId: sent.messageId, chatId: sent.chatId })
     else records.dropCard(key)
+  }
+
+  /** Right before it goes out: they can have changed their mind, or signed out. */
+  function requireTold(session, { botId, openId }) {
+    if (!isTold(session) || records.person(botId, openId)?.userId !== session.ownerId) throw new NotAnyMore('changed')
   }
 
   /** With the bot that this session answers through, if its owner has shown themselves to that one; else with any that knows them. */

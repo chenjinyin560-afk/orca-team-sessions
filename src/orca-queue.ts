@@ -21,9 +21,10 @@ export type OrcaQueueNow = { cards: OrcaCard[]; paused: Pause | null; fence: num
  * Why Orca did not do it. `gone`: the message is in the session. `removed`: it is not in the queue any more, and did not
  * go in. `stale`: the one it was to stand beside is not there. `changed`: its words are not those that were seen.
  * `waiting`: the agent waits for its owner. `outside`: the session is open outside Orca. `elsewhere`: the chat goes on with
- * another session by now, or nobody can say whether it does. `cleaned`: something was left out of its words. `failed`: something else.
+ * another session by now, or nobody can say whether it does. `cleaned`: something was left out of its words. `other_words`: it
+ * says something else than what somebody wanted to have go in. `failed`: something else.
  */
-export type NotDone = 'gone' | 'removed' | 'stale' | 'changed' | 'not_editable' | 'waiting' | 'outside' | 'elsewhere' | 'cleaned' | 'failed'
+export type NotDone = 'gone' | 'removed' | 'stale' | 'changed' | 'not_editable' | 'waiting' | 'outside' | 'elsewhere' | 'cleaned' | 'other_words' | 'failed'
 export class NotDoneError extends Error {
   readonly why: NotDone
 

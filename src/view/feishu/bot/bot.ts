@@ -9,7 +9,7 @@ import { BesideHead } from '../../shell/beside'
 import { Chat, Down, LINE, MenuButton, Toggle, type MenuItem } from '../project/parts'
 import type { BotActs } from './acts'
 import { AskedRow, WaitingRow } from './asked'
-import { BotFace, BotStateWords, brief, Fold, isReady, Plus } from './parts'
+import { BotFace, BotStateWords, brief, Fold, isReady, notForOutsiders, Plus } from './parts'
 import { nameOf, NOT_YET, PlaceRow } from './place'
 import { forAdmin, Missing, SetUp, WhoPressed } from './setup'
 import type { BotsState } from './state'
@@ -102,14 +102,14 @@ function Others({ state, acts, bot }: { state: BotsState; acts: BotActs; bot: Bo
   const own = (state.choices.value?.sessions ?? []).filter(({ isMine, isLocal }) => isMine && !isLocal)
   const items = (): MenuItem[] => [
     { label: '先问一声再答', act: () => put('ask', '以后先问一声再答。') }, { label: '不答', act: () => put('no', '以后不答没进团队的人，它会请他们去群里问。') }, ...(own.length > 0 ? [LINE] : []),
-    ...own.map((one: Choice): MenuItem => ({ label: `接到「${brief(one.title, 12)}」`, act: () => put(one.key, `谁私聊它，都由「${brief(one.title, 12)}」来答，不再先问。`) }))
+    ...own.map((one: Choice): MenuItem => ({ label: `接到「${brief(one.title, 12)}」`, why: notForOutsiders(one), act: () => put(one.key, `没进团队的人私聊它，都从「${brief(one.title, 12)}」复制一份只能看的来答，不再先问。`) }))
   ]
   const now = others === 'ask' ? '先问一声再答' : others === 'no' ? '不答' : others.isHidden ? `接到 ${others.owner} 的一个会话` : `接到「${brief(others.title, 8)}」`
   return html`
     <div class="item plain feishu-add"><span class="tool big"><${Chat} /></span>
       <div class="col grow">
         <div class="row gap6"><span>其他人</span>${may ? html`<${MenuButton} label="其他人私聊它时" look="feishu-pull" side="left" items=${items} disabled=${state.doing.includes(`change ${bot.id}`)}><span class="t cut">${now}</span><${Down} /><//>` : html`<span class="muted">${now}</span>`}</div>
-        ${others === 'ask' && html`<div class="tiny muted">没进团队的人私聊它，先问 ${by.name}</div>`}
+        ${others === 'ask' ? html`<div class="tiny muted">没进团队的人私聊它，先问 ${by.name}</div>` : others !== 'no' && html`<div class="tiny muted">从它复制一份只能看的来答，他们问的不进会话</div>`}
       </div></div>`
 }
 

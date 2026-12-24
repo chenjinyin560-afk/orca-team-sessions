@@ -11,7 +11,7 @@ import type { Parts } from '../../worker/parts'
 import { Approving } from './approve'
 import { Beginning } from './begin'
 import { OrcaBots } from './orca-bots'
-import type { Act, AllBots, Bot, BotTodo, Choice, Choices, Done, TellGroup, Who } from './protocol'
+import type { Act, AllBots, Asked, Bot, BotTodo, Choice, Choices, Done, TellGroup, Who } from './protocol'
 
 const AT = '/api/feishu/bot'
 /** So many of the sessions that are not shared are told, the last used first. */
@@ -44,6 +44,7 @@ export function answerBots(parts: Parts & Telling): BotsAtWork {
   }))
   orca.panels.handle('feishu.bot.todo', reading(() => get<BotTodo>('/todo')))
   orca.panels.handle('feishu.bot.one', reading(({ id }) => get<Bot>(`/one/${encodeURIComponent(id)}`)))
+  orca.panels.handle('feishu.bot.asked', reading(({ place }) => get<Asked[]>(`/places/${encodeURIComponent(place)}/asks`)))
   orca.panels.handle('feishu.bot.choices', reading(() => choices(parts, orcaBots, () => get<Choice[]>('/choices'))))
   orca.panels.handle('feishu.bot.act', changing((act) => carryOut(parts, act)))
   orca.panels.handle('feishu.bot.groups', reading((given) => get<TellGroup[]>(`/groups${given?.chat ? `?chat=${encodeURIComponent(given.chat)}` : ''}`)))
@@ -85,10 +86,10 @@ async function choices({ orca, team, computers }: Parts, orcaBots: OrcaBots, sha
 
 // ----- doing something -----
 
-type Asked = [method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: object]
+type Request = [method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: object]
 
 /** What the server is asked for each. */
-function askedFor(act: Exclude<Act, { do: 'tie' | 'decide' | 'again' }>): Asked {
+function askedFor(act: Exclude<Act, { do: 'tie' | 'decide' | 'again' }>): Request {
   const id = encodeURIComponent
   switch (act.do) {
     case 'new': return ['POST', '/new']
@@ -106,6 +107,7 @@ function askedFor(act: Exclude<Act, { do: 'tie' | 'decide' | 'again' }>): Asked 
     case 'leave': return ['POST', `/asks/${id(act.ask)}/leave`]
     case 'wrongDone': return ['POST', `/asks/${id(act.ask)}/wrong-done`]
     case 'answerBack': return ['POST', `/asks/${id(act.ask)}/answer-back`, { text: act.text }]
+    case 'tellsAll': return ['PUT', '/me/tells-all', { isOn: act.isOn }]
     case 'signIn': return ['POST', '/me/sign-in', { bot: act.bot }]
     case 'stopSignIn': return ['DELETE', '/me/sign-in']
     case 'signOut': return ['DELETE', '/me']
@@ -113,7 +115,7 @@ function askedFor(act: Exclude<Act, { do: 'tie' | 'decide' | 'again' }>): Asked 
 }
 
 async function carryOut(parts: Parts & Telling, act: Act): Promise<Done> {
-  const call = (...[method, path, body]: Asked): Promise<Done> => parts.team.link.call(method, `${AT}${path}`, body, { timeout: FEISHU_LIMIT })
+  const call = (...[method, path, body]: Request): Promise<Done> => parts.team.link.call(method, `${AT}${path}`, body, { timeout: FEISHU_LIMIT })
   const id = encodeURIComponent
   if (act.do === 'tie') {
     const isGroup = 'place' in act
@@ -123,7 +125,7 @@ async function carryOut(parts: Parts & Telling, act: Act): Promise<Done> {
     return done
   }
   if (act.do === 'decide') return call('POST', `/asks/${id(act.ask)}/decide`, { how: act.how, ...(act.who && await chosen(parts, act.who, false)) })
-  if (act.do === 'again') return call('POST', `/asks/${id(act.ask)}/again`, act.who && await chosen(parts, act.who, false))
+  if (act.do === 'again') return call('POST', `/asks/${id(act.ask)}/again`, act.who ? await chosen(parts, act.who, false) : { isTied: act.isTied })
   return call(...askedFor(act))
 }
 

@@ -24,7 +24,7 @@ export const toTry = (entry: Entry): Handing => ({
 
 export const toCure = (root: Root, entry: Entry | undefined): Handing => ({
   about: root.about, title: `根治：${shorten(root.name, 30)}`, into: 'same', ...(entry && { along: [alongOf(entry)], ...projectOf(entry.repository) }),
-  words: `根治这个坑：${root.name}。${root.how}。\n改完跑测试，开一个合并请求给我看。合进去以后运行：${KNOW} cured ${root.id}`
+  words: `根治这个坑：${root.name}。${root.how}。\n改完跑测试，开一个合并请求给我看。合进去以后运行：${KNOW} cured ${root.id}\n我点一下，才算改好了。`
 })
 
 /** `session`: one of this person's own that is open, or can be opened. Its own agent knows best what was found out in there. */

@@ -68,21 +68,29 @@ export const offered = (sessions: Choice[]): Choice[] => [...sessions.filter(({ 
 /** What there is to choose from while it is still asked for, or could not be read. */
 const waitingFor = (why: string): MenuItem => ({ label: '一个会话', why, act() {} })
 
+/** Why this one cannot answer somebody outside the team: only a copy that can do nothing but read speaks to them. The same as `whyNotThere` in server/feishu/bot/rules.mjs. */
+export const notForOutsiders = ({ kind, agent, onlyAnswers }: Pick<Choice, 'kind' | 'agent' | 'onlyAnswers'>): string | undefined => (onlyAnswers !== 'asked' ? undefined
+  : `${kind === 'new' ? '新开的会话能动手' : kind === 'bot' ? 'Orca Bot 能动手，在这里拦不住' : `${agent.name} 没有只能看、不能改的打开方式`}，不能拿来答团队外的人`)
+
 /**
- * The menu of those who can answer in a place. `isGroup`: only one's own, as everybody there reads it; else also those of
- * colleagues that this person may write into. `now`: who does. `at`: the place, so that the others are told to move there.
- * `mayBegin`: whether a new session can be chosen, which nothing keeps from doing more than answering.
+ * The menu of those who can answer in a place. `isOwn`: only those of this person, as others read the answers; else also
+ * those of colleagues that they may write into. `now`: who does. `movesTo`: a group, as a session that answers in another one
+ * moves there. `mayBegin`: whether a new session can be chosen, which nothing keeps from doing more than answering.
+ * `isOutside`: it is for somebody outside the team.
  */
-export function choiceItems({ choices, isReading, isGroup, now, at = '', mayBegin = true, pick }: { choices: Choices | null; isReading: boolean; isGroup: boolean; now: Answerer | null; at?: string; mayBegin?: boolean; pick: (choosing: Choosing, one: Choice | null) => void }): MenuItem[] {
+export function choiceItems({ choices, isReading, isOwn, now, movesTo, mayBegin = true, isOutside = false, pick }: {
+  choices: Choices | null; isReading: boolean; isOwn: boolean; now: Answerer | null; movesTo?: string; mayBegin?: boolean; isOutside?: boolean; pick: (choosing: Choosing, one: Choice | null) => void
+}): MenuItem[] {
   const marked = (key: string) => (now?.key === key ? '✓ ' : '')
-  const begin: MenuItem[] = mayBegin ? [LINE, { label: '新开一个', act: () => pick({ isNew: true }, null) }] : []
+  const whyNot = (choosing: Choosing) => (isOutside ? notForOutsiders(answererFrom(choosing, choices)!) : undefined)
+  const begin: MenuItem[] = mayBegin ? [LINE, { label: '新开一个', why: whyNot({ isNew: true }), act: () => pick({ isNew: true }, null) }] : []
   if (!choices) return [waitingFor(isReading ? '正在看你有哪些会话……' : '没能读到你有哪些会话，过一会儿再点'), ...begin]
-  const sessions = offered(choices.sessions).filter(({ isMine }) => isMine || !isGroup).map((one): MenuItem => {
-    const moves = isGroup && one.answersIn && one.answersIn.id !== at ? `（从 ${one.answersIn.name} 搬过来）` : ''
-    return { label: `${marked(one.key)}${one.isMine ? '' : `${one.owner} 的`}${brief(one.title)}${moves}`, act: () => pick({ session: one.key }, one) }
+  const sessions = offered(choices.sessions).filter(({ isMine }) => isMine || !isOwn).map((one): MenuItem => {
+    const moves = movesTo && one.answersIn && one.answersIn.id !== movesTo ? `（从 ${one.answersIn.name} 搬过来）` : ''
+    return { label: `${marked(one.key)}${one.isMine ? '' : `${one.owner} 的`}${brief(one.title)}${moves}`, why: whyNot({ session: one.key }), act: () => pick({ session: one.key }, one) }
   })
   const bots: MenuItem[] = choices.bots === null ? [{ label: '我的 Orca Bot', why: choices.whyNoBots, act() {} }]
-    : choices.bots.map(({ id, name }) => ({ label: `${marked(`orca-bot:${id}`)}我的 Orca Bot「${inShort(name, 14)}」`, act: () => pick({ orcaBot: id }, null) }))
+    : choices.bots.map(({ id, name }) => ({ label: `${marked(`orca-bot:${id}`)}我的 Orca Bot「${inShort(name, 14)}」`, why: whyNot({ orcaBot: id }), act: () => pick({ orcaBot: id }, null) }))
   return [...sessions, ...bots, ...(sessions.length + bots.length > 0 ? begin : begin.slice(1))]
 }
 

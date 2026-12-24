@@ -5,6 +5,7 @@
  */
 import { Refusal, readable } from '../../http.mjs'
 import { note, wrongCard } from './cards.mjs'
+import { NotAnyMore } from './outbox.mjs'
 import { LET_GO } from './standing.mjs'
 import { SAYS, short } from './words.mjs'
 
@@ -28,7 +29,7 @@ export function createWrongs({ records, answers, people, outbox, standing, log, 
     const place = records.place(ask.placeId)
     const where = place?.kind === 'group' ? `在 ${place.name} ` : ''
     notes.leave(ask.toId, { key: keyOf(ask), kind: 'bot.wrong', text: `${who} 说机器人${where}答错了${ask.ticketNo ? `，${ask.ticketNo}` : ''}`, quote: words })
-    if (ask.replyId) void outbox.quietly(() => outbox.change(ask.botId, ask.chatId, ask.replyId, answers.cardOf(known)))
+    if (ask.replyId) void outbox.quietly(() => outbox.change(ask.botId, ask.chatId, ask.replyId, answers.cardOf(known), standing.still(known, { evenIfChanged: true })))
     const openId = people.linkedOpenId(ask.botId, ask.toId)
     if (openId) void outbox.quietly(() => outbox.say({ botId: ask.botId, openId }, cardFor(known, { where }), { once: `${ask.id} wrong ${words}` }))
     return known
@@ -56,15 +57,14 @@ export function createWrongs({ records, answers, people, outbox, standing, log, 
     bringing.add(id)
     try {
       const ask = records.ask(id)
-      const why = await standing.check(ask)
-      if (why && why !== 'changed') throw new Refusal(409, 'let_go', LET_GO[why].says || '机器人已经不在那里了，发不过去')
       const text = SAYS.himself(ask.backBy, ask.back)
       const to = { botId: ask.botId, chatId: ask.chatId, under: ask.messageId, inThread: Boolean(ask.threadId ?? ask.threadMade), placeId: ask.placeId }
-      await outbox.say(to, note(text), { once: `${id} back ${text}`, askId: id, sessionId: ask.sessionId, text })
+      await outbox.say(to, note(text), { once: `${id} back ${text}`, still: standing.still(ask, { evenIfChanged: true }), askId: id, sessionId: ask.sessionId, text })
       settled(ask)
     } catch (error) {
       records.changeAsk(id, { back: null, backBy: null })
-      throw error instanceof Refusal ? error : new Refusal(502, 'not_sent', `没有发出去：${error.message}`)
+      if (error instanceof NotAnyMore) throw new Refusal(409, 'let_go', LET_GO[error.why].says || '机器人已经不在那里了，发不过去')
+      throw new Refusal(502, 'not_sent', `没有发出去：${error.message}`)
     } finally {
       bringing.delete(id)
     }

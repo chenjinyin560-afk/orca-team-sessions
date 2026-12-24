@@ -6,7 +6,7 @@
  * Whatever does not hold is left out by itself, with the reason, and does not take the rest along.
  */
 import { MOST_CHANGES, MOST_EACH, PLACE, problemsOfChange, problemsOfSkill, wellFormed } from './result-form.mjs'
-import { onOneLine, wordsOf } from './session-text.mjs'
+import { onOneLine, shown, wordsOf } from './session-text.mjs'
 import { shortened } from '../../host/knowledge/text.mjs'
 import { fieldsFrom } from './entries.mjs'
 import { whyNotSafe } from './safe.mjs'
@@ -71,7 +71,7 @@ export function checked(result, { run, entries, sources, kinds }) {
     const owner = change?.places[0]?.ownerId
     const reason = why ?? (changes.length === MOST_CHANGES ? `一次最多 ${MOST_CHANGES} 处` : null)
       ?? (owner && (perPerson.get(owner) ?? 0) === MOST_EACH ? `同一个人的会话一次最多提 ${MOST_EACH} 处` : null) ?? (change.entries.some((id) => touched.has(id)) ? '同一条提了两次' : null)
-    if (reason) dropped.push({ words: shortened(String(one?.when ?? one?.why ?? '看不出是什么'), 80), why: reason })
+    if (reason) dropped.push({ words: namedSafely(one?.when ?? one?.why ?? '看不出是什么'), why: reason })
     else {
       keptAs.set(nth, changes.push(change) - 1)
       if (owner) perPerson.set(owner, (perPerson.get(owner) ?? 0) + 1)
@@ -102,6 +102,12 @@ export function checked(result, { run, entries, sources, kinds }) {
     }),
     standard: wellFormed(result, 'standard')
   }
+}
+
+/** What was left out is called by its first words, for everybody to read: unless they are why it was left out. */
+function namedSafely(words) {
+  const text = shown(words)
+  return whyNotSafe([text], { byAgent: true }) ? '' : shortened(text, 80)
 }
 
 /** Agents write `web` for `git.example.com/shop/web`. */

@@ -1,18 +1,15 @@
 /**
  * The entries that hold now, and every version of them there ever was. An entry says when it is for, what to do, and how one
- * sees that it worked: what cannot say all three is not kept. Whatever changes them makes a new version, and what somebody
- * does in one go is one version.
+ * sees that it worked: what cannot say all three is not kept. Whatever changes them makes a new version, however soon after
+ * the one before: agents find it from that moment on, and it has to be there to go back to. What is taken in one press is one version.
  */
 import { signsIn, withoutTags } from '../../host/knowledge/text.mjs'
 import { now } from '../clock.mjs'
 import { readable, Refusal } from '../http.mjs'
 import { whyNotSafe } from './safe.mjs'
 
-const MINUTE = 60_000
-/** What one person takes over within so long is one version: they go from one to the next. */
-const SAME_GO = 30 * MINUTE
 /** For how long what was done can be taken back with one press. */
-const UNDO_FOR = 10 * MINUTE
+const UNDO_FOR = 10 * 60_000
 const MOST = { when: 160, do: 800, good: 240 }
 const NAMES = { when: '什么时候', do: '照这个做', good: '怎样算成了' }
 
@@ -74,16 +71,13 @@ export function createEntries(tables) {
   /**
    * Does something with the entries, all of it or nothing, as a version of its own.
    * @param {{ id: string }} user
-   * @param {{ taken?: number, words?: string }} how `taken`: so many of what was found at night. That goes on in the version that this person began a moment ago. `words`: what else was done
+   * @param {{ taken?: number, words?: string }} how `taken`: so many of what was found at night. `words`: what else was done
    * @template T @param {() => T} work @returns {T}
    */
   function change(user, { taken = 0, words = '' }, work) {
     if (version !== null) return work() // a part of something larger
     return tables.together(() => {
-      const last = newest()
-      const goesOn = taken > 0 && last?.taken > 0 && last.userId === user.id && now() - last.at < SAME_GO
-      if (goesOn) tables.run('UPDATE knowledge_versions SET taken = taken + ?, at = ?, words = ? WHERE id = ?', taken, now(), `收下 ${last.taken + taken} 处`, last.id)
-      version = goesOn ? last.id : Number(tables.run('INSERT INTO knowledge_versions (at, user_id, taken, words) VALUES (?, ?, ?, ?)', now(), user.id, taken, words || `收下 ${taken} 处`).lastInsertRowid)
+      version = Number(tables.run('INSERT INTO knowledge_versions (at, user_id, taken, words) VALUES (?, ?, ?, ?)', now(), user.id, taken, words || `收下 ${taken} 处`).lastInsertRowid)
       try {
         return work()
       } finally {
@@ -91,8 +85,6 @@ export function createEntries(tables) {
       }
     })
   }
-
-  const newest = () => tables.get('SELECT id, at, user_id AS userId, taken, words FROM knowledge_versions ORDER BY id DESC LIMIT 1')
 
   // ----- two at a time -----
 
@@ -104,6 +96,13 @@ export function createEntries(tables) {
     if (!seen) return
     const now = revs()
     if (ids.some((id) => Number(seen[id]) !== now.get(id))) throw new Refusal(409, 'changed', '你看的这会儿，别人改了这一条。先看看现在写的是什么，再决定')
+  }
+
+  /** An entry as it was written then, by the number of that writing; null where nobody can read any more what it said. @returns {Entry | null} */
+  function asOf(id, rev) {
+    const row = tables.get('SELECT state, json FROM knowledge_history WHERE id = ? AND entry_id = ?', Number(rev) || 0, id)
+    const then = row && asEntry({ id, ...row })
+    return then && !then.black ? then : null
   }
 
   /** The way back for entries that were just changed; it does not take what somebody else has made of them since. @param {Entry[]} before */
@@ -139,46 +138,13 @@ export function createEntries(tables) {
     return before
   }
 
-  /** What became of one entry, the newest first. Nothing in it is ever changed; only its words can be blacked out. */
+  /** What became of one entry, the newest first. Nothing in it is ever changed; only its words can be blacked out (`black-out.mjs`). */
   function history(id) {
     return tables.all(`SELECT h.id, h.version, h.state, h.json, v.at, v.user_id AS userId, u.name, v.words FROM knowledge_history h JOIN knowledge_versions v ON v.id = h.version JOIN users u ON u.id = v.user_id
       WHERE h.entry_id = ? ORDER BY h.id DESC LIMIT 50`, id).map(({ json, ...row }) => {
       const { when, do: act, good, black = null } = JSON.parse(json)
       return { ...row, when, do: act, good, black }
     })
-  }
-
-  /**
-   * For words that should never have got in, as a password: that somebody changed the entry, who and when stays, and what it
-   * said is gone, wherever else the same was written down. What holds now is changed or taken out first: this is only about the past.
-   */
-  function blackOut(user, id, rev) {
-    const entry = one(id)
-    const row = tables.get('SELECT json FROM knowledge_history WHERE id = ? AND entry_id = ?', rev, id)
-    if (!row) throw new Refusal(404, 'not_found', '没有这一次修改')
-    const was = JSON.parse(row.json)
-    const gone = Object.keys(MOST).filter((name) => was[name] && (entry.state === 'no' || was[name] !== entry[name]))
-    if (gone.length === 0) throw new Refusal(409, 'in_use', '现在用的就是这几句。先把它改掉或者撤下，再来涂掉')
-    const isSame = (said) => gone.some((name) => said[name] === was[name])
-    const black = { by: user.id, at: now() }
-    const without = (said) => JSON.stringify({
-      ...said, when: '', do: '', good: '', why: '', signs: [], said: [], places: (said.places ?? []).map((place) => ({ ...place, quote: '' })), wrong: said.wrong ? { ...said.wrong, why: '' } : null, black
-    })
-    const wipe = (table, rows) => {
-      for (const { id: at, json } of rows) if (isSame(JSON.parse(json))) tables.run(`UPDATE ${table} SET json = ? WHERE id = ?`, without(JSON.parse(json)), at)
-    }
-    tables.together(() => {
-      wipe('knowledge_history', tables.all('SELECT id, json FROM knowledge_history WHERE entry_id = ?', id))
-      if (entry.state === 'no') wipe('knowledge_entries', tables.all('SELECT id, json FROM knowledge_entries WHERE id = ?', id))
-      wipe('knowledge_proposals', tables.all(`SELECT id, json FROM knowledge_proposals WHERE state != 'open'`))
-      tables.run('DELETE FROM knowledge_trials WHERE entry_id = ?', id)
-      // A run keeps what it had written before it was cut short, and what its agents said while they were at it.
-      for (const name of gone) {
-        tables.run(`UPDATE knowledge_runs SET json = json_remove(json, '$.written') WHERE instr(json_extract(json, '$.written'), ?)`, JSON.stringify(was[name]).slice(1, -1))
-        tables.run('DELETE FROM knowledge_log WHERE instr(text, ?)', was[name])
-      }
-    })
-    undos.clear() // they know the words still
   }
 
   // ----- taking back -----
@@ -198,7 +164,7 @@ export function createEntries(tables) {
     change(user, { words: '撤销了刚才那一下' }, one.take)
   }
 
-  return { all, one, inUse, add, put, change, versions, goBack, undoable, undo, revs, requireAsSeen, takingBack, history, blackOut, now: () => newest()?.id ?? 0 }
+  return { all, one, inUse, add, put, change, versions, goBack, undoable, undo, forgetUndos: () => undos.clear(), revs, asOf, requireAsSeen, takingBack, history, now: () => tables.get('SELECT coalesce(max(id), 0) AS id FROM knowledge_versions').id }
 }
 
 /** @returns {Entry} */

@@ -109,45 +109,44 @@ export class HandToSession implements Hands {
   }
 
   async change(id: string, changed: Changed): Promise<Ready> {
-    const ready = await this.#change(id, changed)
+    const changeIt = await this.#changing(id, changed)
+    const ready = this.#at(id)
+    const now = isUnderWay(ready) ? ready : this.#put(changeIt(ready)) // what was sent meanwhile stays as it is
     await this.#requireKept()
-    return ready
+    return now
   }
 
   async #requireKept(): Promise<void> {
     if (!await this.#saved) throw new Error(NOT_KEPT)
   }
 
-  async #change(id: string, { words, along, into, start }: Changed): Promise<Ready> {
+  /** Does what takes a moment. @returns what changes it: whoever looks at it right before that, and keeps or sends right after it what comes of it, has nobody come between */
+  async #changing(id: string, { words, along, into, start }: Changed): Promise<(ready: Ready) => Ready> {
     await this.#read
     const { about, project } = this.#at(id)
     const goes: Goes | null = start ? { to: 'new', start } : into ? await this.#goesTo(into, about, project) : null
     const chosen = start && await chosenIn(this.#parts.orca, this.#kept.chosen)
-    // What takes a moment is behind it: from here on nobody comes between, and what was sent meanwhile stays as it is.
-    const ready = this.#at(id)
-    if (isUnderWay(ready)) return ready
-    if (chosen) this.#kept.chosen = chosenWith(chosen, start)
-    const isChanged = ready.isChanged || (words !== undefined && words !== ready.words)
-    const now: Ready = {
-      ...ready, words: words ?? ready.words, goes: goes ?? ready.goes, ...(isChanged && { isChanged }), along: along ? ready.along.filter((one) => one.stays || along.includes(keyOf(one))) : ready.along
+    return (ready) => {
+      if (chosen) this.#kept.chosen = chosenWith(chosen, start)
+      const isChanged = ready.isChanged || (words !== undefined && words !== ready.words)
+      return { ...ready, words: words ?? ready.words, goes: goes ?? ready.goes, ...(isChanged && { isChanged }), along: along ? ready.along.filter((one) => one.stays || along.includes(keyOf(one))) : ready.along }
     }
-    this.#put(now)
-    return now
   }
 
   /**
    * This person pressed: it is on its way, which can take a minute, as an agent is started for it. What becomes of it is
    * in the box, also that it is there, until the panel has told them. What goes is what they had before them, with the words
    * as they stand there: where it goes, or what goes along, can have been changed meanwhile by whoever handed over more
-   * about the same, or in another panel. Then nothing goes, and they get what there is now (`seen`); so does whoever presses second.
+   * about the same, or in another panel. Then nothing goes, and they get what there is now (`seen`), with their words; so does whoever presses second.
    */
   async send(id: string, { seen, ...changed }: Changed & { seen?: Seen }): Promise<Ready> {
-    await this.#read
-    const isSeen = () => !seen || isDeepStrictEqual(asJson(seenOf(this.#at(id))), seen)
-    if (!isSeen()) return this.#at(id)
-    await this.#change(id, changed)
+    const changeIt = await this.#changing(id, changed)
     const ready = this.#at(id)
-    if (!isUnderWay(ready) && isSeen()) void this.#send(ready, false) // says at once that it is
+    if (isUnderWay(ready)) return ready
+    // In one step it is compared, has the words that came with this press, and is on its way: in the box, another panel can write over them.
+    const isSeen = !seen || isDeepStrictEqual(asJson(seenOf(ready)), seen)
+    if (isSeen) void this.#send(changeIt(ready), false) // says at once that it is
+    else this.#put(changeIt(ready))
     return this.#at(id)
   }
 

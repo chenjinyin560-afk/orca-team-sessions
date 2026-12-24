@@ -73,11 +73,12 @@ function LastTime({ app, own, page }: Given & { page: KnowledgePage }) {
 
 /** What was read, what it cost, and what the agent has to say besides. */
 function What({ run, isPlan }: { run: Run; isPlan: boolean }) {
-  const { read, left, unread, note, spent, dropped, state } = run
+  const { read, partly, left, unread, note, spent, dropped, state, notOpen } = run
   const cost = spentWords(spent, isPlan)
   if (state !== 'done') return cost && html`<div class="small muted mt8">${cost}</div>`
   return html`
-    <div class="small mt8">读了 ${read} 个会话${left > 0 ? `，还有 ${left} 个下次读` : ''}。${cost}</div>
+    <div class="small mt8">读了 ${read} 个会话${partly > 0 ? `，其中 ${partly} 个太长，只读了前面一段，下次接着读` : ''}${left > 0 ? `，还有 ${left} 个下次读` : ''}。${cost}</div>
+    ${notOpen && html`<div class="small muted mt4">${notOpen}</div>`}
     ${unread.map(({ title, why }, nth) => html`<div key=${nth} class="tiny muted">${title ? `「${title}」` : '一个会话'}没有读：${why}</div>`)}
     ${note && html`<div class="small muted mt4 words">${note}</div>`}
     <${LeftOut} dropped=${dropped} />`
@@ -104,6 +105,7 @@ function Settings({ app, own: { state, acts }, night }: Given & { night: Night }
       <div key=${name} class=${`item plain knowledge-line ${nth === 0 ? 'first mt8' : ''}`}><span class="col grow"><span>${name}</span>${about && html`<span class="tiny muted">${about}</span>`}</span>
         ${mayChange ? html`<${Select} label=${name} value=${value} options=${options} pick=${pick} />` : html`<span class="small muted noshrink">${options.find(({ id }) => id === value)?.name}</span>`}</div>`)}
     ${agent?.isPlan && html`<div class="tiny muted inset mt4">用的是团队账号的套餐，不另外花钱。</div>`}
+    ${agent && !agent.isPlan && unit === 'tokens' && html`<div class="tiny muted inset mt4">${agent.name} 用了多少，要等它做完一段才知道，所以可能多花一点。在它的后台也设一个每月上限，才卡得死。</div>`}
     <${NotDone} what="没有改成" failure=${state.failed.night} />
     ${!mayChange && html`<div class="tiny muted inset mt4">这几样由管理员改。</div>`}`
 }

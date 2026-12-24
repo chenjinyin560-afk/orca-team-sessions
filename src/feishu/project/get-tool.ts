@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto'
 import { chmod, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { OWN_TOOLS, PROGRAM } from './tool'
+import { ownTools, PROGRAM } from './tool'
 
 /** To be changed together: the second is what `npm view @lark-project/meegle@<version> dist.integrity` says. */
 const VERSION = '1.0.30'
@@ -42,14 +42,14 @@ export async function getTool(): Promise<void> {
 
 /** With the `tar` that every one of these systems has. It is given names without a folder in front: one kind of it takes `C:` for another computer. */
 async function unpack(bytes: Buffer): Promise<void> {
-  await mkdir(OWN_TOOLS, { recursive: true, mode: 0o700 })
-  const folder = await mkdtemp(path.join(OWN_TOOLS, '.new-'))
+  await mkdir(ownTools(), { recursive: true, mode: 0o700 })
+  const folder = await mkdtemp(path.join(ownTools(), '.new-'))
   try {
     await writeFile(path.join(folder, 'tool.tgz'), bytes)
     await promisify(execFile)('tar', ['-xzf', 'tool.tgz', `package/bin/${PROGRAM}`], { cwd: folder, windowsHide: true })
     const program = path.join(folder, 'package', 'bin', PROGRAM)
     await chmod(program, 0o755)
-    const there = path.join(OWN_TOOLS, `meegle-${VERSION}`)
+    const there = path.join(ownTools(), `meegle-${VERSION}`)
     await rm(there, { recursive: true, force: true })
     await rename(path.join(folder, 'package', 'bin'), there)
   } catch (error) {

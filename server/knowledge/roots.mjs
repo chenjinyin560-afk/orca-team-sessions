@@ -17,6 +17,8 @@ const SKILLS_AT_ONCE = 1
 /** By this a defect and a session are known that were made for it, everywhere. */
 export const aboutOf = (id) => `pit ${id}`
 const ABOUT = /^pit (\d+)$/
+/** For what somebody wants to be rid of, and no agent has said yet how. */
+const FIND_OUT = '先找出改哪里（代码、脚本或者设置），就不会再碰到它；能改设置就不加规矩'
 
 /**
  * @param {{ tables: import('./tables.mjs').Tables, store: import('../store.mjs').Store, entries: ReturnType<typeof import('./entries.mjs').createEntries>, sources: ReturnType<typeof import('./sources.mjs').createSources>,
@@ -31,6 +33,10 @@ export function createRoots({ tables, store, entries, sources, proposals, change
     defects = madeDefects({ store })
     defects.whenDefect(hearOfDefect)
   }).catch((error) => error.code === 'ERR_MODULE_NOT_FOUND' || log(`没有接上缺陷单：${error.message}`))
+  // Until lately the title of the session stood in here that changes it: that can be a private one.
+  tables.run(`UPDATE knowledge_roots SET json = json_remove(json, '$.where') WHERE json_type(json, '$.where') IS NOT NULL`)
+  // And of one that was made from an entry, a copy of the entry's own words.
+  tables.run(`UPDATE knowledge_roots SET json = json_set(json, '$.name', '', '$.how', '', '$.places', json('[]')) WHERE entry_id IS NOT NULL AND json_type(json, '$.runId') = 'null' AND json_extract(json, '$.name') != ''`)
 
   const asRoot = ({ json, ...row }) => ({ ...row, ...JSON.parse(json) })
   const COLUMNS = 'id, state, entry_id AS entryId, by_id AS byId, at, done_at AS doneAt, json'
@@ -46,12 +52,19 @@ export function createRoots({ tables, store, entries, sources, proposals, change
     tables.run('UPDATE knowledge_roots SET state = ?, entry_id = ?, by_id = ?, done_at = ?, json = ? WHERE id = ?', state, entryId, byId, doneAt, JSON.stringify(about), id)
   }
 
-  /** What the page shows. `where`: the title of the session that has it. A defect for it is asked for by `about`. */
-  function list() {
-    return all().map(({ byId, ...root }) => ({ ...root, about: aboutOf(root.id), by: byId ? { id: byId, name: store.findUser(byId)?.name ?? '' } : null }))
+  /** One that was made from an entry has no words of its own: it is called by what the entry says now, so that nothing of it is left here once that is another thing. */
+  function named(root) {
+    if (root.name && root.how) return root
+    const entry = root.entryId === null ? null : entries.one(root.entryId)
+    return { ...root, name: root.name || entry?.when || `第 ${root.entryId} 条说的那件事`, how: root.how || FIND_OUT, places: root.places.length > 0 ? root.places : entry?.places ?? [] }
   }
 
-  const forAgent = () => all().map(({ id, name, how, state, doneAt }) => ({ id, name, how, state, doneAt }))
+  /** What the page shows. A defect for it is asked for by `about`. */
+  function list() {
+    return all().map(named).map(({ byId, ...root }) => ({ ...root, about: aboutOf(root.id), by: byId ? { id: byId, name: store.findUser(byId)?.name ?? '' } : null }))
+  }
+
+  const forAgent = () => all().map(named).map(({ id, name, how, state, doneAt }) => ({ id, name, how, state, doneAt }))
 
   /** @param {{ name: string, how: string, entry: number | null, places: object[] }[]} roots @param {{ root: number, seen: boolean, places: { sessionId: string, seq: number }[] }[]} looked at again */
   function found(runId, roots, looked) {
@@ -66,12 +79,12 @@ export function createRoots({ tables, store, entries, sources, proposals, change
       const again = places.filter(({ sessionId, seq }) => root.state === 'done' && Date.parse(sources.itemAt(sessionId, seq)?.at) > root.doneAt)
       if (again.length === 0) continue
       put({ ...root, state: 'open', doneAt: null, again: (root.again ?? 0) + again.length, places: again })
-      if (root.byId) notify(root.byId, { key: `knowledge root ${id}`, kind: 'again', text: `“${root.name}”改过了，又踩了 ${again.length} 次`, about: { root: id }, sessionId: again[0].sessionId })
+      if (root.byId) notify(root.byId, { key: `knowledge root ${id}`, kind: 'again', text: `“${named(root).name}”改过了，又踩了 ${again.length} 次`, about: { root: id }, sessionId: again[0].sessionId })
     }
     for (const { name, how, entry, places } of roots) {
       const known = all().find((root) => root.name === name || (entry !== null && root.entryId === entry))
       if (known?.state === 'open') put({ ...known, how, places })
-      else if (!known) tables.run('INSERT INTO knowledge_roots (state, entry_id, at, json) VALUES (?, ?, ?, ?)', 'open', entry, now(), JSON.stringify({ runId, name, how, places, again: 0, where: null }))
+      else if (!known) tables.run('INSERT INTO knowledge_roots (state, entry_id, at, json) VALUES (?, ?, ?, ?)', 'open', entry, now(), JSON.stringify({ runId, name, how, places, again: 0 }))
     }
   }
 
@@ -79,7 +92,7 @@ export function createRoots({ tables, store, entries, sources, proposals, change
   function putAway(runId, root) {
     put({ ...root, state: 'gone' })
     if (root.entryId === null || entries.one(root.entryId).state !== 'on') return
-    proposals.add(runId, [{ what: 'out', entries: [root.entryId], why: `根治了：${root.name}。一周没有再出现，不用再提醒了`, places: [], isCured: true, revs: { [root.entryId]: entries.revs().get(root.entryId) } }])
+    proposals.add(runId, [{ what: 'out', entries: [root.entryId], why: `根治了：${named(root).name}。一周没有再出现，不用再提醒了`, places: [], isCured: true, revs: { [root.entryId]: entries.revs().get(root.entryId) } }])
   }
 
   /** Somebody wants to have an entry's trouble out of the world, of which no agent has said how. @returns {number} its id */
@@ -87,21 +100,30 @@ export function createRoots({ tables, store, entries, sources, proposals, change
     const entry = entries.one(entryId)
     const known = all().find((root) => root.entryId === entry.id)
     if (known) return known.id
-    const how = '先找出改哪里（代码、脚本或者设置），就不会再碰到它；能改设置就不加规矩'
-    return Number(tables.run('INSERT INTO knowledge_roots (state, entry_id, at, json) VALUES (?, ?, ?, ?)', 'open', entry.id, now(), JSON.stringify({ runId: null, name: entry.when, how, places: entry.places, again: 0, where: null })).lastInsertRowid)
+    return Number(tables.run('INSERT INTO knowledge_roots (state, entry_id, at, json) VALUES (?, ?, ?, ?)', 'open', entry.id, now(), JSON.stringify({ runId: null, name: '', how: '', places: [], again: 0 })).lastInsertRowid)
   }
 
-  /** It went into a session of this person's. @param {string} where what that is called */
-  function began(user, id, where) {
+  /** What one has taken on is theirs until they, or an administrator, put it down again: nobody else begins with it or says what became of it. */
+  function requireFree({ byId, state }, user) {
+    if (byId === null || byId === user.id) return
+    const name = store.findUser(byId)?.name ?? '别人'
+    throw new Refusal(409, 'taken', state === 'done' ? `${name} 已经改好了，正在看还会不会再出现` : `${name} 在改，要他自己说改好了。他不改了，请他或者管理员先放下`)
+  }
+
+  /** It went into a session of this person's. Which one is theirs to know: it can be a private one. */
+  function began(user, id) {
     const root = one(id)
-    put({ ...root, state: 'doing', byId: user.id, doneAt: null, where: String(where ?? '').slice(0, 200) || null })
+    requireFree(root, user)
+    put({ ...root, state: 'doing', byId: user.id, doneAt: null, doneBy: null })
     changed()
   }
 
-  /** The change is in: by the word of whoever made it, of their agent, or because the defect is closed. */
+  /** The change is in: by the word of whoever made it, of their agent, or because the defect is closed. From then on it is watched; saying it again does not begin that anew. */
   function done(user, id) {
     const root = one(id)
-    put({ ...root, state: 'done', byId: root.byId ?? user.id, doneAt: now() })
+    requireFree(root, user)
+    if (root.state === 'done') return
+    put({ ...root, state: 'done', byId: user.id, doneAt: now(), doneBy: user.id })
     changed()
   }
 
@@ -109,7 +131,7 @@ export function createRoots({ tables, store, entries, sources, proposals, change
   function stop(user, id) {
     const root = one(id)
     if (root.byId !== user.id && !user.isAdmin) throw new Refusal(403, 'forbidden', '只有在改的人和管理员能放下')
-    put({ ...root, state: 'open', byId: null, doneAt: null, where: null })
+    put({ ...root, state: 'open', byId: null, doneAt: null, doneBy: null })
     changed()
   }
 
@@ -117,8 +139,9 @@ export function createRoots({ tables, store, entries, sources, proposals, change
     const id = Number(ABOUT.exec(about)?.[1])
     const root = id && all().find((known) => known.id === id)
     if (!root) return
-    if (stage === 'closed') put({ ...root, state: 'done', byId: root.byId ?? by.id, doneAt: now(), where: null })
-    else if (root.state === 'done') put({ ...root, state: 'doing', doneAt: null }) // sent back: it is being changed still
+    // Whoever closes a defect has looked at the change: that counts, whoever is at it.
+    if (stage === 'closed' && root.state !== 'done') put({ ...root, state: 'done', byId: root.byId ?? by.id, doneAt: now(), doneBy: by.id })
+    else if (stage !== 'closed' && root.state === 'done') put({ ...root, state: 'doing', doneAt: null, doneBy: null }) // sent back: it is being changed still
     else return
     log(`根治 ${id} 的缺陷单 ${number} ${stage === 'closed' ? '关掉了' : '退回了'}`)
     changed()

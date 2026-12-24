@@ -48,6 +48,9 @@ export function endsDialog({ dialog, records }: State, { work, state }: Job): bo
  */
 export type Sent = { failure: Failure } | { form: ShareForm; changedElsewhere: string[] } | null
 
+/** Something that was left alone here was decided anew; it can have been the last press here, if nobody heard how that went. */
+const DECIDED_ELSEWHERE = '给谁看、能做什么，刚刚改过，可能是在另一个窗口里。这次还没有保存，这里已经换成现在的样子。'
+
 /** While the dialog about sharing is open, what it shows is read anew this often at most. */
 const FOLLOW_EVERY = 3_000
 
@@ -110,11 +113,13 @@ export function createDialogActs({ store: { get, set }, asker, clock, tell, begi
   }
 
   /**
-   * The button of the form about sharing. A session that is on the server is read anew first, so that nothing somebody
-   * changed elsewhere is undone without a word. One that is not goes there: that takes long, and is begun as a job.
+   * The button of the form about sharing. A session that is on the server is read anew first, and the server takes it only
+   * on top of what was read: nothing that was decided elsewhere is undone without a word, also not a moment ago. One that is
+   * not goes there: that takes long, and is begun as a job.
    */
   async function share(key: string, form: ShareForm, note = ''): Promise<Sent> {
-    const wasOnServer = Boolean(get().records[key]?.id)
+    const before = get().records[key]
+    const wasOnServer = Boolean(before?.id)
     const failure = await readAccess(key)
     if (failure) return { failure }
     const rec = owned(key)
@@ -126,13 +131,20 @@ export function createDialogActs({ store: { get, set }, asker, clock, tell, begi
     const target = targetOf(rec)
     const checked = beforeSaving(form, target, get().people)
     if (checked.changedElsewhere.length > 0) return checked
+    if (before?.decision !== undefined && rec.decision !== before.decision) return { form: checked.form, changedElsewhere: [DECIDED_ELSEWHERE] }
     const request = requestOf(checked.form, target, sharingOf(get().jobs, target))
     const access = 'access' in request ? { ...request.access, ...(note && { note }) } : null
     if (request.kind === 'share') await begin({ ...request, access: access! })
     if (request.kind !== 'setAccess') return null
-    const answer = await asker.ask('session.setAccess', { id: request.id, access: access! })
+    const answer = await asker.ask('session.setAccess', { id: request.id, access: access!, ...(rec.decision !== undefined && { decision: rec.decision }) })
     if (!answer.ok) return { failure: answer }
-    await readAccess(key)
+    const notRead = await readAccess(key)
+    if (answer.value === 'changed') {
+      const now = owned(key)
+      if (notRead || !now) return notRead && { failure: notRead }
+      const again = beforeSaving(checked.form, targetOf(now), get().people)
+      return { form: again.form, changedElsewhere: again.changedElsewhere.length > 0 ? again.changedElsewhere : [DECIDED_ELSEWHERE] }
+    }
     closeShare(key)
     tell('ok', target.access.visibility === 'private' ? `已共享「${rec.title}」。` : `已保存「${rec.title}」的共享设置。`)
     void readShown()

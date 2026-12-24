@@ -18,6 +18,7 @@ import { showsPanel } from './show-panel'
 import { Team } from './team'
 import { answerAccounts } from './accounts'
 import { answerOwnComputers } from './own-computers'
+import { answerCopies } from './two-copies'
 import { WaitingInOrca } from './waiting-in-orca'
 import { answerComputers } from './worker/computer-requests'
 import { forgetDrafts } from './worker/drafts'
@@ -83,6 +84,7 @@ export default function activate(given: OrcaWorkerApi): void {
   answerComputers(parts)
   answerOwnComputers(parts)
   answerAccounts(parts)
+  answerCopies(parts)
   answerSessions(parts)
   answerJobs(parts)
   answerOpening(parts)

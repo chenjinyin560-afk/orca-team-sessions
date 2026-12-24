@@ -15,7 +15,7 @@ export function botRows({ todo, doing }: BotsState, acts: BotActs, app: App): Ro
     const { id, at, words, isGroup, where, answerer, who } = one
     const own = answerer?.isMine ? answerer : null
     const yes: RowAct = own ? { name: isGroup ? '让他能发话' : `让「${brief(own.title, 6)}」答他`, isMain: true, isBusy: isBusy(one), act: () => void acts.decide(id, 'always', letIn(one, own.title)) }
-      : { name: '新开一个答他', isMain: true, isBusy: isBusy(one), act: () => void acts.decide(id, 'always', letIn(one, ''), { session: 'new' }) }
+      : { name: '选谁来答他', isMain: true, act: open(one) }
     const second: RowAct = own ? { name: '只答这一次', isBusy: isBusy(one), act: () => void acts.decide(id, 'once', ONCE) } : { name: '不理', isBusy: isBusy(one), act: () => void acts.decide(id, 'no', `没理 ${who.name}。`) }
     return { id: `feishu bot ask ${id}`, urgency: 'colleague', who: faceOf(one), at, text: `${isGroup ? `在 ${where} @ 机器人` : '私聊机器人'}，想问你的 AI 一句`, quote: `“${inShort(words, 80)}”`, acts: [yes, second], open: open(one) }
   })

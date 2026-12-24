@@ -23,6 +23,8 @@ const fill = async (server = 'https://team.example.com') => {
 test('joins with an address, a name and a code, then shows the team’s list; before, it says what will be read, sent and done', async () => {
   const answers = sample({ 'panel.open': opening(nobody, null), 'team.join': joined })
   page = await open({ answers })
+  assert.ok(page.shows('这是加入团队的页面，填好下面两样就能用') && !page.shows('会读'), page.text())
+  await page.click('它会读什么、传什么、做什么')
   assert.ok(page.shows('会读') && page.shows('这台电脑上你和各种 AI 工具（Claude、Codex、Gemini 等，Orca 认得的都算）的会话') && page.shows('会传') && page.shows('你点了“共享”的会话') && page.shows('会做') && page.shows('会直接进那个会话，它的 AI 工具就在这台电脑上动手'), page.text())
   assert.ok(page.shows('没共享的会话，在这台电脑上看，一个字也不传；') && page.shows('记着的账号和密钥，只用来在上传前把它们去掉'), page.text())
   assert.equal((page.find('加入') as HTMLButtonElement).disabled, true, 'not before all three are filled in')
@@ -51,7 +53,7 @@ test('who chooses not to connect this computer joins that way, and is told where
   page = await open({ answers })
   await fill()
   await page.click('先不连电脑')
-  assert.equal(page.shows('会读'), false, 'nothing is read then')
+  assert.equal(page.shows('它会读什么'), false, 'nothing is read then')
   answers['panel.open'] = opening({ ...joined, connects: false })
   await page.click('加入')
   assert.deepEqual(page.last('team.join'), { server: 'https://team.example.com', name: '安', code: 'abc', connect: false })

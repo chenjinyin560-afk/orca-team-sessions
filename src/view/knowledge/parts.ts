@@ -47,32 +47,40 @@ export function Places({ places, onOpen, most = 2 }: { places: Place[]; onOpen: 
     ${!isAll && there.length > most && html`<button class="link tiny" onClick=${() => setAll(true)}>还有 ${there.length - most} 处</button>`}`
 }
 
+const NAMES: Record<keyof Fields, string> = { when: '什么时候', do: '照这个做', good: '怎样算成了', repository: '给谁用', kind: '是哪一种' }
 const HINTS = { when: '例如：看到这个报错时', do: '一条命令、几步、改哪个文件', good: '例如：同一条命令不再报错' }
 
-/** The three fields, in the place where they are changed. `more`: for whom and what kind it is, for something new. */
-export function FieldsForm({ title, fields, page, hasMore = false, save, isBusy, failure, onType, onSave, onCancel }: {
-  title?: string; fields: Fields; page: KnowledgePage; hasMore?: boolean; save: string; isBusy: boolean; failure?: Failure
+/** The three fields, in the place where they are changed. `hasMore`: also for whom and what kind it is. `theirs`: what somebody else has written meanwhile, where one of the two has to be chosen. */
+export function FieldsForm({ title, fields, theirs = {}, page, hasMore = false, save, isBusy, failure, onType, onSave, onCancel }: {
+  title?: string; fields: Fields; theirs?: Partial<Fields>; page: KnowledgePage; hasMore?: boolean; save: string; isBusy: boolean; failure?: Failure
   onType: (change: Partial<Fields>) => void; onSave: () => void; onCancel: () => void
 }) {
   const field = (name: 'when' | 'do' | 'good', label: string) => html`
     <div class="lbl">${label}</div>
     <textarea class="input knowledge-field" rows="1" aria-label=${label} placeholder=${HINTS[name]} value=${fields[name]} onInput=${(event: Event) => onType({ [name]: (event.target as HTMLTextAreaElement).value })}></textarea>`
   const repositories = [...new Set([...(fields.repository ? [fields.repository] : []), ...page.repositories])]
+  const clashes = (Object.keys(NAMES) as (keyof Fields)[]).filter((name) => theirs[name] !== undefined)
+  const shownAs = (name: keyof Fields, text: string) => (name === 'repository' ? nameOfRepository(text) : text)
   return html`
     <div class="card knowledge-card">
       ${title && html`<b>${title}</b>`}
-      ${field('when', '什么时候')}${field('do', '照这个做')}${field('good', '怎样算成了')}
+      ${field('when', NAMES.when)}${field('do', NAMES.do)}${field('good', NAMES.good)}
       ${hasMore && html`
         <div class="row gap6 mt8 wrap">
           <span class="small muted">给谁用</span>
           <${Select} label="给哪个仓库用" value=${fields.repository} options=${[...repositories.map((id) => ({ id, name: nameOfRepository(id) })), { id: '', name: '全团队' }]} pick=${(repository: string) => onType({ repository })} />
           ${page.kinds.length > 1 && html`<span class="small muted">是哪一种</span><${Select} label="是哪一种" value=${fields.kind} options=${page.kinds.map((id) => ({ id, name: id }))} pick=${(kind: string) => onType({ kind })} />`}
         </div>`}
-      <${NotDone} what="没有存" failure=${failure} />
+      ${clashes.length === 0 ? html`<${NotDone} what="没有存" failure=${failure} />` : clashes.map((name) => html`
+        <div key=${name} class="note warn mt8" role="alert">
+          <div class="anywhere">你写的这会儿，别人把“${NAMES[name]}”改成了：<b>${shownAs(name, theirs[name]!)}</b></div>
+          <div class="mt4 anywhere">你写的是：${shownAs(name, fields[name])}</div>
+          <div class="row gap6 mt4"><button class="btn sm" onClick=${() => onType({ [name]: theirs[name] })}>用他的</button><button class="btn sm" onClick=${() => onType({ [name]: fields[name] })}>用我的</button><span class="tiny muted">也可以在上面改成两样都有的</span></div>
+        </div>`)}
       <div class="row gap6 mt8">
-        <button class="btn sm pri" disabled=${isBusy || !isWhole(fields)} onClick=${onSave}>${isBusy ? '正在存…' : save}</button>
+        <button class="btn sm pri" disabled=${isBusy || !isWhole(fields) || clashes.length > 0} onClick=${onSave}>${isBusy ? '正在存…' : save}</button>
         <button class="btn sm ghost" disabled=${isBusy} onClick=${onCancel}>取消</button>
-        ${!isWhole(fields) && html`<span class="tiny muted">三格都写了才能存</span>`}
+        ${!isWhole(fields) ? html`<span class="tiny muted">三格都写了才能存</span>` : clashes.length > 0 && html`<span class="tiny muted">先挑好上面的，再存</span>`}
       </div>
     </div>`
 }
@@ -85,7 +93,7 @@ export function Select({ label, value, options, disabled = false, pick }: { labe
 }
 
 const ASKS: Record<string, (name: string) => string> = {
-  entry: () => '哪里不对？', proposal: (name) => `没收“${name}”。为什么？`, return: (name) => `退回“${name}”：写一句为什么，提的人看得到`, out: (name) => `为什么要撤下“${name}”？管理员看得到`
+  entry: () => '哪里不对？写的话全团队看得到', proposal: (name) => `没收“${name}”。为什么？`, return: (name) => `退回“${name}”：写一句为什么，提的人看得到`, out: (name) => `为什么要撤下“${name}”？管理员看得到`
 }
 
 /** Why something was turned down, in one press, or a few words. Of what was done already nobody has to say it. */
@@ -116,13 +124,16 @@ export function LastDone({ app, own: { state: { last, doing, failed }, acts }, i
     <${NotDone} what="没有撤回来" failure=${failed.undo} />`
 }
 
+/** What a program cannot see, before something is given to everybody. */
+export const LookFirst = () => html`<div class="note warn mt8">看一眼有没有人名、客户、地址：程序认不出这些。</div>`
+
 /** What the agent brought and the program left out: hidden behind a press, but never without a word. */
 export function LeftOut({ dropped }: { dropped: Dropped[] }) {
   const [isOpen, setOpen] = useState(false)
   if (dropped.length === 0) return null
   return html`
     <button class="fold mt4" aria-expanded=${isOpen} onClick=${() => setOpen(!isOpen)}><span class="tri">${isOpen ? '▾' : '▸'}</span>有 ${dropped.length} 处对不上，没有拿来</button>
-    ${isOpen && dropped.map(({ words, why }, nth) => html`<div key=${nth} class="small inset anywhere"><span class="muted">${why}：</span>${words}</div>`)}`
+    ${isOpen && dropped.map(({ words, why }, nth) => html`<div key=${nth} class="small inset anywhere"><span class="muted">${why}${words && '：'}</span>${words}</div>`)}`
 }
 
 /** A line of a page that leads to another one. */

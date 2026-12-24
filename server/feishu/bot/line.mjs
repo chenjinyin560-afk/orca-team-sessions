@@ -21,7 +21,7 @@ const laneOf = ({ sessionId, placeId }) => (isNew(sessionId) ? `${sessionId} ${p
  *   `bring`, `isTooOld`: of bringing.mjs
  */
 export function createLine({ records, answerers, people, answers, isReachable, bring, isTooOld }) {
-  return { aheadOf, stand, look, bringApart }
+  return { aheadOf, stand, look, goOn, bringApart }
 
   /** @param {{ id: string, sessionId: string, placeId: string }} ask with the session that it is to go into @returns {number} how many are before it; 0 when it can go at once */
   function aheadOf(ask) {
@@ -33,7 +33,7 @@ export function createLine({ records, answerers, people, answers, isReachable, b
     return records.asksThat('sending', 'going').filter((one) => one.id !== exceptId && one.way === 'session' && laneOf(one) === lane).length
   }
 
-  /** @param {boolean} mayGoApart whether a session of their own may answer it there: whoever is in the team has one, but it can do more than answer */
+  /** @param {boolean} mayGoApart whether a session of their own may answer it there: only in their own chat, as what is said in it is for nobody else yet */
   function stand(ask, count, mayGoApart) {
     void answers.sayTo(ask, SAYS.inLine(ask.toName, count), ...(mayGoApart && count >= MANY ? [button('另开一个会话马上问', { do: 'apart', ask: ask.id })] : []))
   }
@@ -43,11 +43,16 @@ export function createLine({ records, answerers, people, answers, isReachable, b
     for (const [lane, asks] of Map.groupBy(records.asksThat('line'), laneOf)) {
       const first = asks.reduce((one, other) => (other.at < one.at ? other : one))
       if (first.until < now()) isTooOld(first)
-      else if (atIt(lane) === 0) void itsTurn(records.changeAsk(first.id, { how: 'sending' })).catch(({ message }) => {
-        records.changeAsk(first.id, { how: 'failed', why: message })
-        void answers.giveUp(first, SAYS.notBrought(message))
-      })
+      else if (atIt(lane) === 0) goOn(first)
     }
+  }
+
+  /** It goes on its way, by what holds there now. */
+  function goOn(ask) {
+    void itsTurn(records.changeAsk(ask.id, { how: 'sending' })).catch(({ message }) => {
+      records.changeAsk(ask.id, { how: 'failed', why: message })
+      void answers.giveUp(ask, SAYS.notBrought(message))
+    })
   }
 
   async function itsTurn(ask) {
@@ -62,7 +67,7 @@ export function createLine({ records, answerers, people, answers, isReachable, b
     if (ask.how !== 'line') throw new Refusal(409, 'settled', '已经轮到这一句了，不用另开')
     const [place, answerer] = [records.placeIn(ask.placeId, ask.threadId), answerers.find(NEW, { ownerId: member.id })]
     if (!place || !answerer) throw new Refusal(409, 'gone', '机器人已经不在那里了')
-    if (place.kind === 'group' && !place.hands) throw new Refusal(409, 'only_answers', SAYS.newCanAct)
+    if (place.kind === 'group') throw new Refusal(409, 'not_there', '群里不能另开，它还在排着')
     if (!isReachable(answerer)) throw new Refusal(409, 'offline', '你的 Orca 没有开着，开不了新会话。它还在排着')
     records.changeAsk(ask.id, { how: 'sending' })
     await bring(ask, place, answerer, await people.whoIs(ask.botId, ask.openId, ask.chatId), { isAllowed: true, isApart: true })

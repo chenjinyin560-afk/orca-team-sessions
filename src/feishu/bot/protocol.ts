@@ -42,9 +42,9 @@ export type WhyUnknown = '' | 'notFound' | 'notReached' | 'taken' | 'refused' | 
 export type BotBrief = { id: string; name: string; picture: string | null; by: Person; state: BotState; step: Step | null; lacking: number; may: boolean; knowsMe: boolean; unknown: { why: WhyUnknown; by: string }; chatLink: string | null; answers: number; bare: number; says: number }
 
 export type How = 'no' | 'held' | 'off' | 'later' | 'line' | 'stale' | 'sending' | 'going' | 'ok' | 'ticket' | 'unsent' | 'left' | 'unsure' | 'failed'
-/** One question, and what became of it. `isMine`: it is for this person to say what becomes of it. `mayBegin`: a new session could answer it there: not where it is only to answer. */
+/** One question, and what became of it. `place`: where, by its id; null once that is gone. `isMine`: it is for this person to say what becomes of it. `mayBegin`: a new session could answer it there: not where it is only to answer. */
 export type Asked = {
-  id: string; at: number; where: string; isGroup: boolean; who: { id: string | null; name: string }; words: string; how: How; why: string; answer: string | null
+  id: string; at: number; place: string | null; where: string; isGroup: boolean; who: { id: string | null; name: string }; words: string; how: How; why: string; answer: string | null
   ticket: { no: string; link: string | null } | null; wrong: { by: string; words: string; isMine: boolean } | null
   answerer: { key: string; title: string; owner: string; isMine: boolean; isSession: boolean } | null; isMine: boolean; mayBegin: boolean
 }
@@ -57,7 +57,8 @@ export type GroupBrief = { id: string; name: string; bot: { id: string; name: st
 export type BotTodo = { asking: InBot[]; wrong: InBot[]; groups: GroupBrief[] }
 /** This person is to agree in Feishu that a bot knows who they are. */
 export type SigningIn = { bot: string; link: string; until: number; state: 'waits' | 'refused' | 'expired' }
-export type AllBots = BotTodo & { bots: BotBrief[]; signIn: SigningIn | null }
+/** `tellsAll`: this person wants to hear in Feishu also when a session of theirs waits for their yes that does not answer there. */
+export type AllBots = BotTodo & { bots: BotBrief[]; signIn: SigningIn | null; tellsAll: boolean }
 export type Bot = Omit<BotBrief, 'answers' | 'bare' | 'says'> & {
   isOwnApp: boolean; tellsOff: boolean; others: 'ask' | 'no' | Answerer; setup: Setup | null
   /** Where whoever looks after it looks after its app in Feishu. */
@@ -81,10 +82,12 @@ export type Act =
   | { do: 'tie'; own: string; who: Who }
   | { do: 'undo'; undo: string }
   | { do: 'decide'; ask: string; how: 'always' | 'once' | 'no'; who?: Who }
-  | { do: 'again'; ask: string; who?: Who }
+  /** `isTied`: to whoever answers there by now. */
+  | { do: 'again'; ask: string; who?: Who; isTied?: true }
   | { do: 'later' | 'leave' | 'wrongDone'; ask: string }
   | { do: 'answerBack'; ask: string; text: string }
   | { do: 'signIn'; bot: string }
+  | { do: 'tellsAll'; isOn: boolean }
   | { do: 'stopSignIn' | 'signOut' }
 /** A group that a bot of the team is in, and can say something in. `chat`: what Feishu calls it. */
 export type TellGroup = { chat: string; name: string; people: number; bot: { id: string; name: string } }
@@ -96,6 +99,8 @@ declare module 'orca' {
     'feishu.bot.all': { output: Answer<AllBots> }
     'feishu.bot.todo': { output: Answer<BotTodo> }
     'feishu.bot.one': { input: { id: string }; output: Answer<Bot> }
+    /** What was asked and answered in one place, the newest first, each with its whole answer: as far as this person may see it. */
+    'feishu.bot.asked': { input: { place: string }; output: Answer<Asked[]> }
     /** Takes a moment: Orca is asked for its Bots, and this computer for the sessions that are not shared. */
     'feishu.bot.choices': { output: Answer<Choices> }
     'feishu.bot.act': { input: Act; output: Answer<Done> }

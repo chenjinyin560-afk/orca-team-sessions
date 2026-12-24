@@ -98,7 +98,7 @@ function Changed({ app, own: { state, acts }, entry, one, isNow }: Given & { ent
         ${black && html`<div class="small muted">写的是什么，${black.by} 在${atTime(black.at, now)}涂掉了。</div>`}
         ${isOpen && html`<${Rule} entry=${one} />
           ${!isSame && mayBlack && !isAsking && html`<div class="mt4"><button class="link tiny" onClick=${() => setAsking(true)}>里面有不该写的，涂掉</button></div>`}
-          ${isAsking && html`<div class="note danger mt8" role="alert">涂掉以后，谁都看不到那时写的是什么，找不回来。谁、什么时候改的还留着。
+          ${isAsking && html`<div class="note danger mt8" role="alert">涂掉以后，谁都看不到那时写的是什么，抄过它的地方也一起涂掉，找不回来。技能的目录里有这一句的，马上换成新的一版。谁、什么时候改的还留着。
             <div class="row gap6 mt4"><button class="btn sm pri danger" disabled=${isDoing(state, `black ${id}`)} onClick=${() => acts.blackOut(entry.id, id)}>涂掉</button><button class="btn sm ghost" onClick=${() => setAsking(false)}>算了</button></div></div>`}
           <${NotDone} what="没有涂掉" failure=${state.failed[`black ${id}`]} />`}
       </div>

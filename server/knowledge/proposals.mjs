@@ -48,10 +48,10 @@ export function createProposals({ tables, store, entries, sources, standards, no
   function propose(user, change) {
     if (waiting('open').filter(({ ownerId }) => ownerId === user.id).length >= MOST_OPEN) throw new Refusal(429, 'too_many', `你提的已经有 ${MOST_OPEN} 处在等管理员看，等他们看过再提`)
     const now = entries.revs()
-    insert(null, 'open', user.id, { sure: null, why: '', places: [], ...change, revs: Object.fromEntries(change.entries.map((id) => [id, now.get(id)])) })
+    const id = insert(null, 'open', user.id, { sure: null, why: '', places: [], ...change, revs: Object.fromEntries(change.entries.map((id) => [id, now.get(id)])) })
     const [first] = change.entries
     const about = change.when ?? entries.one(first).when
-    for (const { id } of store.listUsers().filter(({ isAdmin }) => isAdmin)) notify(id, { key: `knowledge asked ${user.id} ${about.slice(0, 40)}`, kind: 'asked', by: user.id, text: `提了一处知识，等你看：${about.slice(0, 40)}` })
+    for (const admin of store.listUsers().filter(({ isAdmin }) => isAdmin)) notify(admin.id, { key: `knowledge asked ${id}`, kind: 'asked', by: user.id, text: `提了一处知识，等你看：${about.slice(0, 40)}` })
   }
 
   /** Somebody said “把这次记下来”, and their agent has written it: they look at it before anybody else does. */

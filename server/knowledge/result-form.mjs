@@ -13,7 +13,7 @@ const MOST = { when: 160, do: 800, good: 240, why: 500, quote: 400, name: 120, h
 /** Five good ones are better than twenty, and more than that nobody goes through in the morning. */
 export const MOST_CHANGES = 20
 /** Of one person's sessions. */
-export const MOST_EACH = 5
+export const MOST_EACH = 10
 /** By the open format of skills (agentskills.io) a description has 1,024 letters at most, which is the least that any agent takes; and some of them show less of it when there are many. */
 export const MOST_DESCRIPTION = 900
 const [MOST_TOPICS, MOST_WHEN] = [30, 12]

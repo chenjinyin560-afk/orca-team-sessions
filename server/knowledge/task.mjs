@@ -66,11 +66,11 @@ export function taskText() {
 
 ### 第一步：读会话，写笔记
 1. 读 STANDARD.md、LAST.md、knowledge/INDEX.md。
-2. 复制出来的会话和原来的算同一个，只读多出来的。全是程序在说话的，翻一遍就行。
-3. 把每一天的短的一份都读一遍，先看人说的话。留意：人纠正了 AI；同一件事又问一遍；“怎么还是……”；定了一件事并说了理由；同一个报错又出现；同一样东西查了又查。
+2. 复制出来的会话和原来的算同一个，一样的部分没有放进来。
+3. 把每一天的短的一份从第一行读到最后一行，一次读不完就接着往下读，一次一百来行。程序按你真的看到的行记进度：跳过去的，下次还会再给一遍。先看人说的话。留意：人纠正了 AI；同一件事又问一遍；“怎么还是……”；定了一件事并说了理由；同一个报错又出现；同一样东西查了又查。
 4. 碰到的每一处，打开全文，往后读，一直读到这件事最后怎么了。第一次说的原因，过几句常常又被推翻。命令、文件名、报错的原文常常在“结果”那几行里，不在人说的话里。
 5. 现在的知识，这个会话里有没有用到、说得还对不对，也记下来。目录里明明有、它却没有来查的，记下它当时碰到的是什么样的话；命令里有 \`team know find\` 却没找到的，记下它搜了什么、本来该找到哪一条。
-6. 一个会话写一份 \`result/notes/<会话>.md\`，例如 \`result/notes/s01.md\`，读完一个写一个。每一处写：什么时候、照这个做、怎样算成了、最后看到的结果、出处（\`s01#4711\` 加一字不差的原话）。命令写全。没弄清的，写“没弄清”和差在哪。没有值得记的，也要写一份，里面写“没有”。只写事情现在是怎样，不讲经过。
+6. 一个会话写一份 \`result/notes/<会话>.md\`，例如 \`result/notes/s01.md\`，读完一个写一个；没有读完就先写了的，读完再补上。每一处写：什么时候、照这个做、怎样算成了、最后看到的结果、出处（\`s01#4711\` 加一字不差的原话）。命令写全。没弄清的，写“没弄清”和差在哪。没有值得记的，也要写一份，里面写“没有”。只写事情现在是怎样，不讲经过。
 
 ### 第二步：整理成新的一版
 1. 读 STANDARD.md、LAST.md、knowledge/INDEX.md、knowledge/ROOTS.md、sessions/INDEX.md，再读 \`result/notes/\` 里的每一份。
@@ -120,8 +120,8 @@ ${JSON.stringify(EXAMPLE, null, 1)}
 const ALONE = '中间不用问，也没有人会回答。'
 /** @param {string[]} names of the sessions that this one reads */
 export const readWords = (names) => `读 TASK.md。你只做第一步，读这几个会话：${names.join('、')}。每个写一份 result/notes/<会话>.md，写完就结束。别的会话有别的 AI 在读，不用管，也不要写 changes.json。${ALONE}`
-/** @param {string[]} unread those that nobody has read */
-export const putTogetherWords = (unread) => `读 TASK.md。第一步已经做完了，笔记在 result/notes/ 里。你做第二步。${unread.length > 0 ? `这几个会话这次没有读成，不要当成里面没有事，也不用补读：${unread.join('、')}。` : ''}${ALONE}`
+/** @param {string[]} unread those that nobody has read @param {string[]} partly and those of which only the beginning was */
+export const putTogetherWords = (unread, partly) => `读 TASK.md。第一步已经做完了，笔记在 result/notes/ 里。你做第二步。${unread.length > 0 ? `这几个会话这次没有读成，不要当成里面没有事，也不用补读：${unread.join('、')}。` : ''}${partly.length > 0 ? `这几个只读了前面一段，后面的下次接着读，没看到结果的先不要写：${partly.join('、')}。` : ''}${ALONE}`
 export const againWords = (problems) => `读 TASK.md 里“交什么”那一段。result/changes.json 已经写好了，但有这些地方不合格式，程序读不了：\n${problems.slice(0, 30).map((one) => `- ${one}`).join('\n')}\n只改好这个文件，再把 result/DONE 写一遍。别的不用动。${ALONE}`
 
 const USE = { useful: '有人说有用', wrong: '有人说不对' }

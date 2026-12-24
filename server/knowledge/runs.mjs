@@ -4,33 +4,39 @@
  * agents' to say, and whether to take it is an administrator's.
  *
  * `waiting`, `running`, and then `done`, `failed` or `halted`, one at a time. Of one that failed or was halted, what the agents
- * had written by then stays to be looked at; the knowledge is not touched, and the sessions are read again the next time.
+ * had written by then stays to be looked at; the knowledge is not touched, and the sessions are read again the next time. It
+ * is over once none of its agents is there any more.
+ *
+ * Two things can change while one goes on, and are asked anew all the time: whether all that it reads is still open to the
+ * whole team, else it ends and nothing of it is kept; and whether anything that costs may still be begun.
  */
 import path from 'node:path'
 import { every, now } from '../clock.mjs'
 import { Refusal } from '../http.mjs'
 import { unasked } from '../unasked.mjs'
+import { inLog } from './agent/connection.mjs'
 import { forgetFolder } from './agent/program.mjs'
 import { agentsAtWork } from './agent/work.mjs'
 import { layOut } from './folder.mjs'
 import { createMonth } from './month.mjs'
+import { createMaterials } from './materials.mjs'
 import { goThrough } from './night.mjs'
-import { ALL_GONE, createRunEnds } from './run-ends.mjs'
+import { ALL_GONE, createRunEnds, WITHDRAWN } from './run-ends.mjs'
 import { createRunViews } from './run-views.mjs'
 import { FIRST_SESSIONS, lastDue } from './settings.mjs'
 
 const [MINUTE, HOUR, DAY] = [60_000, 3_600_000, 86_400_000]
 /** Anthropic says of its own that such a run takes minutes to a few hours. */
 const MOST_TIME = 3 * HOUR
-/** Of what people did not take, how far back the agent is told. */
-const LAST_TIMES = 30 * DAY
 /** How many sessions a trial of a text goes over, and how many wait for their turn. */
 const [MOST_TRIED, MOST_WAITING] = [5, 3]
 /** What the agents did, line by line, is kept of so many runs; and so much of each. */
 const [LOGS_KEPT, MOST_LINES] = [10, 5_000]
 /** The pages hear of a step this often at most. */
 const TELLS_EVERY = 5_000
-const HALTED = '有人让它停下了'
+/** Somebody takes a session back while it is read: so soon that is seen here. */
+const LOOKS_EVERY = 2_000
+const [HALTED, OFF] = ['有人让它停下了', '“知识”这一块关掉了']
 
 /**
  * @param {{ tables: import('./tables.mjs').Tables, store: import('../store.mjs').Store, root: string | null, log: (line: string) => void, isOn: () => boolean, changed: (about?: string) => void, connection: ReturnType<typeof import('./agent/connection.mjs').createConnection>,
@@ -41,30 +47,37 @@ export function createRuns({ tables, store, root, log, isOn, changed, connection
   /** @type {import('./run-views.mjs').Going | null} */
   let going = null
   const month = createMonth({ tables, connection, settings })
-  const { one, queued, isFirst, logOf, latest, trials } = createRunViews({ tables, sources, month, now: () => going })
+  const { one, queued, isFirst, isOpen, logOf, latest, trials } = createRunViews({ tables, sources, month, now: () => going })
   const { put, end, finish, takeWritten } = createRunEnds({ tables, changed, one, sources, entries, standards, roots, proposals, skill })
+  const materials = createMaterials({ store, entries, sources, use, roots, proposals, skill, trials: said })
   let isClosed = false
+  /** What goes on, until all of it is cleared away. */
+  let goesOn = Promise.resolve()
   // What an earlier run of the server was in the middle of has ended with it, and what it had laid out goes.
   tables.run(`UPDATE knowledge_runs SET state = 'failed', ended_at = ?, json = json_set(json, '$.why', '团队服务器重启了，没有整理完') WHERE state = 'running'`, now())
-  if (root) void forgetFolder(path.join(root, 'work')).catch((error) => log(`上次整理留下的文件夹没有删干净：${error.message}`))
+  if (root) void forgetFolder(path.join(root, 'work')).catch((error) => log(`上次整理留下的文件夹没有删干净：${inLog(error)}`))
   const stopLooking = every(MINUTE, () => unasked(log, look))
 
+  /** With the server. It is done once no agent is there any more, and what they had written is noted down. */
   function stop() {
     isClosed = true
     stopLooking()
-    going?.stop('团队服务器停了')
+    endNow('团队服务器停了')
+    return goesOn
   }
+
+  const endNow = (why) => going?.halt.abort(new Error(why))
 
   // ----- when -----
 
   /** Once a minute: whether it is time, and whether something waits for its turn. */
   function look() {
-    if (!isOn()) return going?.stop('“知识”这一块关掉了')
+    if (!isOn()) return endNow(OFF)
     const { isOn: isNightly, at, since } = settings.get()
     const due = lastDue(at, now())
     const wasAsked = () => tables.get(`SELECT 1 FROM knowledge_runs WHERE asked_at >= ? AND json_extract(json, '$.kind') = 'night' AND asked_by IS NULL`, due)
     // Nothing new was said, or nothing may be spent any more: that is no reason to wake an agent.
-    if (isNightly && connection.isReady() && due >= since && due >= now() - DAY && !wasAsked() && !month.isSpent() && sources.due(1).sessions.length > 0) ask(null, { kind: 'night' })
+    if (isNightly && connection.isReady() && due >= since && due >= now() - DAY && !wasAsked() && !month.whyNot() && sources.due(1).sessions.length > 0) ask(null, { kind: 'night' })
     next()
   }
 
@@ -79,7 +92,7 @@ export function createRuns({ tables, store, root, log, isOn, changed, connection
   function requireReady() {
     if (!connection.isReady()) throw new Refusal(409, 'no_agent', '还没有给团队服务器接上 AI')
     if (connection.isBusy()) throw new Refusal(409, 'busy', '正在接 AI，等那一步完了再来')
-    if (month.isSpent()) throw new Refusal(409, 'spent', `这个月已经${month.spentWords()}，到了上限。下个月 1 号再开始，或者把上限调高`)
+    if (month.whyNot()) throw new Refusal(409, 'spent', month.whyNot())
     if (queued().length >= MOST_WAITING) throw new Refusal(409, 'busy', '已经有几个排着了，等它们完了再来')
   }
 
@@ -105,15 +118,23 @@ export function createRuns({ tables, store, root, log, isOn, changed, connection
     return id
   }
 
-  /** The one that waits longest has its turn once nothing goes on. */
+  /** Why nothing may be begun now that costs. */
+  const whyNotNow = () => (!isOn() ? OFF : !connection.isReady() ? '团队服务器上的 AI 现在用不了' : month.whyNot())
+
+  /** The one that waits longest has its turn once nothing goes on. What was asked for before somebody turned this off, or the month was used up, is not begun afterwards. */
   function next() {
     const [run] = going || isClosed || connection.isBusy() ? [] : queued()
     if (!run) return
-    going = { id: run.id, at: '准备材料', read: 0, all: 0, spent: null, toldAt: 0, stop: () => {}, isHalted: false }
-    void go(run).catch((error) => {
-      log(`整理团队知识：${error.message}`)
+    const whyNot = whyNotNow()
+    if (whyNot) {
+      for (const { id } of queued()) end(id, 'failed', { why: whyNot })
+      return
+    }
+    going = { id: run.id, at: '准备材料', read: 0, all: 0, spent: null, toldAt: 0, halt: new AbortController() }
+    goesOn = go(run).catch((error) => {
+      log(`整理团队知识：${inLog(error)}`)
       if (one(run.id).state === 'waiting' || one(run.id).state === 'running') end(run.id, 'failed', { why: forEverybody(error), spent: going?.spent })
-    }).finally(() => {
+    }).catch((error) => log(`整理团队知识，没有记下怎么结束的：${inLog(error)}`)).finally(() => {
       going = null
       if (!isClosed) unasked(log, next)
     })
@@ -122,32 +143,52 @@ export function createRuns({ tables, store, root, log, isOn, changed, connection
   // ----- a run -----
 
   /** What the system says of a file has the place of it in it: that is for the log. */
-  const forEverybody = (error) => (error.syscall || (error.constructor !== Error && !(error instanceof Refusal)) ? '服务器上出了别的错，原因在服务器的日志里' : error.message)
+  const forEverybody = (error) => (error.syscall || error.cmd !== undefined || (error.constructor !== Error && !(error instanceof Refusal)) ? '服务器上出了别的错，原因在服务器的日志里' : error.message)
 
   async function go(run) {
     begin(run)
     const { id, sessions, texts, model } = one(run.id)
+    const { halt } = going
+    const { signal } = halt
     const folder = path.join(root, 'work', `run-${id}`)
-    let ready = null
-    let agents = null
+    const byName = new Map(sessions.map((session) => [session.name, session]))
+    const stopWatching = every(LOOKS_EVERY, () => unasked(log, () => {
+      const why = whyNot(id)
+      if (why) endNow(why)
+    }))
+    let [ready, agents, came, spent] = [null, null, null, null]
     try {
-      await connection.prove()
+      await connection.prove(signal)
+      signal.throwIfAborted()
       const standardTexts = texts ?? [{ name: '标准', ...standards.textNow() }]
-      const byName = new Map(sessions.map((session) => [session.name, session]))
-      await layOut(folder, { ...materials(sessions), standards: standardTexts }, (name) => sources.piecesOf(byName.get(name)), step)
+      const cutAt = (name) => (byName.get(name).isCut ? byName.get(name).to : null)
+      await layOut(folder, { ...materials(sessions), standards: standardTexts }, { piecesOf: (name) => sources.piecesOf(byName.get(name)), cutAt }, { onStep: step, mustStop: () => signal.throwIfAborted() })
       ready = connection.open()
       const names = Object.fromEntries(sessions.map(({ name, title }) => [name, title]))
-      agents = await agentsAtWork({ root, folder, ready, names, mostTime: MOST_TIME, told: { onStep: step, onLine: (line) => noteLine(id, line), log } })
-      if (going.isHalted) agents.stop(HALTED)
-      going.stop = agents.stop
+      agents = await agentsAtWork({ root, folder, ready, names, mostTime: MOST_TIME, signal, told: { onStep: step, onLine: (line) => noteLine(id, line), log } })
       const onRead = (read, all) => Object.assign(going, { read, all })
-      const came = await goThrough({ agents, def: ready.def, folder, model, names, standards: standardTexts, most: month.mostOfOne(), onRead })
-      finish(id, { ...came, spent: agents.spent(), sessions: [...byName.values()], isHalted: going.isHalted })
+      came = await goThrough({
+        agents, def: ready.def, folder, model, names, froms: Object.fromEntries(sessions.map(({ name, from }) => [name, from])), standards: standardTexts, purse: month.purseOf(id, agents.spent), whyNot: () => whyNot(id), onRead
+      })
+    } catch (error) {
+      if (!signal.aborted) throw error
+      came = { why: signal.reason.message, results: [], note: '', unread: [], upTo: new Map() }
     } finally {
-      agents?.close()
+      stopWatching()
+      if (signal.aborted) step('正在停下，等 AI 都结束')
+      await agents?.close()
+      spent = agents?.spent() ?? null
+      going.spent = spent
       await ready?.done()
-      await forgetFolder(folder).catch((error) => log(`整理用过的文件夹没有删干净：${error.message}`))
+      await forgetFolder(folder).catch((error) => log(`整理用过的文件夹没有删干净：${inLog(error)}`))
     }
+    finish(id, { ...came, spent, sessions: [...byName.values()], isHalted: signal.aborted && signal.reason.message === HALTED, isWithdrawn: signal.aborted && signal.reason.message === WITHDRAWN })
+  }
+
+  /** Whether a run that goes on may do so. */
+  function whyNot(id) {
+    if (!isOn()) return OFF
+    return isOpen(one(id)) ? '' : WITHDRAWN
   }
 
   /** Which sessions it is about is settled now, and not when it was asked for. */
@@ -157,25 +198,10 @@ export function createRuns({ tables, store, root, log, isOn, changed, connection
     if (found.length === 0) throw new Error(ALL_GONE)
     const copies = sources.copiesAmong(found.map((session) => session.id))
     const names = new Map(found.map((session, nth) => [session.id, `s${String(nth + 1).padStart(2, '0')}`]))
-    const sessions = found.map((session) => ({ ...session, name: names.get(session.id), copyOf: names.get(copies.get(session.id)) ?? null }))
+    const sessions = found.map((session) => ({ ...session, name: names.get(session.id), copyOf: names.get(copies.get(session.id)) ?? null, original: copies.get(session.id) ?? null }))
     put({ ...run, state: 'running', beganAt: now(), endedAt: null, sessions, left, revs: Object.fromEntries(entries.revs()) })
     tables.run(`DELETE FROM knowledge_log WHERE run_id NOT IN (SELECT id FROM knowledge_runs WHERE json_extract(json, '$.kind') != 'wall' ORDER BY id DESC LIMIT ?)`, LOGS_KEPT)
     changed('night')
-  }
-
-  /** All that is laid out for the agents, but what was said in the sessions. */
-  function materials(sessions) {
-    const nameOf = (userId) => store.findUser(userId)?.name ?? ''
-    const titleOf = ({ sessionId }) => (sessionId && sources.mayRead(sessionId) ? store.getSession(sessionId)?.title : null)
-    const since = now() - LAST_TIMES
-    return {
-      entries: entries.all().filter(({ state }) => state === 'on' || state === 'weak').map(({ id, kind, when, do: act, good, repository, sure, by, at, places, state, wrong }) => ({
-        id, kind, when, do: act, good, repository, sure, takenBy: nameOf(by), takenAt: at, state, wrong: wrong?.why ?? '', use: use.ofEntry(id), trial: said.of(id),
-        places: places.flatMap((place) => (titleOf(place) ? [{ title: titleOf(place), quote: place.quote }] : []))
-      })),
-      roots: roots.forAgent(), last: proposals.notTaken(since), skill: skill.forAgent(since),
-      sessions: sessions.filter(({ id }) => sources.mayRead(id)).map(({ id: _, ownerId: __, ...session }) => session)
-    }
   }
 
   function step(words, spent = null) {
@@ -184,6 +210,8 @@ export function createRuns({ tables, store, root, log, isOn, changed, connection
     going.spent = spent ?? going.spent
     if (now() - going.toldAt < TELLS_EVERY) return
     going.toldAt = now()
+    // A server that ends in the middle still knows then what of the month is gone.
+    if (going.spent) tables.run(`UPDATE knowledge_runs SET json = json_set(json, '$.spent', json(?)) WHERE id = ? AND state = 'running'`, JSON.stringify(going.spent), going.id)
     changed('step')
   }
 
@@ -195,10 +223,10 @@ export function createRuns({ tables, store, root, log, isOn, changed, connection
   function halt() {
     for (const run of queued()) if (run.id !== going?.id) end(run.id, 'halted', { why: '' })
     if (!going) return
-    going.isHalted = true
-    going.stop(HALTED)
-    step('正在停下')
+    endNow(HALTED)
+    going.toldAt = 0
+    step('正在停下，等 AI 都结束')
   }
 
-  return { start, startTrial, halt, takeWritten, logOf, latest, trials, noteSpent: month.noteSpent, isRunning: () => going !== null, stop }
+  return { start, startTrial, halt, takeWritten, logOf, latest, trials, noteSpent: month.noteSpent, whyNotPay: (def, isPlan) => (isOn() ? month.whyNot(def.unit, isPlan) : OFF), isRunning: () => going !== null, stop }
 }

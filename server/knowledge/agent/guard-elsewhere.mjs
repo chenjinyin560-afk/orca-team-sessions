@@ -1,6 +1,7 @@
 /**
  * Ends the agents on Linux and macOS with whatever they have started: each leads a group of processes of its own, whose
- * number is read here. When what this reads from ends, the team server is gone or wants them gone, and all groups are ended.
+ * number is read here; with a `-` before it, it has ended and is forgotten. When what this reads from ends, the team server is
+ * gone or wants them gone, and all groups are ended.
  */
 import { createInterface } from 'node:readline'
 
@@ -8,6 +9,10 @@ const groups = new Set()
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => {}) // what ends the server is not to end this before its work is done
 console.log('ready')
 for await (const line of createInterface({ input: process.stdin })) {
+  if (line.startsWith('-')) {
+    groups.delete(Number(line.slice(1)))
+    continue
+  }
   groups.add(Number(line))
   console.log(`ok ${line}`)
 }

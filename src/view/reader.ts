@@ -41,6 +41,8 @@ export function createReader({ store, asker, clock, tell, giveUp }: Needs) {
   let visit = 0
   /** The newest question for the newest page; an answer to an older one comes too late. */
   let newest = 0
+  /** What opens the session that is open: there until something of it was read, which can take several tries, as without a network. Each goes this way, so that its reader is brought to where they were. */
+  let openOnceMore: (() => Promise<void>) | null = null
   /** The sessions that were open before. */
   const left = createLeft(store, clock)
   /** The page before that was asked for last. Who else wants it while it is on its way waits for the same one. */
@@ -76,8 +78,9 @@ export function createReader({ store, asker, clock, tell, giveUp }: Needs) {
     if (!opened || !name || opened.readAs === name) return
     if (opened.readAs === null) {
       const { value, reading, failure } = opened.conversation
-      if (value === null && !reading && !failure) void readNewest()
-      return
+      if (value !== null || reading || failure) return
+      change({ conversation: { value, reading: true, failure } }) // before anything else changes, too
+      return void (openOnceMore ?? readNewest)()
     }
     change({ readAs: name }) // before anything else changes, as each change comes through here
     left.leave() // which writes down where its reader is
@@ -120,17 +123,22 @@ export function createReader({ store, asker, clock, tell, giveUp }: Needs) {
     const isTheirs = records[key] ? !records[key].mine : !key.includes('/')
     const waits = isTheirs && asLeft ? { ...anew, conversation: { ...anew.conversation, reading: true } } : null
     set({ open: key, opened: { ...waits ?? asLeft ?? anew, line: mark?.seen ?? null } })
+    let isShown = waits === null
+    openOnceMore = read
     void read()
 
     async function read(): Promise<void> {
       const record = id ? readRecord(id) : undefined
-      if (waits || !records[key]?.id) { // under what name to ask for its conversation; or whether at all
+      if (!isShown || !records[key]?.id) { // under what name to ask for its conversation; or whether at all
+        if (!isShown) change({ conversation: { value: null, reading: true, failure: null } })
         const failure = await record
-        if (during === visit && waits) change(failure ? { conversation: { value: null, reading: false, failure } } : { ...asLeft, line: mark?.seen ?? null })
-        if (failure && waits) return
+        if (during !== visit) return
+        if (!isShown && failure) return change({ conversation: { value: null, reading: false, failure } })
+        if (!isShown) change({ ...asLeft, line: mark?.seen ?? null })
+        isShown = true
       }
-      if (during !== visit) return
       if (before?.place) {
+        openOnceMore = null
         if (!recOf()?.id) lookAgain.ask() // nobody tells of what is said there
         await record
         return tellWhatChanged(before.asOf)
@@ -141,9 +149,18 @@ export function createReader({ store, asker, clock, tell, giveUp }: Needs) {
     }
   }
 
+  /** Nothing of it is there yet, and the last try to read it failed. */
+  const isUnread = ({ conversation: { value, failure } }: Opened) => value === null && failure !== null
+  /** For whoever tries again: with nothing read yet, all of the opening. */
+  function readAgain(): Promise<void> {
+    const { opened } = get()
+    return opened && isUnread(opened) && openOnceMore ? openOnceMore() : readNewest()
+  }
+
   function closeSession(): void {
     left.leave()
     visit++
+    openOnceMore = null
     set({ open: null, opened: null })
   }
 
@@ -157,13 +174,14 @@ export function createReader({ store, asker, clock, tell, giveUp }: Needs) {
     if (!opened) return
     const { next, read } = follow(opened.following, { kind: 'changed' })
     change({ following: next })
-    if (read) void readNewest()
+    if (read) void readAgain()
   }
 
   /** The server is back, or the panel is in sight again: the open session is read as it is now, and what could not be read of it may be asked for again. */
   async function cameBack(): Promise<void> {
     const { opened } = get()
     if (!opened) return
+    if (isUnread(opened)) return readAgain()
     const [during, asOf] = [visit, recOf()?.updatedAt ?? 0]
     if (opened.older.failure) change({ older: { reading: false, failure: null } })
     const end = opened.following.atNewest ? readNewest() : undefined
@@ -184,6 +202,7 @@ export function createReader({ store, asker, clock, tell, giveUp }: Needs) {
     if (mine !== newest || !opened || nameToRead() !== id) return
     if (!recOf()?.id) lookAgain.ask()
     if (!answer.ok) return change({ conversation: { ...opened.conversation, reading: false, failure: answer } })
+    openOnceMore = null
     const value = opened.conversation.value ? conversation.withNewest(opened.conversation.value, answer.value) : conversation.opened(answer.value)
     change({ conversation: { value, reading: false, failure: null }, line: left.lineOver(value, opened.line) })
     set(({ sent }) => ({ sent: stillSent(sent, id, conversation.turnsOf(value), me(), clock.now()) }))
@@ -206,7 +225,7 @@ export function createReader({ store, asker, clock, tell, giveUp }: Needs) {
     const { value } = answer
     // Who came by is told of one's own session alone, and only here.
     if (value) {
-      set(({ records }) => ({ records: withRecords(records, [{ ...fromServer(value), ...(value.mine && { visits: value.visits, grants: value.grants }) }]) }))
+      set(({ records }) => ({ records: withRecords(records, [{ ...fromServer(value), ...(value.mine && { visits: value.visits, grants: value.grants, decision: value.decision }) }]) }))
       return null
     }
     const [words, lost] = [goneWords(recOf()), giveUp(id)]
@@ -310,7 +329,7 @@ export function createReader({ store, asker, clock, tell, giveUp }: Needs) {
     /** The record of the open session, and a change to what is known of it besides. */
     recOf, change,
     acts: {
-      openSession, closeSession, readConversation: readNewest, showOlderPage: showOlder, readOlderPage: readOlder, readWhole, wholeOf, moved, readAt: left.readAt, lookedAway: left.lookedAway, goTo, seek,
+      openSession, closeSession, readConversation: readAgain, showOlderPage: showOlder, readOlderPage: readOlder, readWhole, wholeOf, moved, readAt: left.readAt, lookedAway: left.lookedAway, goTo, seek,
       folded: (name: string, isOpen: boolean) => change({ folds: { ...get().opened?.folds, [name]: isOpen } }),
       find: (words = get().opened?.find.words ?? '') => change({ find: { isOpen: true, words } }),
       /** `open`: what stays open of all that was unfolded because something in it was looked for. */

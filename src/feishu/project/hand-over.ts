@@ -21,7 +21,7 @@ import { inOneLine, partsOf, picturesIn } from './rich-text'
 
 const KIND = 'defect'
 /** Pictures and files on this computer that an agent looks at; one that is older than that is deleted. */
-const FOLDER = path.join(homedir(), '.orca-team-sessions', 'defects')
+const folderHere = () => path.join(homedir(), '.orca-team-sessions', 'defects')
 const KEPT_FOR = 7 * 24 * 3_600_000
 /** So many of them at most go along; the others stand in Feishu. */
 const MOST_FILES = 10
@@ -239,7 +239,7 @@ class Files {
   /** @returns where they are. What did not get here is not there: the text is worth sending without. */
   async download(): Promise<string[]> {
     await tidy()
-    const folder = path.join(FOLDER, `${this.#ref.number}-${Date.now().toString(36)}`)
+    const folder = path.join(folderHere(), `${this.#ref.number}-${Date.now().toString(36)}`)
     if (this.#found.size > 0) await mkdir(folder, { recursive: true, mode: 0o700 })
     const wanted = [...this.#found].slice(0, MOST_FILES)
     const got = await Promise.all(wanted.map(async ([address, name]) => {
@@ -251,8 +251,8 @@ class Files {
 }
 
 async function tidy(): Promise<void> {
-  for (const name of await readdir(FOLDER).catch(() => [])) {
-    const folder = path.join(FOLDER, name)
+  for (const name of await readdir(folderHere()).catch(() => [])) {
+    const folder = path.join(folderHere(), name)
     const info = await stat(folder).catch(() => null)
     if (info && Date.now() - info.mtimeMs > KEPT_FOR) await rm(folder, { recursive: true, force: true }).catch(() => {})
   }

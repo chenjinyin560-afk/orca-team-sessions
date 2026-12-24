@@ -8,7 +8,7 @@
 import { now } from '../../clock.mjs'
 import { Refusal } from '../../http.mjs'
 import { NEEDED, SCOPES } from '../api.mjs'
-import { button, note } from './cards.mjs'
+import { note } from './cards.mjs'
 import { createConnections } from './connections.mjs'
 
 const APP_ID = /^cli_[0-9a-zA-Z]{8,40}$/
@@ -210,6 +210,4 @@ export function createBots({ api, lock, records, hear, onOnline, onMade, notes, 
   }
 }
 
-/** To whoever has just made a bot, in their private chat with it. */
-export const greeting = (bot, name) => note(`我是${bot.name}，${name} 刚刚在“团队会话”里建的。以后在这个私聊里，我把你当成团队里的 ${name}。`, button('不是我', { do: 'notMe', user: bot.madeBy }))
 export const introduction = (bot, answerer) => `我是${bot.name}，@我 就能问，由 ${answerer.owner} 的${answerer.title ? `「${answerer.title}」` : ' AI '}来答。`

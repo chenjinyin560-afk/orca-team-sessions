@@ -1,8 +1,9 @@
 /**
  * Answers from a copy of a session that can only look: what a group gets as long as nobody has said that its people may
- * have the agent do something. The session itself does not notice, goes on with its work, and knows nothing of what was
- * asked in the group. The computer that the session is on makes the copy, for one question each time, and throws it away
- * (`host/feishu/read-only.mjs`); how surely it cannot change anything depends on the agent, see `readOnlyWay` in rules.mjs.
+ * have the agent do something, and what anybody outside the team gets. The session itself does not notice, goes on with its
+ * work, and knows nothing of what was asked. The computer that the session is on makes the copy, for one question each
+ * time, and throws it away (`host/feishu/read-only.mjs`); how surely it cannot change anything depends on the agent, see
+ * `readOnlyWay` in rules.mjs.
  */
 import { quotable } from '../../../host/quotable.mjs'
 import { SAYS, whyFor } from './words.mjs'

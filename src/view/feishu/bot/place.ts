@@ -1,12 +1,13 @@
 /** One line of 在哪里、谁来答: a group or somebody's private chat, who answers there and how. Unfolded, all of it is changed in its place, and holds at once. */
 import type { Bot, Place, Style } from '../../../feishu/bot/protocol'
 import type { App } from '../../acts'
-import { html, useState } from '../../lib/preact-htm.mjs'
+import { html, useEffect, useState } from '../../lib/preact-htm.mjs'
 import { Avatar } from '../../parts/avatar'
 import { Chevron } from '../../parts/icons'
 import { pressed } from '../../parts/rows'
 import { Down, Group, LINE, MenuButton, Toggle, type MenuItem } from '../project/parts'
 import type { BotActs, Choosing } from './acts'
+import { AskedHere } from './asked'
 import { BotSays, COLORS, Exchange, Pictured, REPLIES, sameLook, STYLES } from './look'
 import { AnswererMark, answererFrom, brief, choiceItems, headOf, quoted, stateWords, whoFrom, whose } from './parts'
 import type { BotsState } from './state'
@@ -20,17 +21,21 @@ const MOST_HEAD = 40
 /** What a place is called: a group by its name, a private chat by whose it is. */
 export const nameOf = ({ kind, name, who }: Place): string => (kind === 'group' ? name || '没有名字的群' : who?.isMe ? '我的私聊' : who?.name ?? name)
 
+/** The private chat of somebody whom the bot does not know as one of the team. */
+const isOutsider = (place: Place | null): boolean => place?.kind === 'own' && place.who?.id === null
+
 /** Who can answer here. In a group it is asked first, as others read it; in one's own chat, it is so at once. */
 export function itemsFor({ state, acts, bot }: Given, place: Place | null): MenuItem[] {
   const isGroup = place?.kind === 'group'
   const isMine = place === null || Boolean(place.who?.isMe)
+  const isOutside = isOutsider(place)
   const { choices } = state
   const pick = (choosing: Choosing) => {
     if (isGroup) return acts.openDialog('botTie', { bot: bot.id, place: place.id, choice: choosing })
     const [who, one] = [whoFrom(choosing, choices.value), answererFrom(choosing, choices.value)]
-    if (who && one) void acts.tie(bot.id, place ? { place } : { own: true }, who, `${isMine ? '你' : nameOf(place!)}和它的私聊，现在接着${quoted(one, 12)}。`)
+    if (who && one) void acts.tie(bot.id, place ? { place } : { own: true }, who, isOutside ? `${nameOf(place!)} 私聊它，现在从${quoted(one, 12)}复制一份只能看的来答。` : `${isMine ? '你' : nameOf(place!)}和它的私聊，现在接着${quoted(one, 12)}。`)
   }
-  const items = choiceItems({ choices: choices.value, isReading: choices.reading, isGroup, now: place?.answerer ?? null, at: place?.id, pick })
+  const items = choiceItems({ choices: choices.value, isReading: choices.reading, isOwn: isGroup || isOutside, isOutside, now: place?.answerer ?? null, movesTo: isGroup ? place.id : undefined, pick })
   if (!place?.answerer) return items
   const cut = isGroup ? `断开了。${nameOf(place)} 里 @ 它，它会说还没有接会话。` : '断开了。'
   return [...items, LINE, { label: isGroup ? '断开' : '不接了', danger: true, act: () => void acts.untie(bot.id, place, cut) }]
@@ -76,7 +81,7 @@ function connectUsual(given: Given, place: Place | null, key: string): void {
 }
 
 function Unfolded({ place, ...given }: Given & { place: Place }) {
-  const { state, acts, bot } = given
+  const { app, state, acts, bot } = given
   const { may, by, reply } = place
   const at = place.answerer!
   const [isGroup, isMine] = [place.kind === 'group', Boolean(place.who?.isMe)]
@@ -84,11 +89,12 @@ function Unfolded({ place, ...given }: Given & { place: Place }) {
   const put = (part: Parameters<BotActs['look']>[1]) => void acts.look(place, part)
   const lets = [...(at.isMine ? ['你'] : []), ...(at.lets ?? [])]
   const go = isGroup ? place.link : null // the private chat has its one button on top
+  useEffect(() => { if (isOutsider(place) && at.isMine) void acts.readAsked(place.id) }, [place.id])
   return html`
     <div class="feishu-opened">
       <div class="row gap6"><span class="small muted noshrink">谁来答</span>
         <div class="grow">${may ? html`<${MenuButton} label="换一个来答" look="feishu-pull" side="left" disabled=${state.doing.includes(`tie ${place.id}`)} items=${() => itemsFor(given, place)}><span class="t cut">${at.kind === 'new' ? at.title : whose(at, 16)}</span><${Down} /><//>` : html`<span class="t">${whose(at, 16)}</span>`}</div>
-        ${go ? html`<button class="btn sm" onClick=${() => void acts.open(go)}>去飞书看</button>` : !isGroup && !isMine && at.kind === 'session' && !at.isHidden && html`<button class="btn sm" onClick=${() => acts.openSession(at.key)}>看他问了什么</button>`}
+        ${go ? html`<button class="btn sm" onClick=${() => void acts.open(go)}>去飞书看</button>` : !isGroup && !isMine && at.kind === 'session' && !at.isHidden && !isOutsider(place) && html`<button class="btn sm" onClick=${() => acts.openSession(at.key)}>看他问了什么</button>`}
       </div>
       ${!may ? html`<div class="small muted mt8">${place.who?.id && !isMine ? `${place.who.name} 自己在面板里改。` : `${by ?? at.owner} 接的，只有他和管理员能改。`}</div>` : html`
         <div class="lbl">怎么回</div>
@@ -102,7 +108,10 @@ function Unfolded({ place, ...given }: Given & { place: Place }) {
             <${Toggle} on=${place.strangers} label="没同意过的人先问主人" isBusy=${isBusy} onChange=${(strangers: boolean) => put({ strangers })} /></div>`}
         <button class="fold mt12" aria-expanded=${state.isFine} onClick=${acts.toggleFine}><span class="tri">${state.isFine ? '▾' : '▸'}</span>细调：样式、消息头</button>
         ${state.isFine && html`<${Fine} key=${place.id} ...${given} place=${place} isBusy=${isBusy} />`}`}
-      ${!isGroup && !isMine && !at.isHidden && html`<div class="small muted mt12">他在飞书里只看得到自己的。会话是同一个：你和能看它的人都看得到他问了什么；接到同一个会话的人，AI 会记得彼此说过的话。</div>`}
+      ${isOutsider(place) && at.isMine && html`
+        <div class="small muted mt12">他不在团队里，所以从这个会话复制一份只能看的来答他：他问的不进会话，也叫不动它做事。下面这些只有你和管理员看得到。</div>
+        <${AskedHere} app=${app} state=${state} acts=${acts} place=${place.id} />`}
+      ${!isGroup && !isMine && !at.isHidden && !isOutsider(place) && html`<div class="small muted mt12">他在飞书里只看得到自己的。会话是同一个：你和能看它的人都看得到他问了什么；接到同一个会话的人，AI 会记得彼此说过的话。</div>`}
     </div>`
 }
 

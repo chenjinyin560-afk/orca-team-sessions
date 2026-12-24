@@ -41,7 +41,7 @@ import { skills } from './skills/index.mjs'
  * @property {(session: object, byOwner: boolean) => void} [leaving] a session is about to be deleted from the server, in the same step, and with it all that is kept about it; `byOwner`: they stopped sharing it, or deleted it
  * @property {(user: object, session: object) => void} [opened] somebody reads a session
  * @property {(user: object, session: object, text: string) => () => void} [writing] somebody is about to write into a session; what is given back is called once it is there
- * @property {() => void} [stop]
+ * @property {() => void | Promise<unknown>} [stop] the data is there until this is done
  */
 /**
  * @typedef {object} Block
@@ -80,6 +80,6 @@ export function createBlocks({ features, ...needs }) {
       const arrived = on().flatMap((one) => one.writing?.(user, session, text) ?? [])
       return () => arrived.forEach((note) => note())
     },
-    stop: () => begun.forEach((one) => one.stop?.())
+    stop: () => Promise.all(begun.map((one) => one.stop?.()))
   }
 }

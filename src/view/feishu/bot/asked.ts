@@ -4,10 +4,11 @@ import type { App } from '../../acts'
 import { html } from '../../lib/preact-htm.mjs'
 import { atTime } from '../../logic/time'
 import { Avatar } from '../../parts/avatar'
+import { Reading } from '../../parts/reading'
 import { pressed } from '../../parts/rows'
 import { Down, LINE, MenuButton, type MenuItem } from '../project/parts'
 import type { BotActs, Choosing } from './acts'
-import { brief, choiceItems, whoFrom } from './parts'
+import { answererFrom, brief, choiceItems, whoFrom } from './parts'
 import type { BotsState } from './state'
 
 type Given = { app: App; state: BotsState; acts: BotActs; bot: Bot }
@@ -15,11 +16,11 @@ export const faceOf = ({ who }: Asked): { id: string; name: string } => ({ id: w
 
 /** What comes of a yes, for whoever gave it. */
 export const letIn = ({ who, isGroup }: Asked, title: string): string => (
-  isGroup ? `以后 ${who.name} 能直接问。` : `${who.name} 的私聊以后接着${title ? `「${brief(title, 10)}」` : '新开的会话'}。他问的和答的，你和能看这个会话的人都看得到。`
+  isGroup ? `以后 ${who.name} 能直接问。` : `${who.name} 以后私聊它，从「${brief(title, 10)}」复制一份只能看的来答。他问的不进会话，在这个机器人的页面上、他那一行里看。`
 )
 export const ONCE = '答完这一句就完，下次还会先问你。'
 
-/** Somebody whom the owner has not let in. In a private chat it is also chosen who answers them. */
+/** Somebody whom the owner has not let in. In a private chat, where they are from outside the team, it is also chosen who answers them. */
 export function WaitingRow({ app, state, acts, ask }: Given & { ask: Waiting }) {
   const { id, who, isGroup, where, words, may, whom, answerer } = ask
   const isBusy = state.doing.includes(`ask ${id}`)
@@ -29,10 +30,11 @@ export function WaitingRow({ app, state, acts, ask }: Given & { ask: Waiting }) 
     const title = 'session' in choosing ? state.choices.value?.sessions.find(({ key }) => key === choosing.session)?.title ?? '' : ''
     if (chosen) void acts.decide(id, 'always', letIn(ask, title), chosen)
   }
+  const choose = () => choiceItems({ choices: state.choices.value, isReading: state.choices.reading, isOwn: true, isOutside: true, now: null, pick })
   const no: MenuItem = { label: '不理', danger: true, act: () => void acts.decide(id, 'no', `没理 ${who.name}。`) }
   const more = (): (MenuItem | false)[] => [
     own !== null && { label: '只答这一次', act: () => void acts.decide(id, 'once', ONCE) },
-    ...(isGroup ? [] : choiceItems({ choices: state.choices.value, isReading: state.choices.reading, isGroup: true, now: null, pick })), LINE, no
+    LINE, no
   ]
   return html`
     <div class="item plain feishu-asking">
@@ -44,7 +46,7 @@ export function WaitingRow({ app, state, acts, ask }: Given & { ask: Waiting }) 
         ${may && html`
           <div class="row gap6 mt4 wrap">
             ${own && html`<button class="btn sm pri" disabled=${isBusy} onClick=${() => void acts.decide(id, 'always', letIn(ask, own.title))}>${isGroup ? '让他能发话' : `让「${brief(own.title, 6)}」答他`}</button>`}
-            ${isGroup ? html`<button class="btn sm" disabled=${isBusy} onClick=${() => void acts.decide(id, 'once', ONCE)}>只答这一次</button>` : html`<button class="btn sm" disabled=${isBusy} onClick=${() => pick({ isNew: true })}>新开一个</button>`}
+            ${isGroup ? html`<button class="btn sm" disabled=${isBusy} onClick=${() => void acts.decide(id, 'once', ONCE)}>只答这一次</button>` : html`<${MenuButton} label="选一个会话来答他" look="btn sm pri" side="left" items=${choose} disabled=${isBusy}>选一个会话来答他 <${Down} /><//>`}
             <${MenuButton} label="别的" items=${more} disabled=${isBusy} />
           </div>`}
       </div>
@@ -65,15 +67,18 @@ function whatBecame({ how, why, answer, answerer, isMine }: Asked): string {
   return why || answer || '答了'
 }
 
-export function AskedRow({ app, state, acts, ask }: Given & { ask: Asked }) {
+export function AskedRow({ app, state, acts, bot, ask }: Given & { ask: Asked }) {
   const { id, at, who, words, how, ticket, wrong, answerer, isMine, where, mayBegin } = ask
   const isBusy = state.doing.includes(`ask ${id}`)
   const open = ticket?.link ? () => void acts.open(ticket.link!) : answerer?.isSession ? () => acts.openSession(answerer.key) : null
   const other = (): MenuItem[] => choiceItems({
-    choices: state.choices.value, isReading: state.choices.reading, isGroup: true, now: null, mayBegin,
+    choices: state.choices.value, isReading: state.choices.reading, isOwn: true, isOutside: !ask.isGroup && who.id === null, now: null, mayBegin,
     pick(choosing) {
-      const chosen = whoFrom(choosing, state.choices.value)
-      if (chosen) void acts.again(id, chosen)
+      const [who, one] = [whoFrom(choosing, state.choices.value), answererFrom(choosing, state.choices.value)]
+      if (!who || !one) return
+      // All who are in a group read the answer. One that not all of the team may see is connected there first, where it says what that means.
+      if (ask.isGroup && ask.place && one.kind !== 'bot' && !one.isForTeam) return acts.openDialog('botTie', { bot: bot.id, place: ask.place, choice: choosing, ask: id })
+      void acts.again(id, { who })
     }
   })
   return html`
@@ -96,6 +101,17 @@ export function AskedRow({ app, state, acts, ask }: Given & { ask: Asked }) {
             <button class="btn sm ghost" disabled=${isBusy} onClick=${() => void acts.leave(id)}>${how === 'later' ? '不送了' : '不理'}</button></div>`}
       </div>
     </div>`
+}
+
+/** What somebody outside the team asked in their private chat, with every answer: it is in no session, so its owner reads it here. */
+export function AskedHere({ app, state, acts, place }: Omit<Given, 'bot'> & { place: string }) {
+  const read = state.asked?.place === place ? state.asked.read : null
+  if (!read) return null
+  return html`
+    <div class="lbl">他问过的</div>
+    <${Reading} read=${read} what="他问过的" retry=${() => void acts.readAsked(place)}>${(all: Asked[]) => (all.length === 0 ? html`<div class="small muted">还没有问过。</div>` : all.map((one) => html`
+      <div key=${one.id} class="feishu-said"><div class="anywhere"><span class="tiny muted">${atTime(one.at, app.state.now)}</span> ${one.words}</div>
+        <div class=${`small anywhere pre ${WRONG_WAY.includes(one.how) ? 'warnfg' : 'muted'}`}>${whatBecame(one)}</div></div>`))}<//>`
 }
 
 /** What the dialog 回他一句 is given. */

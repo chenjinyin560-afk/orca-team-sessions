@@ -11,10 +11,11 @@ import path from 'node:path'
 /** @typedef {{ input: number, output: number, cached: number }} Tokens */
 /**
  * What came of a line that an agent wrote. `say`: words to read. `uses`: the tools that it calls, each with the file or folder
- * it is about, and for people `about`. `answers`: whether such a call was refused or failed. `began`: what it says at the beginning that it
- * has. `soFar`: what one answer of the model has used, which may be said several times; `tokens`: all of it, at the end.
- * @typedef {{ say?: string, uses?: { id: string, name: string, places: string[], about: string }[], answers?: { id: string, isError: boolean }[], began?: { tools: string[], servers: string[] },
- *   soFar?: Tokens & { id: string }, tokens?: Tokens, dollars?: number, problem?: string }} Heard
+ * it is about, and for people `about`. `answers`: whether such a call was refused or failed, and what the agent got to `read` by it. `began`: what it says at the beginning that it
+ * has. `soFar`: what one answer of the model has used, which may be said several times; `tokens`: all of it, at the end. `problem`: in its own words, which can
+ * have anything in them; `code`: the same in one of the program's own, for the log.
+ * @typedef {{ say?: string, uses?: { id: string, name: string, places: string[], about: string }[], answers?: { id: string, isError: boolean, read: string }[], began?: { tools: string[], servers: string[] },
+ *   soFar?: Tokens & { id: string }, tokens?: Tokens, dollars?: number, problem?: string, code?: string }} Heard
  */
 /** One way to sign in. `isPlan`: an account that is paid by the month, so that nothing is paid for each run. `env`: the secret stands in this variable of its environment; without one, it signs in by itself with a link (`signIn`). @typedef {{ id: string, name: string, about: string, hint?: string, looks?: RegExp, env?: string, isPlan?: true }} Way */
 /**
@@ -34,7 +35,7 @@ import path from 'node:path'
  * @property {Record<string, string>} env
  * @property {Record<string, string>} settings the files in that folder
  * @property {string[] | null} tools exactly these may be there; null: it does not say which it has
- * @property {(how: { folder: string, model: string, dollars: number }) => string[]} args it reads its task from what is piped in
+ * @property {(how: { folder: string, model: string, limit: number }) => string[]} args it reads its task from what is piped in. `limit`: what it may use, in its unit; one that cannot be told only stops when it is done
  * @property {(line: any) => Heard} hear
  * @property {string[]} [signIn] prints a link and a code, and ends when somebody has agreed there
  * @property {string} [login] the file that it keeps its login in, in its folder
@@ -47,6 +48,9 @@ const HARMLESS = ['EndConversation']
 /** The program itself stops at the amount. It looks after each answer, so that a little more than that can be spent. */
 export const BUDGET_GONE = '到了这一次的上限，停下了'
 
+/** A word of a program's own, as `error_max_turns`: nothing that anybody could have written. */
+const asCode = (value) => (typeof value === 'string' && /^[\w.-]{1,60}$/.test(value) ? value : undefined)
+const textIn = (content) => (typeof content === 'string' ? content : Array.isArray(content) ? content.map(({ text }) => text ?? '').join('\n') : '')
 const inOneLine = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 300)
 const inWords = (input) => String(input?.file_path ?? input?.path ?? input?.pattern ?? input?.command ?? '')
 
@@ -71,11 +75,11 @@ const claude = {
   // No updates in between: what was tried is what runs. The last one also turns off that something is published.
   env: { DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', CLAUDE_CODE_DISABLE_ARTIFACT: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
   tools: [...TOOLS, ...HARMLESS],
-  args: ({ model, dollars }) => [
+  args: ({ model, limit }) => [
     '-p', '--output-format', 'stream-json', '--verbose',
     // Its file tools do not leave the folder that it is started in, and nothing but these is there; what is not allowed is refused without asking anybody.
     '--restricted', '--tools', TOOLS.join(','), '--permission-mode', 'dontAsk', '--allowedTools', 'Read(./**)', 'Write(./result/**)', 'Edit(./result/**)',
-    '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--max-budget-usd', dollars.toFixed(2), ...(model ? ['--model', model] : [])
+    '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--max-budget-usd', limit.toFixed(2), ...(model ? ['--model', model] : [])
   ],
   hear({ type, subtype, tools, mcp_servers: servers, message, total_cost_usd: dollars, usage, is_error: hasFailed, result }) {
     if (type === 'system' && subtype === 'init') return { began: { tools: tools ?? [], servers: (servers ?? []).map(({ name }) => String(name)) } }
@@ -86,18 +90,22 @@ const claude = {
         uses: blocks('tool_use').map(({ id, name, input }) => ({ id, name, about: inWords(input), places: [input?.file_path, input?.path, name === 'Glob' ? input?.pattern : undefined].filter((place) => typeof place === 'string') }))
       }
     }
-    if (type === 'user') return { answers: blocks('tool_result').map(({ tool_use_id: id, is_error: isError }) => ({ id, isError: isError === true })) }
+    if (type === 'user') return { answers: blocks('tool_result').map(({ tool_use_id: id, is_error: isError, content }) => ({ id, isError: isError === true, read: textIn(content) })) }
     if (type !== 'result') return {}
-    return { dollars, problem: subtype === 'error_max_budget_usd' ? BUDGET_GONE : hasFailed ? inOneLine(result) || subtype : undefined, tokens: claudeTokens(usage) }
+    return { dollars, problem: subtype === 'error_max_budget_usd' ? BUDGET_GONE : hasFailed ? inOneLine(result) || subtype : undefined, code: hasFailed ? asCode(subtype) : undefined, tokens: claudeTokens(usage) }
   }
 }
+
+/** Of what a command prints, Codex shows its model the beginning and the end, about so much of each; what it tells here is all of it. */
+const SHOWN = 4_000
+const ends = (text) => (text.length > 2 * SHOWN ? `${text.slice(0, SHOWN)}\n${text.slice(-SHOWN)}` : text)
 
 /** The name under which Codex finds what its commands may read and write. */
 const PROFILE = 'reading'
 
 /** @type {Kind} */
 const codex = {
-  kind: 'codex', name: 'Codex', isAdvised: false, about: '它读文件靠运行命令，所以命令行去不掉，只能把命令关在它自己的沙箱里。沙箱在这台服务器上真的试过才能接。花了多少它只说 token。',
+  kind: 'codex', name: 'Codex', isAdvised: false, about: '它读文件靠运行命令，所以命令行去不掉，只能把命令关在它自己的沙箱里。沙箱在这台服务器上真的试过才能接。用了多少，要等它做完一段才知道，所以可能比上限多花一点：在 OpenAI 那边也设一个上限。',
   program: 'codex', package: '@openai/codex', version: '0.180.0', least: '0.179.0',
   ways: [
     { id: 'key', name: 'API key', about: '团队按用量付费，能在 OpenAI 后台另设每月上限。', hint: 'sk-…', looks: /^sk-\S{20,}$/, env: 'CODEX_API_KEY' },
@@ -120,9 +128,10 @@ const codex = {
     if (type === 'item.completed' && item?.type === 'agent_message') return { say: item.text }
     // A whole line for a shell: where it goes, only the sandbox knows.
     if (type === 'item.started' && item?.type === 'command_execution') return { uses: [{ id: String(item.id), name: '命令', about: String(item.command ?? ''), places: [] }] }
+    if (type === 'item.completed' && item?.type === 'command_execution') return { answers: [{ id: String(item.id), isError: item.exit_code !== 0, read: ends(String(item.aggregated_output ?? '')) }] }
     if (type === 'item.started' && item?.type === 'mcp_tool_call') return { began: { tools: [], servers: [String(item.server ?? 'mcp')] } }
     if (type === 'turn.completed') return { tokens: { input: usage?.input_tokens ?? 0, output: usage?.output_tokens ?? 0, cached: usage?.cached_input_tokens ?? 0 } }
-    return type === 'turn.failed' || type === 'error' ? { problem: inOneLine(error?.message ?? message) || '中途出错了' } : {}
+    return type === 'turn.failed' || type === 'error' ? { problem: inOneLine(error?.message ?? message) || '中途出错了', code: asCode(error?.code) ?? type } : {}
   }
 }
 

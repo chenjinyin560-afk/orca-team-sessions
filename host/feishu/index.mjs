@@ -1,5 +1,5 @@
 /**
- * 飞书 on a computer: a question from a group is answered here from a copy of a session that can only look (`read-only.mjs`).
+ * 飞书 on a computer: a question from a group, or from somebody outside the team, is answered here from a copy of a session that can only look (`read-only.mjs`).
  * What a block is made of, `blocks.mjs` says.
  */
 import { cleanersFor } from '../clean.mjs'
@@ -50,7 +50,7 @@ function promptFor({ from, text, recent }) {
   const plain = (words, most) => String(words ?? '').replace(/<\/?(?:question|before)\b[^>]*>/gi, '').slice(0, most)
   const before = recent.map(({ who, words, answer }) => `${plain(who, MOST_NAME)}：${plain(words, 1_000)}\n你答的：${plain(answer, 2_000)}`)
   return [
-    `有人在飞书群里问了一句，由你照着上面这个会话里已经做过、已经知道的来答。你现在是这个会话的一份副本：只能看文件，不能改，也不能运行命令；答完就没有了。`,
+    `有人在飞书里问了一句，由你照着上面这个会话里已经做过、已经知道的来答。你现在是这个会话的一份副本：只能看文件，不能改，也不能运行命令；答完就没有了。`,
     '- 用问的那种语言答，直接说结论，最多几句话；用不着的过程不要说。',
     '- 会话里没有、文件里也看不出来的，就说还不知道，不要猜。没有做过的事不要说做过。',
     '- 问的人不一定能看这个会话：不要说出密码、密钥、令牌，也不要贴大段代码。',

@@ -16,7 +16,7 @@ type WithPage = Given & { page: KnowledgePage }
 export function Editing({ app, own: { state, acts }, page, name, hasMore = false }: WithPage & { name: string; hasMore?: boolean }) {
   const { editing } = state
   if (editing?.key !== name) return null
-  return html`<${FieldsForm} fields=${editing.fields} page=${page} hasMore=${hasMore} save=${isAdmin(app) ? '就用这个' : '提给管理员'} isBusy=${isDoing(state, name)} failure=${state.failed[name]} onType=${acts.typeEdit} onSave=${acts.saveEdit} onCancel=${acts.dropEdit} />`
+  return html`<${FieldsForm} fields=${editing.fields} theirs=${editing.theirs} page=${page} hasMore=${hasMore} save=${isAdmin(app) ? '就用这个' : '提给管理员'} isBusy=${isDoing(state, name)} failure=${state.failed[name]} onType=${acts.typeEdit} onSave=${acts.saveEdit} onCancel=${acts.dropEdit} />`
 }
 
 /** One difference: of which kind, from whom, what it comes to, why, and where in the sessions. It holds once an administrator has taken it. */
@@ -128,9 +128,9 @@ export function IdeaCard({ app, own: { state, acts }, idea, headings }: Given & 
 /** Once it is changed at its root, it does not happen any more: that is worth more than telling every session what to do about it. Anybody can take it on. */
 export function RootItem({ app, own: { state, acts }, root, isFirst = false }: Given & { root: Root; isFirst?: boolean }) {
   const [isWriting, setWriting] = useState(false)
-  const { id, about, name, how, again, places, by, where, doneAt } = root
+  const { id, about, name, how, again, places, by, doneAt } = root
   const me = app.state.status.value?.me
-  const isTheirs = by !== null && by.id !== me?.id && !me?.isAdmin
+  const isMine = by !== null && by.id === me?.id
   const isBusy = isDoing(state, `root ${id}`)
   const hasFeishu = Boolean(app.state.status.value?.blocks?.includes('feishu'))
   const ways = html`
@@ -138,7 +138,7 @@ export function RootItem({ app, own: { state, acts }, root, isFirst = false }: G
       <button class="btn sm" onClick=${() => acts.cure(root)}>${app.acts.readyFor(about) ? '框里备好了，去发' : '交给会话去改'}</button>
       ${hasFeishu && html`<button class="link small" onClick=${() => setWriting(true)}>让别人改</button>`}
     </div>`
-  const words = root.state === 'doing' ? `${by && by.id !== me?.id ? `${by.name} ` : '已'}交给${where ? `「${where}」` : '会话'}在改`
+  const words = root.state === 'doing' ? `${by && !isMine ? `${by.name} ` : '已'}交给会话在改`
     : root.state === 'done' ? `${doneAt ? atTime(doneAt, app.state.now) : ''} 改好了，再看一周。没再出现，就从这里收起来`
       : `${again > 0 ? `改过了，又踩了 ${again} 次。` : ''}${how}`
   return html`
@@ -149,8 +149,8 @@ export function RootItem({ app, own: { state, acts }, root, isFirst = false }: G
         <${Places} places=${places} onOpen=${acts.openSession} />
         <${NotDone} what="没有做成" failure=${state.failed[`root ${id}`]} />
         ${root.state === 'open' && !isWriting && html`<div class="mt4"><${DefectOf} needs=${acts.needs} about=${about} otherwise=${ways} onOpen=${acts.openDefect} /></div>`}
-        ${root.state === 'doing' && !isTheirs && html`
-          <div class="row gap6 mt4"><button class="btn sm" disabled=${isBusy} onClick=${() => acts.rootDone(id)}>改好了</button><button class="btn sm ghost" disabled=${isBusy} onClick=${() => acts.rootStop(id)}>不改了</button></div>`}
+        ${root.state === 'doing' && (isMine || me?.isAdmin) && html`
+          <div class="row gap6 mt4">${isMine && html`<button class="btn sm" disabled=${isBusy} onClick=${() => acts.rootDone(id)}>改好了</button>`}<button class="btn sm ghost" disabled=${isBusy} title=${isMine ? '' : `${by?.name ?? ''} 不改了，别人就能接`} onClick=${() => acts.rootStop(id)}>${isMine ? '不改了' : '让别人接'}</button></div>`}
         ${isWriting && html`
           <${NewDefect} needs=${acts.needs} what=${{ about, title: name, note: `${places.map(({ quote }) => quote).filter(Boolean).slice(0, 3).join('\n')}\n\n改法：${how}` }} onClose=${() => setWriting(false)} onMade=${() => setWriting(false)} />`}
       </div>

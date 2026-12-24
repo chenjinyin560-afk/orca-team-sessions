@@ -10,6 +10,8 @@ const HIDDEN = { key: '', title: '', project: '', isHidden: true }
 /** So many of the last questions are shown of one bot. */
 const MOST_ASKS = 60
 const [MOST_ANSWER, MOST_CHOICES] = [240, 40]
+/** And so many of one private chat, each with all of its answer. */
+const MOST_IN_ONE = 50
 /** Where somebody looks after an app that they have made by hand: each page, and what is to be there. */
 const BY_HAND = [['bot', '“机器人”能力打开着'], ['event', '事件和回调都用“长连接”接收；事件有接收消息、机器人进群、机器人被移出群，回调有卡片按钮'], ['version', '改过以后发布一个新版本']]
 
@@ -19,7 +21,7 @@ const BY_HAND = [['bot', '“机器人”能力打开着'], ['event', '事件和
  *   toldIn: () => { chat: string, iteration: string }[] }} server `toldIn`: the groups in which it is said what changes in an iteration, which is no question's answer
  */
 export function createBotListing({ store, records, rules, answerers, people, choosing, bots, api, toldIn }) {
-  return { all, one, todo, choices }
+  return { all, one, askedIn, todo, choices }
 
   function nameOf(userId) {
     return store.findUser(userId)?.name ?? '已经离开的同事'
@@ -37,7 +39,7 @@ export function createBotListing({ store, records, rules, answerers, people, cho
           bare: groups.filter(({ sessionId, chatId }) => !sessionId && !told.some(({ chat }) => chat === chatId)).length
         }
       }),
-      signIn: people.signIns.of(user.id), ...todo(user)
+      signIn: people.signIns.of(user.id), tellsAll: records.tellsAll(user.id), ...todo(user)
     }
   }
 
@@ -103,10 +105,16 @@ export function createBotListing({ store, records, rules, answerers, people, cho
     return answerer && rules.maySeeAnswerer(user, answerer, isInGroup) ? answerer : null
   }
 
+  /** What was asked and answered in one place, the newest first. What somebody outside the team asks gets into no session: here its owner reads it. */
+  function askedIn(user, place) {
+    const bot = records.bot(place.botId)
+    return records.asksIn(place.id, MOST_IN_ONE).filter((ask) => rules.maySee(user, ask, place, bot)).map((ask) => ({ ...askFor(user, ask, place), answer: ask.answer }))
+  }
+
   function askFor(user, ask, place) {
     const session = seenBy(user, ask.sessionId && answerers.find(ask.sessionId, { title: ask.sessionTitle, ownerId: ask.ownerId }), place?.kind === 'group')
     return {
-      id: ask.id, at: ask.at, where: place ? (place.kind === 'group' ? place.name : '私聊') : '已经不在的地方', isGroup: place?.kind === 'group', who: { id: ask.userId, name: ask.name }, words: ask.words, how: ask.how, why: ask.why,
+      id: ask.id, at: ask.at, place: place?.id ?? null, where: place ? (place.kind === 'group' ? place.name : '私聊') : '已经不在的地方', isGroup: place?.kind === 'group', who: { id: ask.userId, name: ask.name }, words: ask.words, how: ask.how, why: ask.why,
       answer: ask.answer && short(ask.answer, MOST_ANSWER), ticket: ask.ticketNo && { no: ask.ticketNo, link: ask.ticketLink }, wrong: ask.wrong && { by: ask.wrongBy, words: ask.wrong, isMine: ask.toId === user.id && !ask.wrongDone },
       answerer: session && { key: session.key, title: session.title, owner: session.owner, isMine: session.ownerId === user.id, isSession: session.kind === 'session' }, isMine: ask.ownerId === user.id, mayBegin: place?.kind !== 'group' || place.hands
     }

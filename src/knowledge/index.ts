@@ -1,5 +1,6 @@
 /** 知识 at the worker: what its page asks for, what an agent asks for by `team know`, and what the team server sends for it. What this describes, worker/pages.ts says. */
 import { cleanTextAgain } from '../../host/clean.mjs'
+import { forgetCopy } from '../../host/knowledge/place.mjs'
 import type { Sent } from '../hand-to-session'
 import { changing, reading } from '../worker/answers'
 import type { WorkerPage } from '../worker/pages'
@@ -40,6 +41,12 @@ function requestFor(deed: Deed): [method: string, path: string, body?: object] {
   }
 }
 
+/** Agents name an entry, and what they say goes into an address: a number, and nothing that would lead anywhere else. */
+function numbered(id: unknown): number {
+  if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1) throw new Error('要写第几条')
+  return id
+}
+
 const connectionFor = (deed: AgentDeed): [path: string, body: object] => (
   deed.do === 'install' ? ['install', { kind: deed.kind }] : deed.do === 'connect' ? ['connect', { kind: deed.kind, way: deed.way, secret: deed.secret }] : [deed.do, {}]
 )
@@ -52,7 +59,7 @@ export const knowledge: WorkerPage = {
     const get = (path: string) => team.link.call('GET', `${BASE}${path}`)
     const post = (path: string, body: object = {}) => team.link.call('POST', `${BASE}${path}`, body)
     orca.panels.handle('knowledge.page', reading(() => get('')))
-    orca.panels.handle('knowledge.entry', reading(({ id }) => get(`/entries/${id}`)))
+    orca.panels.handle('knowledge.entry', reading(({ id }) => get(`/entries/${numbered(id)}`)))
     orca.panels.handle('knowledge.versions', reading(async () => (await get('/versions')).versions))
     orca.panels.handle('knowledge.standard', reading(() => get('/standard')))
     orca.panels.handle('knowledge.reading', reading(async () => (await get('/reading')).sessions))
@@ -68,13 +75,20 @@ export const knowledge: WorkerPage = {
       return team.link.call(method, `${BASE}${path}`, body)
     }))
 
+    // The copy on this computer is of whoever is signed in here: it goes with their login, also where the team server cannot be reached.
+    team.whenLoginEnds(async () => forgetCopy())
+
     // For `team know`. What an agent writes is somebody's words from a session: what looks like a password goes, as with everything that leaves this computer.
+    orca.panels.handle('knowledge.isOpen', reading(({ session }) => post('/open', { session })))
+    orca.panels.handle('knowledge.fetch', reading(({ ids }) => post('/fetch', { ids })))
     orca.panels.handle('knowledge.find', reading(({ words, repository, session }) => post('/find', { words: cleanTextAgain(words), repository, session })))
-    orca.panels.handle('knowledge.show', reading(({ id, session }) => post(`/show/${id}`, { session })))
+    orca.panels.handle('knowledge.show', reading(({ id, session }) => post(`/show/${numbered(id)}`, { session })))
     orca.panels.handle('knowledge.note', changing(({ session, when, do: act, good, repository }) => post('/notes', { when: cleanTextAgain(when), do: cleanTextAgain(act), good: cleanTextAgain(good), repository, session })))
-    orca.panels.handle('knowledge.used', changing(({ id, isUseful, why, session }) => done(post(`/used/${id}`, { isUseful, why: cleanTextAgain(why), session }))))
-    orca.panels.handle('knowledge.checked', changing(({ id, holds, why, act, good, session }) => post(`/entries/${id}/checked`, { holds, why: cleanTextAgain(why), act: cleanTextAgain(act), good: cleanTextAgain(good), session })))
-    orca.panels.handle('knowledge.cured', changing(({ root }) => done(post(`/roots/${root}/done`))))
+    // Of these an agent only gives the number and how it went. What everybody would read, this person sends (`drafts` in host/cli/know.mjs).
+    orca.panels.handle('knowledge.used', changing(({ id, isUseful, session }) => done(post(`/used/${numbered(id)}`, { isUseful, session }))))
+    orca.panels.handle('knowledge.checked', changing(({ id, holds, session }) => post(`/entries/${numbered(id)}/checked`, { holds, session })))
+    orca.panels.handle('knowledge.sayWrong', changing(({ id, why, session }) => done(post(`/used/${numbered(id)}`, { isUseful: false, why: cleanTextAgain(why), session }))))
+    orca.panels.handle('knowledge.sayBetter', changing(({ id, why, act, good, session }) => post(`/entries/${numbered(id)}/checked`, { holds: false, why: cleanTextAgain(why), act: cleanTextAgain(act), good: cleanTextAgain(good), session })))
     withHands(parts)
   },
 
@@ -96,11 +110,15 @@ function withHands(parts: Parts): void {
   hands.whenSent((sent) => void noteSent(parts, sent, begun).catch((error: Error) => orca.log(`没有记下知识用到了哪个会话：${error.message}`)))
 }
 
-/** `try 17`, `pit 3`: see `handings.ts` of the page. */
-async function noteSent({ team }: Parts, { ready, place }: Sent, begun: Set<string>): Promise<void> {
+/** `try 17`, `pit 3`: see `handings.ts` of the page. Into which session it went stays on this computer: that can be a private one. */
+async function noteSent({ team, orca }: Parts, { ready }: Sent, begun: Set<string>): Promise<void> {
   const [, what, id] = /^(try|pit) (\d+)$/.exec(ready.about) ?? []
   if (!what || begun.has(ready.id)) return
   begun.add(ready.id)
   if (what === 'try') await team.link.call('POST', `${BASE}/entries/${id}/try`)
-  if (what === 'pit') await team.link.call('POST', `${BASE}/roots/${id}/began`, { where: place.title })
+  // Somebody else can have taken it on while this lay in the box: then two are at the same now, and this person should know.
+  if (what === 'pit') await team.link.call('POST', `${BASE}/roots/${id}/began`).catch((error: Error & { code?: string }) => {
+    if (error.code !== 'taken') throw error
+    void orca.host.call('notifications.show', { title: '团队会话', body: `根治的那件事：${error.message}` })
+  })
 }

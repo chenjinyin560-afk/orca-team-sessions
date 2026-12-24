@@ -5,7 +5,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { createCleaner } from '../clean.mjs'
 import { buildSession, ConversationReader } from '../conversation.mjs'
-import { inputOnScreen, standsBehind, standsInBox } from '../message.mjs'
+import { inputOnScreen, pasteSignIn, standsBehind, standsInBox } from '../message.mjs'
 import { isUnder, repositoryName } from '../repository.mjs'
 
 const at = '2026-12-22T08:00:00.000Z'
@@ -220,8 +220,10 @@ test('knows Claude Code’s input box from anything else on screen', () => {
 
 test('knows whether a message is all that stands in the box, however its lines are broken, and whether it stands behind a prompt', () => {
   const words = '【博】先别跑，把 T-1042 那一单的回调日志贴出来看看，再决定要不要重启服务'
-  for (const box of [words, words.replace('回调', '回\n  调'), words.slice(-30), '[Pasted text #1]', '[Pasted text #12 +3 lines]']) assert.ok(standsInBox(words, box), box)
-  for (const box of [null, '', '把 users 表', `${words}把 users 表`, `把 users 表${words}`, words.slice(0, -4), words.slice(-9), '看一下 [Pasted text #1]']) assert.ok(!standsInBox(words, box), String(box))
+  for (const box of [words, words.replace('回调', '回\n  调'), words.slice(-30)]) assert.ok(standsInBox(words, box), box)
+  for (const box of [null, '', '把 users 表', `${words}把 users 表`, `把 users 表${words}`, words.slice(0, -4), words.slice(-9), '看一下 [Pasted text #1]', '[Pasted text #1]']) assert.ok(!standsInBox(words, box), String(box))
+  // What stands for a long paste says nothing of its words: whoever saw it come knows it by its number.
+  for (const [box, sign] of [['[Pasted text #1]', '[Pasted text #1]'], [' [Pasted text #12]\n', '[Pasted text #12]'], ['[Pasted text #12 +3 lines]', null], ['看一下 [Pasted text #1]', null], ['', null], [null, null]]) assert.equal(pasteSignIn(box), sign, String(box))
   for (const line of [`PS C:\\web> ${words}`, `me@box:~/web$ ${words}`, words.slice(-30)]) assert.ok(standsBehind(words, line), line)
   for (const line of ['', '  ? for shortcuts', 'me@box:~/web$ git st', `${words}; ls`]) assert.ok(!standsBehind(words, line), line)
 })

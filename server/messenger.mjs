@@ -20,8 +20,8 @@ const LOOK_AGAIN = 'look_again'
 /**
  * @typedef {object} How
  * @property {boolean} [isAgreed] the session's owner agreed to these very words: whoever wrote them cannot change them in the queue
- * @property {(fate: Fate, why: string, error?: { code: string, isUnheard?: true }) => void} [became] hears it before anybody else does. When it throws for one that somebody
- *   takes out, that one stays; `error`: nobody took it out, and this is why it did not get in
+ * @property {(fate: Fate, why: string, error?: { code: string, isUnheard?: true }, card?: string) => void} [became] hears it before anybody else does. When it throws for one that somebody
+ *   takes out, that one stays; `error`: nobody took it out, and this is why it did not get in; `card`: the name that it has in Orca's queue from now on
  */
 /** @param {{ store: import('./store.mjs').Store, live: import('./live.mjs').Live, noteVisit: Function,
  *   access: ReturnType<typeof import('./access.mjs').createAccess>, queues: ReturnType<typeof import('./queues.mjs').createQueues>,

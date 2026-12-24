@@ -14,7 +14,7 @@ import { createAgain, WAIT_LASTS } from './again.mjs'
 import { isNew, NEW } from './answerers.mjs'
 import { button } from './cards.mjs'
 import { createLine } from './line.mjs'
-import { readOnlyWay } from './rules.mjs'
+import { readOnlyWay, whyNotThere } from './rules.mjs'
 import { LET_GO } from './standing.mjs'
 import { stepsOf } from './steps.mjs'
 import { broughtAs } from './turns.mjs'
@@ -52,7 +52,7 @@ export function createBringing({ live, send, records, standing, rules, answerers
   async function bring(asked, place, answerer, person, { isAllowed = false, letsIn = null, isItsTurn = false, isApart = false } = {}) {
     const { key, kind, title, owner, ownerId, session } = answerer
     const onlyAnswers = place.kind === 'group' ? !place.hands : !person.user
-    const isCopy = place.kind === 'group' && onlyAnswers && kind === 'session' && readOnlyWay(answerer) !== 'asked'
+    const isCopy = onlyAnswers && kind === 'session' && readOnlyWay(answerer) !== 'asked'
     const said = quotable(asked.words)
     // A session has heard what was said to it before; a copy is a new one each time.
     const words = asked.quoted && (isCopy || !records.wasQuoted(asked, key)) ? `${said}\n${asked.quoted}` : said
@@ -60,17 +60,19 @@ export function createBringing({ live, send, records, standing, rules, answerers
     const ahead = takesTurns && !isItsTurn && isReachable(answerer) ? line.aheadOf({ id: asked.id, sessionId: key, placeId: place.id }) : 0
     const ask = records.changeAsk(asked.id, {
       sessionId: key, sessionTitle: title, ownerId, toId: ownerId, toName: owner, how: ahead > 0 ? 'line' : 'sending', why: '', until: ahead > 0 ? now() + WAIT_LASTS : null, way: kind === 'bot' ? 'bot' : isCopy ? 'copy' : 'session',
-      brought: onlyAnswers && !isCopy ? `${words}\n${ONLY_ANSWER}` : words, afterSeq: null, queuedAs: null, isAllowed,
+      brought: onlyAnswers && !isCopy ? `${words}\n${ONLY_ANSWER}` : words, afterSeq: null, queuedAs: null, isAllowed, mayAct: place.kind === 'group' && place.hands,
       // By these it is known later whether it may still be answered: see standing.mjs.
       tieId: place.sessionId === key ? place.tieId : null, openTo: session?.visibility ?? null
     })
     if (!isItsTurn) answers.gotIt(ask)
-    if (ahead > 0) return line.stand(ask, ahead, person.user !== null && (place.kind === 'own' || place.hands))
+    if (ahead > 0) return line.stand(ask, ahead, person.user !== null && place.kind === 'own')
     const why = await standing.check(ask)
     if (records.ask(ask.id)?.how !== 'sending') return
     if (why) return answers.letGo(ask, why)
     if (!isReachable(answerer)) return isOff(ask, place, answerer)
     try {
+      const unfit = whyNotThere(place, answerer)
+      if (unfit) throw new Refusal(409, 'only_answers', unfit)
       if (isNew(key)) await beginWith(ask, place, answerer, person, letsIn, isApart)
       else if (kind === 'bot') await askOnce(ask, place, () => ownersOrca.askBot(ask, answerer, `${quotable(place.kind === 'group' ? place.name : person.name)}：${short(said, 24)}`, () => requireAllowed(ask, person)))
       else if (isCopy) await askOnce(ask, place, () => copies.ask(ask, session, rules.authorFor(person, answerer).name, () => requireAllowed(ask, person)), LOOKING)
@@ -91,9 +93,10 @@ export function createBringing({ live, send, records, standing, rules, answerers
     // As it will stand there; and everything that is there now is from before it.
     records.changeAsk(ask.id, { brought: broughtAs(author.name, ask.brought), afterSeq: records.lastSeq(session.id) })
     let isTakenBack = false
-    /** Somebody took it back while it was on its way; or it waited for its owner on this server, and did not get in after that. What becomes of one that waits, turns.mjs asks. */
-    const became = (fate, why, error) => {
+    /** Somebody took it back while it was on its way; or it waited for its owner on this server, and went on into Orca's queue or did not get in. What becomes of one that waits, turns.mjs asks. */
+    const became = (fate, why, error, card) => {
       if (error) wasNotBrought(records.ask(ask.id), place, answerer, error)
+      else if (fate === 'queued') records.changeAsk(ask.id, { queuedAs: card }) // by that name it is known after a new start of this server, too
       else isTakenBack = fate === 'withdrawn'
     }
     const { queued } = await send({ ...author, mayStill: () => ({ hasLeft: false }), stillOpen: () => requireAllowed(ask, person) }, session, { text: ask.brought, messageId: ask.id }, { became }).catch((error) => {
@@ -112,9 +115,11 @@ export function createBringing({ live, send, records, standing, rules, answerers
     const ask = records.ask(id)
     const why = !ask ? 'gone' : IN_HAND.includes(ask.how) ? standing.whyNot(ask) : 'changed'
     if (why) throw new Refusal(409, 'let_go', LET_GO[why].why)
+    const place = records.placeIn(ask.placeId, ask.threadId)
+    if (ask.mayAct && !place.hands) throw new Refusal(409, 'only_answers_now', '主人刚刚改成了只回答')
     const answerer = answerers.find(sessionId, { ownerId })
     if (!answerer) throw new Refusal(404, 'not_found', '这个会话不在了，这条没有送进去')
-    if (!ask.isAllowed && !rules.mayWrite(person, answerer)) throw new Refusal(403, 'forbidden', '主人不再让他往这个会话里发话，这条没有送进去')
+    if (!ask.isAllowed && !rules.mayWrite({ ...person, user: people.holderOf(ask.botId, ask.openId) }, answerer, place)) throw new Refusal(403, 'forbidden', '主人不再让他往这个会话里发话，这条没有送进去')
     return answerer.session
   }
 
@@ -126,9 +131,8 @@ export function createBringing({ live, send, records, standing, rules, answerers
     answers.finish([ask], { text, steps: stepsOf(uses) })
   }
 
-  /** The question is the first thing that is said in it. From then on, that session answers there. Nothing can keep a new session from doing more than that: so it is for no group in which it is only to answer. */
+  /** The question is the first thing that is said in it. From then on, that session answers there. */
   async function beginWith(ask, place, { ownerId, owner }, person, letsIn, isApart) {
-    if (place.kind === 'group' && !place.hands) throw new Refusal(409, 'only_answers', SAYS.newCanAct)
     const signed = person.user?.id === ownerId ? ask.brought : broughtAs(rules.authorFor(person, { session: null, ownerId }).name, ask.brought)
     records.changeAsk(ask.id, { brought: signed, afterSeq: 0 })
     const sessionId = await ownersOrca.begin(ownerId, owner, { title: `${quotable(place.kind === 'group' ? place.name : person.name)} 问的`, text: signed }, () => requireAllowed(ask, person))
@@ -137,9 +141,9 @@ export function createBringing({ live, send, records, standing, rules, answerers
     if (standing.whyNot(still)) throw new Refusal(409, 'let_go', '')
     const answerer = answerers.find(sessionId)
     if (!answerer) throw new Error('新开的会话没有到团队服务器上')
-    if (letsIn) records.letIn(sessionId, person.botId, person.openId, letsIn)
+    if (letsIn) records.letIn(sessionId, person.botId, person.openId, letsIn, !place.hands)
     const today = records.place(place.id)
-    const isTied = !isApart && (today.sessionId === NEW || (today.kind === 'own' && today.sessionId === null)) // somebody else can have been chosen meanwhile
+    const isTied = !isApart && today.sessionId === NEW // somebody else can have been chosen meanwhile
     if (isTied) places.tie({ id: ownerId, name: owner, isAdmin: false }, today, answerer, { hands: today.hands })
     const at = { sessionId, sessionTitle: answerer.title, tieId: isTied ? records.place(place.id).tieId : null, openTo: answerers.find(sessionId).session.visibility }
     const others = isTied ? records.asksThat('line').filter((one) => one.placeId === place.id && one.sessionId === NEW && one.tieId === still.tieId) : []
@@ -153,6 +157,7 @@ export function createBringing({ live, send, records, standing, rules, answerers
   function wasNotBrought(ask, place, answerer, error) {
     if (!IN_HAND.includes(ask?.how)) return // it was let go meanwhile, and says so
     const { key, owner } = answerer
+    if (error.code === 'only_answers_now') return line.goOn(ask) // in the way that is allowed there by now
     if (error.code === 'let_go') return answers.letGo(ask, standing.whyNot(ask) || 'changed')
     if (error.code === 'offline') return isOff(ask, place, answerer)
     if (error.code === 'withdrawn' || error.code === 'taken_back') return noAnswer([ask], 'withdrawn')

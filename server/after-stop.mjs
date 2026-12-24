@@ -154,7 +154,7 @@ export function createAfterStop({ store, isOn, rules, told, fates, authors, log 
       way.waits()
       return put(one)
     }
-    unasked(log, () => way.became(fate, why, error))
+    unasked(log, () => way.became(fate, why, error, queued?.id))
     if (queued) fates.goesOnAs(id, queued.id, user.id)
     else fates.settle(session, id, user.id, fate, why)
   }

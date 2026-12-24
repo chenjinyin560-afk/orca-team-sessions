@@ -32,10 +32,10 @@ export type Proposal = Partial<Fields> & {
   id: number; isOwn: boolean; by: Person | null; at: number; isOutdated: boolean; runId: number | null; what: 'new' | 'change' | 'merge' | 'out'; entries: number[]; sure: 'high' | 'middle' | null; why: string; places: Place[]; people: number
 }
 /**
- * What need not happen any more. `doing`: somebody is changing it, `by`; `where`: the title of the session that does. `done`: it is watched whether it comes up again.
+ * What need not happen any more. `doing`: somebody is changing it, `by`. `done`: it is watched whether it comes up again.
  * `again`: how often it did after it had been changed. `about`: by this a defect is known that was made for it.
  */
-export type Root = { id: number; state: 'open' | 'doing' | 'done'; entryId: number | null; about: string; name: string; how: string; by: Person | null; where: string | null; doneAt: number | null; again: number; places: Place[] }
+export type Root = { id: number; state: 'open' | 'doing' | 'done'; entryId: number | null; about: string; name: string; how: string; by: Person | null; doneAt: number | null; again: number; places: Place[] }
 export type Version = { id: number; at: number; userId: string; name: string; words: string }
 /** How the team's standard should read. Of the agents, a line under a heading; of a member (`by`), all of it, `before` and `after`. */
 export type Idea = { id: number; at: number; by: Person | null; under: Heading | null; add: string; takeOut: string; before: string; after: string; isOutdated: boolean; why: string }
@@ -47,12 +47,13 @@ export type SkillShown = { version: number; at: number; now: SkillFigures | null
 export type Spent = { input: number; output: number; cached: number; dollars: number }
 export type Dropped = { words: string; why: string }
 /**
- * One time that agents went through the sessions. `left`: how many they did not get to; `unread`: those among them that they were given and did not read, and why. `dropped`: what they
+ * One time that agents went through the sessions. `partly`: of how many only the beginning was read, as they are long; the rest is read the next time. `left`: how many they did not get to; `unread`: those among them that they were given and did not read, and why.
+ * `notOpen`: why nothing of what they wrote is to be seen any more. `dropped`: what they
  * brought that was not in order. `written`: of one that did not come to its end, what they had written by then. `spent` grows while it goes on.
  */
 export type Run = {
   id: number; state: 'waiting' | 'running' | 'done' | 'failed' | 'halted'; askedAt: number; beganAt: number | null; endedAt: number | null; agent: Agent; model: string
-  read: number; left: number; unread: { title: string; why: string }[]; note: string; why: string; count: number; dropped: Dropped[]; written: Proposal[] | null; spent: Spent | null; step: string; progress: { read: number; all: number } | null
+  read: number; partly: number; left: number; notOpen: string; unread: { title: string; why: string }[]; note: string; why: string; count: number; dropped: Dropped[]; written: Proposal[] | null; spent: Spent | null; step: string; progress: { read: number; all: number } | null
 }
 /** The agent that is connected to the team server. `unit`: in what it says what it uses. `isPlan`: with an account that is paid by the month. `by`, `at`: who connected it, and when it was tried last. */
 export type ServerAgent = { kind: string; name: string; state: 'untried' | 'ok' | 'failed'; unit: 'dollars' | 'tokens'; isPlan: boolean; by: Person; at: number | null }
@@ -152,11 +153,17 @@ declare module 'orca' {
     'knowledge.do': { input: Deed; output: Answer<Done> }
     'knowledge.connect': { input: AgentDeed; output: Answer<null> }
 
+    /** Whether what is said in a session may be told to the team server: the whole team can read it there. */
+    'knowledge.isOpen': { input: Asking; output: Answer<{ isOpen: boolean }> }
     'knowledge.find': { input: Asking & { words: string; repository: string }; output: Answer<{ found: FoundEntry[] }> }
+    /** Those that were found in the copy on a computer, as they are now. */
+    'knowledge.fetch': { input: { ids: number[] }; output: Answer<{ found: FoundEntry[] }> }
     'knowledge.show': { input: Asking & { id: number }; output: Answer<{ found: FoundEntry[] }> }
     'knowledge.note': { input: Asking & { when: string; do: string; good: string; repository: string }; output: Answer<{ said: string }> }
-    'knowledge.used': { input: Asking & { id: number; isUseful: boolean; why: string }; output: Answer<null> }
-    'knowledge.checked': { input: Asking & { id: number; holds: boolean; why: string; act: string; good: string }; output: Answer<{ said: string }> }
-    'knowledge.cured': { input: { root: number }; output: Answer<null> }
+    'knowledge.used': { input: Asking & { id: number; isUseful: boolean }; output: Answer<null> }
+    'knowledge.checked': { input: Asking & { id: number; holds: boolean }; output: Answer<{ said: string }> }
+    /** Once this person has pressed, as everybody reads it. */
+    'knowledge.sayWrong': { input: Asking & { id: number; why: string }; output: Answer<null> }
+    'knowledge.sayBetter': { input: Asking & { id: number; why: string; act: string; good: string }; output: Answer<{ said: string }> }
   }
 }

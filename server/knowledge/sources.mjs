@@ -21,7 +21,7 @@ const READABLE = `s.visibility = 'team' AND NOT EXISTS (SELECT 1 FROM knowledge_
 export function createSources({ tables }) {
 
   /**
-   * The sessions in which something was said since they were read last, the newest first.
+   * The sessions in which something was said since they were read last: first those of which something was left the time before, and then the newest.
    * @param {number} most @returns {{ sessions: { id: string, title: string, owner: string, ownerId: string, repository: string, updatedAt: number, from: number, to: number }[], left: number }} `from`: up to where it was read; `left`: how many more there are
    */
   function due(most) {
@@ -30,7 +30,7 @@ export function createSources({ tables }) {
       FROM sessions s JOIN users u ON u.id = s.owner_id LEFT JOIN knowledge_read r ON r.session_id = s.id
       WHERE ${READABLE} AND s.updated_at BETWEEN ? AND ? AND (s.lost OR s.state NOT IN ('working', 'waiting'))
         AND (SELECT max(seq) FROM items WHERE session_id = s.id) > coalesce(r.up_to, 0)
-      ORDER BY s.updated_at DESC`, now() - NOT_OLDER, now() - QUIET)
+      ORDER BY coalesce((SELECT json_extract(i.json, '$.at') FROM items i WHERE i.session_id = s.id AND i.seq > r.up_to ORDER BY i.seq LIMIT 1) < strftime('%Y-%m-%dT%H:%M:%fZ', r.at / 1000.0, 'unixepoch'), 0) DESC, s.updated_at DESC`, now() - NOT_OLDER, now() - QUIET)
     return { sessions: found.slice(0, most), left: Math.max(0, found.length - most) }
   }
 
@@ -50,16 +50,22 @@ export function createSources({ tables }) {
   }
 
   const mayRead = (sessionId) => tables.get(`SELECT 1 FROM sessions s WHERE s.id = ? AND ${READABLE}`, sessionId) !== undefined
+  /** Whether what agents made of these may be seen now, or anything done with it: only while all of them are open to the whole team, and nobody has taken one out. It is asked at each step of a run, and each time that somebody looks at what came of one. @param {{ id: string }[]} sessions */
+  const areOpen = (sessions) => sessions.every(({ id }) => mayRead(id))
 
-  /** What was said in a session since it was read last, a piece at a time. `to` of it is then up to where that went. @param {{ id: string, from: number, to: number }} session */
+  /**
+   * What was said in a session since it was read last, a piece at a time. `to` of it is then up to where that went, and `isCut` says that there is more.
+   * Of a copy, what it has in common with its original is left out: that is read there.
+   * @param {{ id: string, from: number, to: number, original: string | null, isCut?: boolean }} session
+   */
   function* piecesOf(session) {
-    const { id, from, to } = session
+    const { id, from, to, original } = session
     let after = from > 0 ? tables.get('SELECT min(seq) AS seq FROM (SELECT seq FROM items WHERE session_id = ? AND seq <= ? ORDER BY seq DESC LIMIT ?)', id, from, BEFORE)?.seq - 1 || 0 : 0
     let all = 0
     while (after < to && all < MOST_OF_ONE && mayRead(id)) {
       const items = []
       let bytes = 0
-      for (const { seq, json } of tables.all('SELECT seq, json FROM items WHERE session_id = ? AND seq > ? AND seq <= ? ORDER BY seq LIMIT ?', id, after, to, ITEMS_AT_ONCE)) {
+      for (const { seq, json } of tables.all('SELECT seq, json FROM items i WHERE session_id = ? AND seq > ? AND seq <= ? AND NOT EXISTS (SELECT 1 FROM items o WHERE o.id = i.id AND o.session_id = ?) ORDER BY seq LIMIT ?', id, after, to, original ?? '', ITEMS_AT_ONCE)) {
         if (items.length > 0 && bytes + json.length > BYTES_AT_ONCE) break
         bytes += json.length
         items.push({ seq, ...JSON.parse(json) })
@@ -67,7 +73,7 @@ export function createSources({ tables }) {
       if (items.length === 0) return
       after = items.at(-1).seq
       all += bytes
-      if (all >= MOST_OF_ONE) session.to = after
+      if (all >= MOST_OF_ONE && after < to) Object.assign(session, { to: after, isCut: true })
       yield items
     }
   }
@@ -102,5 +108,5 @@ export function createSources({ tables }) {
     else tables.run('INSERT INTO knowledge_not_read (session_id) VALUES (?) ON CONFLICT DO NOTHING', sessionId)
   }
 
-  return { due, whole, copiesAmong, piecesOf, itemAt, mayRead, visible, setReading, own, noteRead }
+  return { due, whole, copiesAmong, piecesOf, itemAt, mayRead, areOpen, visible, setReading, own, noteRead }
 }

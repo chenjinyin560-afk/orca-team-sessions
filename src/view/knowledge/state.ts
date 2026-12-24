@@ -3,6 +3,7 @@ import type { Standard } from '../../../host/knowledge/standard.mjs'
 import type { Addition, AgentSetup, EntryDetail, Fields, KnowledgePage, ReadSession, RunLog, StandardPage, UsedEntry, Version } from '../../knowledge/protocol'
 import type { Failure } from '../../protocol'
 import { unread, type Read } from '../store'
+import type { Changing } from './both-changed'
 
 /** What was just done, and by what it is taken back. It goes by itself. */
 export type Last = { text: string; undo: string | null }
@@ -26,7 +27,7 @@ export type KnowledgeState = {
   /** 记一条 is open, with what was typed there. */
   writing: Fields | null
   /** What is being changed: `entry 17` or `proposal 3`, and what was typed for it. `rev`: which writing of the entry was there when it began. */
-  editing: { key: string; fields: Fields; rev: number } | null
+  editing: (Changing & { key: string; rev: number }) | null
   /**
    * Why is asked for something, under `key`: `entry 17` or `proposal 3` of what was turned down a moment ago; `out 17` or `return 3` of what is only done
    * once that is said. `name`: what it is about. `text`: what was typed; null while there are only the usual reasons to press.

@@ -13,6 +13,7 @@ import { createCountdown } from './countdown'
 import { createDialogActs, endsDialog, saidInDialog } from './dialogs/acts'
 import { createFirstActs } from './first-steps/acts'
 import { asBefore, createJoiningActs } from './joining/acts'
+import { createCopyActs } from './joining/copies'
 import type { Keeper } from './kept'
 import { missing } from './logic/invitation'
 import { wordsOf } from './logic/jobs'
@@ -82,6 +83,7 @@ export function createActs(store: Store, asker: Asker, keeper: Keeper, unsent: U
   const accounts = createAccountActs({ store, asker, clock, isWanted: () => isIn() && sight.isInSight(), tell: (tone, text, way) => tell(tone, text, undefined, undefined, way) })
   const todo = createTodoActs(store, asker, clock)
   const firsts = createFirstActs(store, asker)
+  const copies = createCopyActs(store, asker)
   const around: Around = {
     showPage, openBeside, closeBeside, openSession, handToSession: (handing) => circle.acts.handToSession(handing),
     openPageDialog: (page, name, about) => set({ dialog: { kind: 'page', page, name, about } }),
@@ -134,7 +136,7 @@ export function createActs(store: Store, asker: Asker, keeper: Keeper, unsent: U
         own.forget()
         reader.forget()
         sending.forget()
-        set(({ join, now }) => ({ ...initialState(now), status: { value: status, reading: false, failure: null }, join }))
+        set(({ join, copies: there, now }) => ({ ...initialState(now), status: { value: status, reading: false, failure: null }, join, copies: there }))
       }
       return set(({ join }) => ({ join: asBefore(join, status.before) }))
     }
@@ -442,6 +444,7 @@ export function createActs(store: Store, asker: Asker, keeper: Keeper, unsent: U
     if (showsMine()) await readMine()
     if (isIn()) void readPages()
     accounts.lookAgain()
+    copies.readCopies()
     void firsts.readFirsts()
     if (get().inSettings && isIn()) await settings.readAll()
   }
@@ -538,7 +541,7 @@ export function createActs(store: Store, asker: Asker, keeper: Keeper, unsent: U
       isPointedAt = isOver
       holdNotices()
     }
-  }, reading, sending.acts, own.acts, createPlaces(store, clock), dialogs, circle.acts, agentDrafts.acts, accounts.acts, computers, firsts, createJoiningActs(store, asker))
+  }, reading, sending.acts, own.acts, createPlaces(store, clock), dialogs, circle.acts, agentDrafts.acts, accounts.acts, computers, firsts, copies, createJoiningActs(store, asker))
   return acts
 }
 

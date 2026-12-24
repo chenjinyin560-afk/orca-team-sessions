@@ -55,7 +55,7 @@ export function Pop({ label, side = 'left', role = 'menu', onClose, children }: 
     box.current?.querySelector<HTMLElement>('button:not([disabled]), input, select')?.focus()
     // Where there is little room under it, it stands above.
     const { bottom, height } = box.current!.getBoundingClientRect()
-    if (bottom > window.innerHeight && height < box.current!.parentElement!.getBoundingClientRect().top) box.current!.classList.add('above')
+    if (bottom > document.defaultView!.innerHeight && height < box.current!.parentElement!.getBoundingClientRect().top) box.current!.classList.add('above')
     return () => {
       document.removeEventListener('pointerdown', outside)
       if (before?.isConnected) before.focus()

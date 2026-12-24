@@ -14,7 +14,7 @@ import { ToolError } from './tool'
 
 /** Not under the name of the drafts for sessions, which the panel reads all at once. */
 const KEPT = 'feishu.project.unsent '
-const FOLDER = path.join(homedir(), '.orca-team-sessions', 'unsent')
+const folderHere = () => path.join(homedir(), '.orca-team-sessions', 'unsent')
 /** A picture that belongs to nothing that is kept, as Orca was closed between the two, is deleted after a day. */
 const STRAY = 24 * 3_600_000
 /** Orca takes no more than 1 MB in one answer to the panel. Of so many bytes, base64 can be put together again as it is. */
@@ -24,7 +24,7 @@ const isEmpty = ({ text, pictures, addition }: Unsent) => !text && !addition && 
 
 function fileOf(id: string): string {
   if (!/^[\w-]{8,64}$/.test(id)) throw new ToolError('refused', '没有这张图')
-  return path.join(FOLDER, id)
+  return path.join(folderHere(), id)
 }
 const keyOf = (owner: string, { space, number }: DefectRef) => `${KEPT}${owner} ${space}/${number}`
 export const filesOf = (pictures: Pasted[]): FileHere[] => pictures.map(({ id, name, type }) => ({ path: fileOf(id), name, type }))
@@ -70,7 +70,7 @@ export class UnsentWords {
     const file = fileOf(id)
     const piece = Buffer.from(data, 'base64')
     if (from === 0) {
-      await mkdir(FOLDER, { recursive: true, mode: 0o700 })
+      await mkdir(folderHere(), { recursive: true, mode: 0o700 })
       return writeFile(file, piece, { mode: 0o600 })
     }
     if ((await stat(file)).size !== from || from + piece.length > bytes) throw new ToolError('refused', '这张图没有接上，再放一次')
@@ -90,15 +90,15 @@ export class UnsentWords {
   /** With the login to the team goes whatever was written here, as in the sessions. */
   async forget(): Promise<void> {
     for (const key of await this.#all()) await this.#storage.delete(key)
-    await rm(FOLDER, { recursive: true, force: true })
+    await rm(folderHere(), { recursive: true, force: true })
   }
 
   async tidy(): Promise<void> {
     const kept = await Promise.all((await this.#all()).map((key) => this.#storage.get(key) as Promise<Unsent | null>))
     const ids = new Set(kept.flatMap((one) => one?.pictures ?? []).map(({ id }) => id))
-    for (const name of await readdir(FOLDER).catch(() => [])) {
-      const info = await stat(path.join(FOLDER, name)).catch(() => null)
-      if (info && !ids.has(name) && Date.now() - info.mtimeMs > STRAY) await rm(path.join(FOLDER, name), { force: true })
+    for (const name of await readdir(folderHere()).catch(() => [])) {
+      const info = await stat(path.join(folderHere(), name)).catch(() => null)
+      if (info && !ids.has(name) && Date.now() - info.mtimeMs > STRAY) await rm(path.join(folderHere(), name), { force: true })
     }
   }
 }

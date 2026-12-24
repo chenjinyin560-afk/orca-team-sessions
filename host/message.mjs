@@ -10,19 +10,29 @@ export function signatureOf(message) {
 /** For a terminal, where a line break may count as Enter. */
 export const onOneLine = (text) => text.replace(/\s*\n\s*/g, ' ')
 
-/** Claude Code shows a long paste as this in its input box. */
-const PASTE = /^\[Pasted text #\d+(?: \+\d+ lines?)?\]$/
+/** Claude Code shows a long paste as this in its input box: one on a single line, as ours are, without a count of lines. Each has a number of its own. */
+const PASTE = /^\[Pasted text #\d+\]$/
 /** A box that is lower than its words shows their end; so much of it is no coincidence. */
 const ENOUGH = 20
 
 /** Where a line is broken and how signs are drawn is the terminal's affair. Every message has letters, as it is signed. */
 const lettersOf = (text) => text.replace(/[^\p{L}\p{N}]/gu, '')
 
-/** Whether these words are all that stands in Claude Code's input box. @param {string | null} box */
+/**
+ * What stands in Claude Code's input box in the place of a long paste, when that is all there is; null for anything else. It
+ * does not say what was pasted: whose it is, only the number tells, to whoever saw it come.
+ * @param {string | null} box
+ */
+export function pasteSignIn(box) {
+  const all = box?.trim() ?? ''
+  return PASTE.test(all) ? all : null
+}
+
+/** Whether these words, as they are, are all that stands in Claude Code's input box. @param {string | null} box */
 export function standsInBox(words, box) {
   if (!box) return false
   const [all, shown] = [words, box].map(lettersOf)
-  return PASTE.test(box.trim()) || shown === all || (shown.length >= ENOUGH && all.endsWith(shown))
+  return shown === all || (shown.length >= ENOUGH && all.endsWith(shown))
 }
 
 /** Whether a line, such as that of a shell with its prompt, ends with these words, or with their end where they take more than one. */

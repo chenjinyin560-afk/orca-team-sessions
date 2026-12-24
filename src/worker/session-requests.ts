@@ -54,7 +54,12 @@ export function answerSessions({ orca, team, computers, jobs }: Parts): void {
   orca.panels.handle('session.show', changing(({ hostId, sessionId, way }) => computers.show(hostId, sessionId, way)))
   // The panel begins this as a job. Whoever sends what an agent wrote down, waits here until it is done (host/cli/session.mjs).
   orca.panels.handle('session.share', (input) => finished(jobs, { kind: 'share', title: '', ...input }))
-  orca.panels.handle('session.setAccess', changing(({ id, access }) => done(team.link.call('PATCH', `/api/sessions/${id}`, access))))
+  orca.panels.handle('session.setAccess', changing(({ id, access, decision }) => (
+    done(team.link.call('PATCH', `/api/sessions/${id}`, { ...access, ...(decision !== undefined && { decision }) })).catch((error: unknown) => {
+      if (error instanceof ServerError && error.code === 'changed_meanwhile') return 'changed' as const
+      throw error
+    })
+  )))
   orca.panels.handle('session.remove', changing(({ id, ifPrivate }) => done(team.link.call('DELETE', `/api/sessions/${id}${ifPrivate ? '?ifPrivate=1' : ''}`))))
 }
 
