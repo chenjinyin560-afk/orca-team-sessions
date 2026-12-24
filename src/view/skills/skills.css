@@ -1,0 +1,40 @@
+/* The page 技能: rows to choose from, files, what is different, and for whom something is installed. */
+.skills-tag { flex: none; font-size: 11px; color: var(--p-mfg); white-space: nowrap; }
+.skills-tag.ok { color: var(--p-ok); } .skills-tag.warn { color: var(--p-warn); } .skills-tag.info { color: var(--p-info); } .skills-tag.bad { color: var(--p-danger); }
+.skills-plain { font-weight: 400; }
+.skills-picking { min-height: 32px; }
+.skills-said { display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; }
+.skills-over { margin-bottom: 8px; }
+
+.skills-box { flex: none; width: 16px; height: 16px; margin-top: 3px; border-radius: 4px; border: 1.5px solid var(--p-mfg); display: inline-flex; align-items: center; justify-content: center; }
+.skills-box.on { background: var(--p-pri); border-color: var(--p-pri); color: var(--p-prifg); }
+.skills-box .ic { width: 12px; height: 12px; stroke-width: 3; }
+/* what can be done with those that are chosen stays at the end of what is seen, whatever of the list goes by */
+.skills-pickbar { position: sticky; bottom: -14px; z-index: 3; margin: 12px -12px -14px; padding: 8px 12px 10px; border-top: 1px solid var(--p-bd); background: var(--p-bg); }
+
+/* a button with its ▾ */
+.skills-split { display: inline-flex; gap: 1px; flex: none; }
+.skills-split .btn:first-child { border-radius: 7px 0 0 7px; }
+.skills-split .btn:last-child { border-radius: 0 7px 7px 0; padding: 2px 5px; }
+.skills-split .btn:last-child .ic { transform: rotate(90deg); }
+.skills-under { padding: 0 6px 10px; }
+.skills-where { border: 1px solid var(--p-bd); border-radius: 8px; background: var(--p-card); padding: 8px 10px 10px; margin-top: 6px; }
+.skills-where .tool :is(svg, img) { width: 15px; height: 15px; }
+
+.skills-files { border: 1px solid var(--p-bd); border-radius: 8px; overflow: hidden; }
+.skills-files > div + div { border-top: 1px solid var(--p-bd); }
+.skills-files .code { margin: 0; border-radius: 0; }
+.skills-file { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: transparent; padding: 6px 10px; text-align: left; }
+.skills-file:hover { background: var(--p-muted); }
+.skills-file .tri { flex: none; width: 10px; }
+.skills-diff { margin-top: 4px; }
+.skills-diff .plus { color: var(--p-ok); } .skills-diff .minus { color: var(--p-danger); }
+.skills-tall { max-height: none; }
+textarea.skills-tall { min-height: 240px; }
+
+.skills-quote { border-left: 3px solid var(--p-bd); padding: 2px 0 2px 10px; margin: 4px 6px; color: var(--p-mfg); overflow-wrap: anywhere; }
+.skills-checkline { display: flex; align-items: center; gap: 8px; padding: 5px 0; min-width: 0; }
+.skills-checkline.start { align-items: flex-start; }
+.skills-checkline .cut { min-width: 40px; }
+.skills-doubt { border-top: 1px solid var(--p-bd); padding: 7px 0; }
+.skills-part { margin-top: 12px; }

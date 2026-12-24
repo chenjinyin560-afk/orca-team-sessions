@@ -1,0 +1,103 @@
+/**
+ * 开一张缺陷单, and signing in, in the panel: this person reads all that goes out in their name, and agrees to a login themselves.
+ * Against: Gemini 2 and 3 of the reviews of 飞书项目 (one defect of one thing, and what is said of one that somebody cannot see), Gemini 9 (what
+ * looks like a password), Gemini 10 (nobody knows whether it is there), and the login in two steps.
+ */
+import { afterEach, assert, test } from 'orca/testing'
+import type { Draft } from '../../../feishu/project/protocol'
+import { NOON, fail, held, type Page } from '../../test/kit'
+import { all, beside, field, HERE, isNow, LI, openFeishu, openIteration, painted, signedIn, TWO, WANG } from './testing'
+
+const DRAFT: Draft = {
+  space: HERE.space, title: '', note: '', iteration: HERE.iteration, iterations: [{ id: HERE.iteration, name: '第一个迭代' }], severity: 'c', severities: [{ id: 'a', name: '致命' }, { id: 'c', name: '一般' }],
+  fixer: null, people: [LI, WANG], asks: [{ key: 'env', name: '环境', isRole: false, isNeeded: true, kind: 'text' }], made: null, me: LI
+}
+const MADE = { space: HERE.space, number: TWO, about: '', title: '导出的表格是空的', link: '', state: '待处理', stage: 'open', waits: [WANG], by: { id: 'ann', name: '安' }, at: NOON }
+
+let page: Page
+afterEach(() => {
+  assert.deepEqual(page.errors, [])
+  page.close()
+})
+async function onNew(special = {}): Promise<void> {
+  page = await openFeishu({ 'feishu.project.draft': DRAFT, 'feishu.project.create': MADE, ...special })
+  await openIteration(page)
+  await page.click('新建')
+  await painted(page)
+}
+const isOff = () => (page.find('.feishu-new .btn.pri') as HTMLButtonElement).disabled
+
+test('what is still missing is said, nothing goes out before, and the defect is open once it was made', async () => {
+  await onNew()
+  await page.type('标题', '导出的表格是空的')
+  assert.ok(isOff() && page.shows('还差：谁来修'))
+  await page.choose('谁来修', WANG.key)
+  assert.ok(isOff() && page.shows('还差：环境'))
+  await page.type('环境', '测试环境')
+  assert.ok(page.shows('以你的名义开到飞书，会通知 小王'))
+  await page.click('开单')
+  assert.deepEqual(all(page, 'create'), [{
+    space: HERE.space, title: '导出的表格是空的', note: '', iteration: HERE.iteration, severity: 'c', fixer: WANG, asIs: false, filled: [{ key: 'env', isRole: false, kind: 'text', value: '测试环境' }]
+  }])
+  assert.ok(!page.find('.feishu-new') && beside(page).includes('导出的表格是空的'))
+})
+
+test('nobody knows whether it is there, or something in it looks like a password: all that was written stays, and this person says what is next', async () => {
+  await onNew({ 'feishu.project.create': fail('unsure', '飞书没有回话') })
+  await page.type('标题', '导出的表格是空的')
+  await page.type('备注', '口令是 made-up-1')
+  await page.choose('谁来修', LI.key)
+  await page.type('环境', '测试环境')
+  await page.click('开单')
+  assert.ok(page.shows('不知道开了没有。') && !page.shows('没有开成。') && field(page, '备注')!.value === '口令是 made-up-1')
+  page.answers['feishu.project.create'] = ({ asIs }: { asIs: boolean }) => (asIs ? MADE : fail('password', '里面像是有密码'))
+  await page.click('开单')
+  assert.ok(page.shows('没有开成。'))
+  await page.click('不是密码，照原样开')
+  assert.deepEqual(all(page, 'create').map(({ asIs }) => asIs), [false, false, true])
+})
+
+test('there is one of the same thing already: that one is shown, and no other is made', async () => {
+  await onNew({ 'feishu.project.draft': { ...DRAFT, made: MADE } })
+  assert.ok(!page.find('.feishu-new') && beside(page).includes('导出的表格是空的'))
+  assert.equal(all(page, 'create').length, 0)
+})
+
+// ----- signing in -----
+
+const ASKED = { is: 'asked', address: 'https://project.feishu.cn/device?code=ABCD-EFGH', code: 'ABCD-EFGH', until: NOON + 600_000 } as const
+
+test('somebody agrees in Feishu, by the square, in the browser, or not at all; the page goes on by itself once they have', async () => {
+  page = await openFeishu({ 'feishu.project.account': { is: 'out' }, 'feishu.project.signIn': ASKED, 'feishu.project.stopSignIn': { is: 'out' } })
+  await page.click('登录飞书')
+  assert.ok(page.root.querySelector('[aria-label="用飞书扫的二维码"]') && page.shows('ABCD-EFGH') && page.shows('正在等待扫码'))
+  await page.click('在浏览器中打开')
+  assert.deepEqual(page.links, [ASKED.address])
+  await page.click('取消')
+  assert.ok(page.find('登录飞书') && all(page, 'stopSignIn').length === 1)
+  await page.click('登录飞书')
+  await isNow(page, signedIn())
+  assert.ok(page.shows('第一个迭代') && !page.shows('正在等待扫码'))
+})
+
+test('an address that is no longer good says so, and another one is a press away', async () => {
+  page = await openFeishu({ 'feishu.project.account': { is: 'out' }, 'feishu.project.signIn': { ...ASKED, until: NOON - 1 } })
+  await page.click('登录飞书')
+  assert.ok(page.shows('过期了'))
+  page.answers['feishu.project.signIn'] = ASKED
+  await page.click('换一个')
+  assert.ok(page.shows('正在等待扫码') && all(page, 'signIn').length === 2)
+})
+
+test('Feishu cannot be reached: what was read stays on screen and nothing can be changed, and the login is not taken for over', async () => {
+  page = await openFeishu()
+  await openIteration(page)
+  const trying = held<unknown>()
+  await isNow(page, { is: 'unreachable', failure: fail('no_feishu', '连不上飞书项目') })
+  assert.ok(page.shows('第三方登录报错') && page.shows('现在改不了') && !page.find('登录飞书'))
+  page.answers['feishu.project.account'] = () => trying.answer
+  await page.click('重试')
+  trying.release(signedIn())
+  await page.tick(0)
+  assert.ok(!page.shows('现在改不了'))
+})
