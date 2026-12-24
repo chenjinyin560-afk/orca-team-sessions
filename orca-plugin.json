@@ -1,0 +1,35 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "team-sessions",
+  "name": "团队会话",
+  "version": "0.2.0-beta.3",
+  "author": { "name": "chenjinyin560-afk", "url": "https://github.com/chenjinyin560-afk" },
+  "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+  "homepage": "https://github.com/chenjinyin560-afk/orca-team-sessions#readme",
+  "icon": "assets/icon.png",
+  "description": "把团队里各种 AI 工具的会话（Claude、Codex、Gemini、Cursor 等）集中到一处：同事可以实时看你共享的会话，往里发消息一起操作，或者复制一份，在自己的电脑上用自己的账号和 AI 工具接着做。为此插件会读这些工具在你这台电脑上的会话文件，和它们记着的账号、密钥、项目里的 .env（只用来在上传前把这些去掉）；对话只有你共享的，和管理员指定仓库里的 Claude 会话，才会存到团队服务器。用“飞书 → 迭代”看缺陷、改缺陷时，插件会运行飞书项目官方的命令行工具 meegle；这台电脑上没有的，点“登录飞书”以后才下载：从 npm 官方仓库或它的国内镜像取一个固定版本（@lark-project/meegle，约 30 MB），跟写在插件里的校验值对上了才用，只放在你的 .orca-team-sessions 文件夹里。",
+  "engines": { "orca": ">=1.4.291" },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "capabilities": [
+    { "kind": "workspace:read" },
+    { "kind": "workspace:write" },
+    { "kind": "history:read" },
+    { "kind": "agent:read" },
+    { "kind": "agent:launch" },
+    { "kind": "terminal:send" },
+    { "kind": "notifications:show" },
+    { "kind": "storage:own" },
+    { "kind": "secrets:own" }
+  ],
+  "contributes": {
+    "panels": [
+      { "id": "sessions", "title": "团队会话", "icon": { "path": "M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2zM18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1" }, "entry": "src/view/index.html", "ui": "html", "whenHidden": "keep" }
+    ],
+    "events": [{ "on": "agent.status.changed" }],
+    "commands": [{ "id": "show", "title": "打开团队会话" }],
+    "statusBarItems": [{ "id": "team", "text": "团队会话", "icon": "agent", "tooltip": "还没有加入团队", "command": "show" }]
+  }
+}

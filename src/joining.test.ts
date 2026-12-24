@@ -1,0 +1,318 @@
+/** Joining a team and leaving it: the worker as Orca runs it, against a real team server. */
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterEach, assert, beforeEach, hostError, mockHost, test, type MockHost } from 'orca/testing'
+import { type ServerError, ServerLink } from '../host/link.mjs'
+import { createApp } from '../server/app.mjs'
+import { Store } from '../server/store.mjs'
+import { startProxy } from '../test/stand-ins.mjs'
+import * as main from './worker'
+import { mountPlain, type PlainWorker } from './worker/testing'
+
+let root: string
+let store: Store
+let app: ReturnType<typeof createApp>
+/** Between this Orca and the team server. */
+let proxy: Awaited<ReturnType<typeof startProxy>>
+let server: string
+let host: MockHost
+let worker: PlainWorker
+
+beforeEach(async () => {
+  root = mkdtempSync(path.join(tmpdir(), 'team-sessions-joining-'))
+  mkdirSync(path.join(root, '.claude', 'projects'), { recursive: true })
+  // The worker must not touch this person's own files.
+  process.env.HOME = process.env.USERPROFILE = root
+  delete process.env.CLAUDE_CONFIG_DIR
+  store = new Store(':memory:')
+  app = createApp({ store, setupCode: 'setup' })
+  await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', resolve))
+  server = `http://127.0.0.1:${(app.server.address() as { port: number }).port}`
+  proxy = await startProxy(server)
+  host = mockHost({ results: { 'secrets.protection': { status: 'unavailable' }, 'workspace.list': { truncated: false, workspaces: [] } } })
+  worker = await mountPlain(main, { host })
+})
+
+afterEach(async () => {
+  await worker.deactivate()
+  proxy.end()
+  await app.stop()
+  rmSync(root, { recursive: true, force: true })
+})
+
+const status = () => worker.request('team.status')
+const join = (code = 'setup', address = proxy.server) => worker.request('team.join', { server: address, name: '安', code })
+const isOnline = () => until(async () => (await status()).online)
+/** What someone hears whose request does not work out; nothing if it does. */
+const refusalOf = (work: Promise<unknown>) => work.then(() => '', (error: Error) => error.message)
+const kept = () => ({ secrets: Object.keys(host.data().secrets), storage: Object.keys(host.data().storage) })
+const keyStoreIs = (state: 'os-keyring' | 'unavailable') => host.respond('secrets.protection', { status: state })
+/** The login that this Orca keeps now, for asking the server itself whether it still takes it. */
+const loginAt = (address: string) => new ServerLink({ server: address, token: (JSON.parse(host.data().storage.login as string) as { token: string }).token })
+const isSignedIn = (link: ServerLink): Promise<boolean> => link.call('GET', '/api/me').then(() => true, (error: ServerError) => error.code !== 'signed_out')
+
+async function restart(): Promise<void> {
+  await worker.deactivate()
+  worker = await mountPlain(main, { host })
+}
+
+async function until<T>(check: () => Promise<T> | T): Promise<NonNullable<T>> {
+  for (const end = Date.now() + 8_000; Date.now() < end; await new Promise((resolve) => setTimeout(resolve, 50))) {
+    const found = await check()
+    if (found) return found
+  }
+  throw new Error(`Did not happen: ${check}`)
+}
+
+test('the address of the server can be typed in any usual way', async () => {
+  const [address, real] = ['https://team.example.com', globalThis.fetch]
+  const asked: string[] = []
+  globalThis.fetch = ((url: string, how: RequestInit) => {
+    asked.push(url)
+    return real(url.replace(/^.*team\.example\.com(?=\/api\/)/, server), how)
+  }) as typeof fetch
+  try {
+    for (const typed of ['team.example.com', '  team.example.com/ ', 'https://team.example.com//', 'HTTPS://team.example.com']) {
+      const code = (await status()).me ? (await worker.request('team.invite', { self: true })).code : 'setup'
+      assert.equal(await refusalOf(join(code, typed)), '', typed)
+      await isOnline()
+      assert.equal((await status()).server, address, typed)
+    }
+    assert.deepEqual(asked.filter((url) => !url.startsWith(`${address}/api/`)), [])
+  } finally {
+    await worker.deactivate()
+    globalThis.fetch = real
+  }
+})
+
+test('the login is in the system’s key store where there is one, and nowhere else', async () => {
+  keyStoreIs('os-keyring')
+  await join()
+  assert.deepEqual(kept(), { secrets: ['login'], storage: [] })
+  await restart()
+  await isOnline()
+  assert.equal((await status()).me?.name, '安')
+  await worker.request('team.leave')
+  assert.deepEqual(kept(), { secrets: [], storage: [] })
+})
+
+test('a login from before there was a key store still counts, and leaves with its owner', async () => {
+  await join()
+  assert.deepEqual(kept(), { secrets: [], storage: ['login'] })
+  keyStoreIs('os-keyring')
+  await restart()
+  await isOnline()
+  await worker.request('team.leave')
+  assert.deepEqual(kept(), { secrets: [], storage: [] })
+})
+
+test('says so when the key store that has the login cannot be opened, and is back once it can', async () => {
+  keyStoreIs('os-keyring')
+  await join()
+  const { code } = await worker.request('team.invite', { self: true })
+  keyStoreIs('unavailable')
+  host.respond('secrets.get', () => {
+    throw hostError('action_failed', 'OS-backed encryption is unavailable')
+  })
+  await restart()
+  const { me, problem } = await until(async () => {
+    const now = await status()
+    return now.problem ? now : null
+  })
+  assert.equal(me, null)
+  assert.match(problem, /密码库.*重新打开 Orca.*重新登录码/)
+
+  host.respond('secrets.get', ({ key }: { key: string }) => ({ value: host.data().secrets[key] ?? null }))
+  keyStoreIs('os-keyring')
+  await restart()
+  await isOnline()
+  assert.deepEqual([(await status()).me?.name, (await status()).problem], ['安', ''])
+
+  keyStoreIs('unavailable')
+  await join(code)
+  assert.deepEqual(kept(), { secrets: [], storage: ['login'] }, 'the newest login is the only one')
+})
+
+test('says that one may have joined when the answer was lost on the way', async () => {
+  proxy.treat = (url: string) => (url === '/api/join' ? 'lose' : null)
+  assert.match(await refusalOf(join()), /^连不上服务器 .*也可能已经加入了.*如果说这个码不能用.*“重新登录码”/)
+  assert.equal(store.listUsers().length, 1)
+  assert.equal((await status()).me, null)
+  proxy.treat = () => null
+  assert.match(await refusalOf(join()), /^这个码不能用/)
+})
+
+test('whom the server let in has joined, also when the connection breaks right after that', async () => {
+  let failures = 0
+  proxy.treat = (url: string) => (url === '/api/me' && failures++ === 0 ? 502 : null)
+  assert.equal(await refusalOf(join()), '')
+  assert.equal((await status()).me?.name, '安')
+  await isOnline()
+
+  const { code } = await worker.request('team.invite', { self: true })
+  await worker.request('team.leave')
+  proxy.treat = (url: string) => (url === '/api/me' ? 502 : null)
+  assert.match(await refusalOf(join(code)), /^你已经加入了.*“重新登录码”/)
+})
+
+test('who leaves while the server is away is signed out there as soon as it is back', async () => {
+  const link = new ServerLink({ server, token: '' })
+  await join()
+  await isOnline()
+  const { code } = await worker.request('team.invite', { self: false })
+  const bob = new ServerLink({ server, token: (await link.call('POST', '/api/join', { name: '博', code })).token })
+  const hostId = await until(async () => (await worker.request('computers.list'))[0].hostId)
+  /** 博 connects from the same system account. */
+  const connect = () => refusalOf(bob.call('POST', '/api/hosts', { name: 'desk', place: 'local', alsoHere: [hostId] }))
+  proxy.treat = () => 502
+  const { me, problem } = await worker.request('team.leave')
+  assert.equal(me, null)
+  assert.match(problem, /已经退出.*服务器.*连上以后/)
+  assert.match(await connect(), /正由 安 使用/)
+
+  await restart()
+  assert.match(await connect(), /正由 安 使用/, 'nor does it matter that Orca is opened again meanwhile')
+  proxy.treat = () => null
+  await until(async () => (await connect()) === '')
+  await until(() => kept().storage.length === 0) // this Orca hears a moment later than the server that it worked
+  assert.deepEqual([kept(), (await status()).problem], [{ secrets: [], storage: [] }, ''])
+})
+
+test('nor does it count as signed out there when something in front of the server answers, such as a proxy that says 404 while it is away', async () => {
+  await join()
+  await isOnline()
+  const login = loginAt(server)
+  proxy.treat = () => 404
+  assert.match((await worker.request('team.leave')).problem, /已经退出.*连上以后/)
+  assert.equal(await isSignedIn(login), true)
+  proxy.treat = () => null
+  await until(async () => !(await isSignedIn(login)))
+  await until(async () => kept().storage.length === 0 && (await status()).problem === '')
+})
+
+test('nor does one who left stay signed in there because something in front of the server refused for a while: it is tried again until the server itself has said so', async () => {
+  let code = 'setup'
+  for (const refusal of [401, 403, 429]) {
+    await join(code)
+    await isOnline()
+    code = (await worker.request('team.invite', { self: true })).code
+    const login = loginAt(server)
+    let refused = 0
+    proxy.treat = (url: string) => (url === '/api/logout' && ++refused ? refusal : null)
+    assert.match((await worker.request('team.leave')).problem, /已经退出.*连上以后/)
+    await until(() => refused > 1) // once when it was pressed, and once after that
+    assert.equal(await isSignedIn(login), true)
+    proxy.treat = () => null
+    assert.equal(await until(async () => !(await isSignedIn(login))).catch(() => false), true, `after ${refusal}`)
+    await until(async () => kept().storage.length === 0 && (await status()).problem === '')
+  }
+})
+
+test('who has joined again before the answer to a second press on leaving comes stays in the team', async () => {
+  await join()
+  await isOnline()
+  const { code } = await worker.request('team.invite', { self: true })
+  let asked = 0
+  let answer = () => {}
+  const late = new Promise<null>((resolve) => {
+    answer = () => resolve(null)
+  })
+  proxy.treat = (url: string) => (url === '/api/logout' && ++asked === 2 ? late : null)
+  const both = [worker.request('team.leave'), worker.request('team.leave')]
+  await Promise.race(both)
+  await join(code)
+  answer()
+  await Promise.all(both)
+  assert.deepEqual([(await status()).me?.name, kept().storage], ['安', ['login']])
+})
+
+test('who leaves two teams while their servers are away is signed out of both once they are back', async () => {
+  // A second team, on a server of its own.
+  const other = createApp({ store: new Store(':memory:'), setupCode: 'setup' })
+  await new Promise<void>((resolve) => other.server.listen(0, '127.0.0.1', resolve))
+  const otherServer = `http://127.0.0.1:${(other.server.address() as { port: number }).port}`
+  const otherProxy = await startProxy(otherServer)
+  try {
+    await join()
+    await isOnline()
+    const first = loginAt(server)
+    proxy.treat = () => 502
+    await worker.request('team.leave')
+    await join('setup', otherProxy.server)
+    await isOnline()
+    const second = loginAt(otherServer)
+    otherProxy.treat = () => 502
+    await worker.request('team.leave')
+    assert.deepEqual([await isSignedIn(first), await isSignedIn(second)], [true, true], 'neither server has heard of it yet')
+
+    await restart() // Orca is closed and opened again before either server is back
+    proxy.treat = otherProxy.treat = () => null
+    await until(async () => !(await isSignedIn(second)))
+    const hasFirstEnded = await until(async () => !(await isSignedIn(first))).then(() => true, () => false)
+    assert.equal(hasFirstEnded, true, 'the server of the team that was left first still takes that login')
+  } finally {
+    await worker.deactivate()
+    otherProxy.end()
+    await other.stop()
+  }
+})
+
+test('the status bar and the panel hear when the server goes away, and when it is back', async () => {
+  const shown = () => {
+    const { tone, tooltip } = host.callsOf('statusBar.update').at(-1) as { tone: string; tooltip: string }
+    return [tone, tooltip]
+  }
+  const posted = () => worker.posts.map(({ payload }) => payload)
+  await join()
+  await isOnline()
+  assert.deepEqual(shown(), ['neutral', `已连接 ${proxy.server}`])
+
+  proxy.treat = () => 502
+  app.server.closeAllConnections()
+  await until(async () => !(await status()).online)
+  assert.deepEqual(shown(), ['warning', `连不上 ${proxy.server}，正在重试`])
+  await new Promise((resolve) => setTimeout(resolve, 400)) // changes are passed on together
+  const before = posted().length
+  proxy.treat = () => null
+  await isOnline()
+  assert.deepEqual(shown(), ['neutral', `已连接 ${proxy.server}`])
+  await until(() => {
+    const since = JSON.stringify(posted().slice(before))
+    return since.includes('"status"') && since.includes('{"what":"sessions","mine":true}')
+  })
+
+  await worker.request('team.leave')
+  assert.deepEqual(shown(), ['neutral', '还没有加入团队'])
+})
+
+test('an answer says what kind of trouble there was, besides the words for it', async () => {
+  const kindOf = async (answer: Promise<{ ok: boolean; kind?: string }>) => {
+    const { ok, kind } = await answer
+    return ok ? 'ok' : kind
+  }
+  assert.deepEqual(await worker.answer('team.people'), { ok: false, kind: 'not_joined', text: '还没有加入团队' })
+  assert.deepEqual(await worker.answer('team.join', { server: proxy.server, name: '安', code: 'wrong' }), { ok: false, kind: 'refused', text: '这个码不能用：可能没有粘贴完整，或者已经用过、过期、作废了（每移除一位同事，没用掉的码都会作废）。请发码给你的管理员再生成一个' })
+  proxy.treat = (url: string) => (url === '/api/join' ? 'lose' : null)
+  assert.equal(await kindOf(worker.answer('team.join', { server: proxy.server, name: '安', code: 'setup' })), 'unsure')
+  assert.equal(store.listUsers().length, 1, 'and the server did let them in')
+})
+
+test('what could not be read says that the server was not reached; of a change, nobody knows then whether it was made', async () => {
+  const kindOf = async (answer: Promise<{ ok: boolean; kind?: string }>) => {
+    const { ok, kind } = await answer
+    return ok ? 'ok' : kind
+  }
+  await join()
+  await isOnline()
+  const rules = { repositories: [], visibility: 'private' as const, keepDays: 0 }
+  assert.deepEqual([await kindOf(worker.answer('team.people')), await kindOf(worker.answer('team.setRules', rules))], ['ok', 'ok'])
+  for (const away of [502, 'lose'] as const) {
+    proxy.treat = () => away
+    assert.deepEqual([await kindOf(worker.answer('team.people')), await kindOf(worker.answer('team.setRules', rules))], ['unreachable', 'unsure'], String(away))
+  }
+  proxy.treat = (url: string) => (url === '/api/rules' ? 500 : null)
+  assert.equal(await kindOf(worker.answer('team.rules')), 'failed', 'the server heard and failed')
+  proxy.treat = () => null
+  assert.deepEqual(await worker.answer('team.removeMember', { userId: 'nobody', successorId: 'nobody' }).then(({ ok, ...failure }) => failure), { kind: 'refused', text: '要选一位还在团队里的同事' })
+})
