@@ -1,0 +1,172 @@
+/** How long the worker keeps what it did and what came of it, in what Orca stores for the plugin. */
+import { assert, mockHost, test } from 'orca/testing'
+import type { OrcaWorkerApi } from 'orca/worker'
+import type { Delivery, Failure, Job, Work } from '../protocol'
+import * as main from '../worker'
+import { Jobs, type Doers } from './jobs'
+import { mountPlain, storageLikeOrcas } from './testing'
+
+const DAY = 24 * 3_600_000
+const NOT_SENT: Delivery = { outcome: 'not_sent', why: '那台电脑现在没有连上' }
+
+const say = (text: string, messageId = `m ${text}`): Work => ({ kind: 'say', title: '修登录', id: 's1', text, messageId })
+/** A message that did not arrive, this long ago. */
+const undelivered = (text: string, ago: number): Job => ({
+  id: `j ${text}`, about: `s1 m ${text}`, work: say(text), startedAt: Date.now() - ago - 1, endedAt: Date.now() - ago, state: 'failed', result: NOT_SENT, failure: { ok: false, kind: 'refused', text: NOT_SENT.why }
+})
+const connected = (place: string, ago: number): Job => ({ id: `j ${place}`, about: place, work: { kind: 'connect', title: place, place }, startedAt: Date.now() - ago - 1, endedAt: Date.now() - ago, state: 'done', result: null })
+const wordsOf = ({ work }: Job) => (work.kind === 'say' ? work.text : work.title)
+
+/** A worker's jobs on this storage, whose messages end as `how` says, and never without it. */
+async function jobsOn(orca: OrcaWorkerApi, how?: Delivery): Promise<Jobs> {
+  const doers = { say: () => (how ? Promise.resolve(how) : new Promise(() => {})), connect: async () => null } as unknown as Doers
+  const jobs = new Jobs(orca, doers, () => {})
+  await jobs.ready
+  return jobs
+}
+const ended = async (jobs: Jobs) => {
+  while (jobs.list().some(({ state }) => state === 'running')) await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
+test('a message that did not arrive two days ago is there when Orca is opened again, with its words and its id, until its author takes it back; what else ended then is not told of any more', async () => {
+  const old = [undelivered('周五说的', 2 * DAY), connected('ssh:old', 2 * DAY), connected('ssh:new', 1_000)]
+  const host = mockHost({ results: { 'secrets.protection': { status: 'unavailable' } }, storage: Object.fromEntries(old.map((job) => [`job ${job.id}`, job as never])) })
+  let worker = await mountPlain(main, { host })
+  try {
+    assert.deepEqual((await worker.request('jobs.list')).map((job) => [wordsOf(job), job.about]), [['周五说的', 's1 m 周五说的'], ['ssh:new', 'ssh:new']])
+    await worker.request('jobs.dismiss', { id: old[0].id })
+    await worker.deactivate()
+    worker = await mountPlain(main, { host })
+    assert.deepEqual((await worker.request('jobs.list')).map((job) => [wordsOf(job), job.read]), [['周五说的', true], ['ssh:new', undefined]], 'nor does it go when it was read')
+    await worker.request('jobs.dismiss', { id: old[0].id, takenBack: true })
+    assert.deepEqual((await worker.request('jobs.list')).map(wordsOf), ['ssh:new'])
+    await new Promise((resolve) => setTimeout(resolve, 20)) // until that is written down
+  } finally {
+    await worker.deactivate()
+  }
+  assert.deepEqual(Object.keys(host.data().storage).filter((key) => key.startsWith('job')), ['job j ssh:new'], 'other parts of the plugin have notes of their own there')
+})
+
+test('messages that did not arrive stay however many there are; of all else only the last thirty', async () => {
+  const { orca } = storageLikeOrcas()
+  const jobs = await jobsOn(orca, NOT_SENT)
+  for (let nth = 1; nth <= 40; nth++) {
+    jobs.begin({ kind: 'connect', title: `电脑 ${nth}`, place: `ssh:${nth}` })
+    jobs.begin(say(`第 ${nth} 句`))
+    await ended(jobs)
+  }
+  const kinds = (all: Job[]) => [all.filter(({ work }) => work.kind === 'say').length, all.filter(({ work }) => work.kind === 'connect').length]
+  assert.deepEqual([kinds(jobs.list()), wordsOf(jobs.list()[0])], [[40, 30], '第 1 句'])
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.deepEqual(kinds((await jobsOn(orca)).list()), [40, 30], 'and in the next worker')
+})
+
+test('long messages do not keep each other from being written down: together they are more than Orca takes as one value', async () => {
+  const { orca } = storageLikeOrcas()
+  const jobs = await jobsOn(orca, NOT_SENT)
+  for (let nth = 0; nth < 12; nth++) jobs.begin(say(`${nth}${'长'.repeat(9_999)}`, `m${nth}`))
+  await ended(jobs)
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  assert.equal((await jobsOn(orca)).list().length, 12)
+})
+
+test('the same words are another message under another id, also while the first is on its way; under the same id it is the same one, which is not sent again once it has arrived', async () => {
+  const { orca } = storageLikeOrcas()
+  let jobs = await jobsOn(orca)
+  const [first, second] = [jobs.begin(say('继续', 'm1')), jobs.begin(say('继续', 'm2'))]
+  assert.deepEqual([first.id === second.id, jobs.list().map(({ about }) => about)], [false, ['s1 m1', 's1 m2']])
+  assert.equal(jobs.begin(say('继续', 'm1')).id, first.id, 'asked for again while it is on its way')
+
+  // The worker is started anew while both are on their way.
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  jobs = await jobsOn(orca, { outcome: 'sent', why: '' })
+  assert.deepEqual(jobs.list().map(({ about, state, failure }) => [about, state, failure?.kind]), [['s1 m1', 'failed', 'unsure'], ['s1 m2', 'failed', 'unsure']])
+  const again = jobs.begin(say('继续', 'm1'))
+  await ended(jobs)
+  assert.deepEqual(jobs.list().map(({ about, state }) => [about, state]), [['s1 m2', 'failed'], ['s1 m1', 'done']])
+  assert.equal(jobs.begin(say('继续', 'm1')).id, again.id, 'whoever did not hear that it arrived hears it now')
+})
+
+test('what Orca did not write down is written with the next change, and an earlier try goes only once the new one is there', async () => {
+  const { state, orca } = storageLikeOrcas()
+  let jobs = await jobsOn(orca, NOT_SENT)
+  jobs.begin(say('在吗'))
+  await ended(jobs)
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  state.isFull = true
+  jobs.begin(say('在吗'))
+  await ended(jobs)
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  assert.deepEqual((await jobsOn(orca)).list().map(wordsOf), ['在吗'], 'its words are still there from the first try')
+  state.isFull = false
+  jobs.begin(say('还在吗'))
+  await ended(jobs)
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  jobs = await jobsOn(orca)
+  assert.deepEqual([jobs.list().map(wordsOf), state.kept.size], [['在吗', '还在吗'], 2])
+})
+
+test('where Orca was closed between a new try and the end of the note of the old one, there is one message', async () => {
+  const { state, orca } = storageLikeOrcas()
+  const old = undelivered('在吗', 60_000)
+  for (const job of [old, { ...old, id: 'j new', startedAt: Date.now(), state: 'running' }]) state.kept.set(`job ${job.id}`, JSON.stringify(job))
+  const jobs = await jobsOn(orca)
+  assert.deepEqual([jobs.list().map(({ id }) => id), [...state.kept.keys()]], [['j new'], ['job j new']])
+})
+
+test('what the plugin of before kept in one value is taken over once', async () => {
+  const { state, orca } = storageLikeOrcas()
+  state.kept.set('jobs', JSON.stringify([undelivered('在吗', 2 * DAY), connected('ssh:box', 1_000)]))
+  assert.deepEqual((await jobsOn(orca)).list().map(wordsOf), ['在吗', 'ssh:box'])
+  assert.deepEqual([...state.kept.keys()], ['job j 在吗', 'job j ssh:box'])
+})
+
+type Said = Extract<Work, { kind: 'say' }>
+const TAKEN_OUT: Failure = { ok: false, kind: 'refused', text: '它在排队时，小李 把它删掉了，所以没有送进去' }
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
+
+// Guards 766b64ec: under its old name, the computer that had it would take it for the same message and leave it out.
+test('a message that came back from a queue is there once, however often that is told, with its words and a new name; one of which nobody knows keeps its name', async () => {
+  const { orca } = storageLikeOrcas()
+  const jobs = await jobsOn(orca)
+  for (let times = 0; times < 3; times++) assert.equal(await jobs.cameBack(say('一') as Said, TAKEN_OUT, 'card-1'), true)
+  await jobs.cameBack(say('二') as Said, { ...TAKEN_OUT, kind: 'unsure', text: '不确定送到没有' }, 'card-2')
+  const [one, two, ...more] = jobs.list()
+  assert.deepEqual([wordsOf(one!), one!.state, one!.failure?.text, more], ['一', 'failed', TAKEN_OUT.text, []])
+  assert.notEqual((one!.work as Said).messageId, 'm 一')
+  assert.equal((two!.work as Said).messageId, 'm 二', 'sent once more under it, it does not get in twice')
+  assert.deepEqual((await jobsOn(orca)).list().map(wordsOf), ['一', '二'], 'also in the next Orca')
+})
+
+// Guards 766b64ec: it was told as kept when it was not.
+test('Orca does not write down what came back: whoever brought it hears that, its author reads it, and with room again it stays', async () => {
+  const { state, orca } = storageLikeOrcas()
+  const jobs = await jobsOn(orca)
+  state.isFull = true
+  assert.equal(await jobs.cameBack(say('一') as Said, TAKEN_OUT, 'card-1'), false)
+  await settle()
+  assert.match(jobs.list()[0]!.failure!.text, /没能在这台电脑上记下来，关掉 Orca 以前先把它重发，或者复制走$/)
+  state.isFull = false
+  assert.equal(await jobs.cameBack(say('一') as Said, TAKEN_OUT, 'card-1'), true)
+  assert.deepEqual([jobs.list().length, (await jobsOn(orca)).list().map(wordsOf)], [1, ['一']])
+})
+
+// Guards 445797ad: after a restart, nothing said any more that this one had come back already.
+test('what came back is sent once more after Orca was opened again, before the server is asked what became of it: it does not come back a second time', async () => {
+  const { orca } = storageLikeOrcas()
+  await (await jobsOn(orca)).cameBack(say('一') as Said, TAKEN_OUT, 'card-1')
+  await settle()
+  const jobs = await jobsOn(orca, { outcome: 'sent', why: '' })
+  jobs.begin(jobs.list()[0]!.work)
+  await ended(jobs)
+  assert.equal(await jobs.cameBack(say('一') as Said, TAKEN_OUT, 'card-1'), true, 'the note that it waited can go')
+  assert.deepEqual(jobs.list().map(({ state }) => state), ['done'])
+})
+
+test('its author does not want to send what came back: told of it once more, it stays away', async () => {
+  const { orca } = storageLikeOrcas()
+  const jobs = await jobsOn(orca)
+  await jobs.cameBack(say('一') as Said, TAKEN_OUT, 'card-1')
+  jobs.dismiss(jobs.list()[0]!.id, true)
+  assert.deepEqual([await jobs.cameBack(say('一') as Said, TAKEN_OUT, 'card-1'), jobs.list()], [true, []])
+})
