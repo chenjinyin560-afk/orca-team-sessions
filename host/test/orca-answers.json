@@ -1,0 +1,640 @@
+{
+ "from": "Orca 1.4.320",
+ "status": {
+  "code": 0,
+  "answer": {
+   "id": "local-status",
+   "ok": true,
+   "result": {
+    "target": {
+     "kind": "local"
+    },
+    "app": {
+     "running": true,
+     "pid": 34984,
+     "desktopWindowStatus": "available"
+    },
+    "runtime": {
+     "state": "ready",
+     "reachable": true,
+     "connectionState": "connected",
+     "runtimeId": "ec0b9e59-af52-4e4b-8f8f-4fe36fb72a7d",
+     "appVersion": "1.4.320",
+     "remoteUpdateSupport": {
+      "installMode": "interactive",
+      "automatic": true,
+      "reason": "available"
+     },
+     "capabilities": [
+      "emulator.opening-preferences.v1",
+      "emulator.shutdown-active-device.v1",
+      "emulator.shared-workspace-stream.v1"
+     ]
+    },
+    "graph": {
+     "state": "ready"
+    }
+   },
+   "_meta": {
+    "runtimeId": "ec0b9e59-af52-4e4b-8f8f-4fe36fb72a7d"
+   }
+  }
+ },
+ "plugin list": {
+  "code": 0,
+  "answer": {
+   "ok": true,
+   "result": {
+    "plugins": [
+     {
+      "pluginKey": "stablyai.orca-github-vscode-theme",
+      "consentFingerprint": "sha256-T1PNoYwrqgwDVLtfmj7L5e0Sq02OEbqHPC8RFhICuUU=",
+      "name": "GitHub Themes for Orca",
+      "version": "1.0.0",
+      "publisher": "stablyai",
+      "description": "GitHub's own VS Code themes: Light Default, Dark Default, Dark Dimmed and the high-contrast variants.",
+      "execution": "data",
+      "types": [
+       "app-theme",
+       "terminal-theme"
+      ],
+      "license": "MIT",
+      "repository": "https://github.com/stablyai/orca-plugins/tree/main/plugins/github-vscode-theme",
+      "status": "idle",
+      "needsReconsent": false,
+      "isDev": false,
+      "official": true,
+      "bundled": true,
+      "capabilities": [],
+      "panels": [],
+      "customEditors": [],
+      "newFiles": [],
+      "fonts": [],
+      "commands": [],
+      "statusBarItems": [],
+      "hooks": [],
+      "hasWorker": false,
+      "mcpServers": [],
+      "vmRecipes": [],
+      "restarts": 0,
+      "source": {
+       "kind": "bundled",
+       "reference": "bundled:stablyai.orca-github-vscode-theme",
+       "resolvedCommit": null,
+       "contentHash": "7e17af8557dd0163ee0bc74aca3a6eb227f00bdd4b2ca04a68d78d891a24afb3"
+      }
+     },
+     {
+      "pluginKey": "local.team-sessions",
+      "consentFingerprint": "sha256-PeSXBuxHlCIyAmAUwvje5rw5UUFst0qh3Sqlo7/co9k=",
+      "name": "团队会话",
+      "version": "0.2.0",
+      "publisher": "local",
+      "description": "把团队里各种 AI 工具的会话（Clau…",
+      "execution": "trusted-worker",
+      "types": [
+       "instructions",
+       "panel",
+       "worker"
+      ],
+      "images": {
+       "icon": {
+        "url": "orca-plugin-image://installed/local.team-sessions/dev/icon",
+        "alt": "团队会话"
+       }
+      },
+      "homepage": "https://github.com/chenjinyin560-afk/orca-team-sessions#readme",
+      "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+      "status": "running",
+      "needsReconsent": false,
+      "isDev": true,
+      "devChangeCount": 0,
+      "official": false,
+      "bundled": false,
+      "capabilities": [
+       {
+        "kind": "workspace:read",
+        "description": "Read your projects and workspaces (names, branches, paths and agent status) and the terminals in them, and get notified when they change"
+       }
+      ],
+      "panels": [
+       {
+        "id": "sessions",
+        "title": "团队会话",
+        "iconPath": {
+         "path": "M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2zM18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1",
+         "viewBox": "0 0 24 24",
+         "mode": "stroke"
+        },
+        "tabKey": "plugin:local.team-sessions/sessions",
+        "retainWhenHidden": true
+       }
+      ],
+      "customEditors": [],
+      "newFiles": [],
+      "fonts": [],
+      "commands": [
+       {
+        "id": "show",
+        "title": "打开团队会话",
+        "context": "global",
+        "handler": {
+         "type": "worker"
+        },
+        "keybindings": []
+       }
+      ],
+      "statusBarItems": [
+       {
+        "id": "team",
+        "text": "团队会话",
+        "icon": "agent",
+        "tooltip": "还没有加入团队",
+        "command": "show"
+       }
+      ],
+      "hooks": [],
+      "hasWorker": true,
+      "mcpServers": [],
+      "vmRecipes": [],
+      "restarts": 0
+     }
+    ]
+   }
+  }
+ },
+ "environment list, none": {
+  "code": 0,
+  "answer": {
+   "id": "local",
+   "ok": true,
+   "result": {
+    "environments": []
+   },
+   "_meta": {
+    "runtimeId": "local"
+   }
+  }
+ },
+ "environment rm, not there": {
+  "code": 1,
+  "answer": {
+   "id": "local",
+   "ok": false,
+   "error": {
+    "code": "invalid_argument",
+    "message": "Unknown environment: not-there"
+   },
+   "_meta": {
+    "runtimeId": null
+   }
+  }
+ },
+ "environment list, one": {
+  "code": 0,
+  "answer": {
+   "id": "local",
+   "ok": true,
+   "result": {
+    "environments": [
+     {
+      "id": "102dcb2b-d067-41b0-8d17-988b5c2ff8b2",
+      "name": "团队会话",
+      "createdAt": 1798136630896,
+      "updatedAt": 1798136648910,
+      "pairingRevision": 1798136630935,
+      "hostPlatform": "linux",
+      "lastUsedAt": 1798136648910,
+      "runtimeId": "a6824ff1-29de-47eb-b666-b2c746733594",
+      "endpoints": [
+       {
+        "id": "ws-102dcb2b-d067-41b0-8d17-988b5c2ff8b2",
+        "kind": "websocket",
+        "label": "WebSocket",
+        "endpoint": "ws://127.0.0.1:64085"
+       }
+      ],
+      "preferredEndpointId": "ws-102dcb2b-d067-41b0-8d17-988b5c2ff8b2"
+     }
+    ]
+   },
+   "_meta": {
+    "runtimeId": "local"
+   }
+  }
+ },
+ "environment add, nobody answers": {
+  "code": 0,
+  "answer": {
+   "id": "local",
+   "ok": true,
+   "result": {
+    "environment": {
+     "id": "880d6751-e858-432c-b8b4-dd09b4f5551b",
+     "name": "没有人的",
+     "createdAt": 1798136650449,
+     "updatedAt": 1798136650449,
+     "pairingRevision": 1798136650449,
+     "lastUsedAt": null,
+     "runtimeId": null,
+     "endpoints": [
+      {
+       "id": "ws-880d6751-e858-432c-b8b4-dd09b4f5551b",
+       "kind": "websocket",
+       "label": "WebSocket",
+       "endpoint": "ws://127.0.0.1:9"
+      }
+     ],
+     "preferredEndpointId": "ws-880d6751-e858-432c-b8b4-dd09b4f5551b"
+    }
+   },
+   "_meta": {
+    "runtimeId": "local"
+   }
+  }
+ },
+ "environment add, the name is taken": {
+  "code": 1,
+  "answer": {
+   "id": "local",
+   "ok": false,
+   "error": {
+    "code": "invalid_argument",
+    "message": "This server is already paired as \"没有人的\". Orca couldn't confirm this pairing code with that server, so the saved pairing was kept. Run `orca environment add` again once the server is reachable to update it."
+   },
+   "_meta": {
+    "runtimeId": null
+   }
+  }
+ },
+ "environment rm": {
+  "code": 0,
+  "answer": {
+   "id": "local",
+   "ok": true,
+   "result": {
+    "removed": {
+     "id": "880d6751-e858-432c-b8b4-dd09b4f5551b",
+     "name": "没有人的",
+     "createdAt": 1798136650449,
+     "updatedAt": 1798136650449,
+     "pairingRevision": 1798136650449,
+     "lastUsedAt": null,
+     "runtimeId": null,
+     "endpoints": [
+      {
+       "id": "ws-880d6751-e858-432c-b8b4-dd09b4f5551b",
+       "kind": "websocket",
+       "label": "WebSocket",
+       "endpoint": "ws://127.0.0.1:9"
+      }
+     ],
+     "preferredEndpointId": "ws-880d6751-e858-432c-b8b4-dd09b4f5551b"
+    }
+   },
+   "_meta": {
+    "runtimeId": "local"
+   }
+  }
+ },
+ "plugin list, turned off": {
+  "code": 0,
+  "answer": {
+   "ok": true,
+   "result": {
+    "plugins": [
+     {
+      "pluginKey": "stablyai.orca-github-vscode-theme",
+      "consentFingerprint": "sha256-T1PNoYwrqgwDVLtfmj7L5e0Sq02OEbqHPC8RFhICuUU=",
+      "name": "GitHub Themes for Orca",
+      "version": "1.0.0",
+      "publisher": "stablyai",
+      "description": "GitHub's own VS Code themes: Light Default, Dark Default, Dark Dimmed and the high-contrast variants.",
+      "execution": "data",
+      "types": [
+       "app-theme",
+       "terminal-theme"
+      ],
+      "license": "MIT",
+      "repository": "https://github.com/stablyai/orca-plugins/tree/main/plugins/github-vscode-theme",
+      "status": "idle",
+      "needsReconsent": false,
+      "isDev": false,
+      "official": true,
+      "bundled": true,
+      "capabilities": [],
+      "panels": [],
+      "customEditors": [],
+      "newFiles": [],
+      "fonts": [],
+      "commands": [],
+      "statusBarItems": [],
+      "hooks": [],
+      "hasWorker": false,
+      "mcpServers": [],
+      "vmRecipes": [],
+      "restarts": 0,
+      "source": {
+       "kind": "bundled",
+       "reference": "bundled:stablyai.orca-github-vscode-theme",
+       "resolvedCommit": null,
+       "contentHash": "7e17af8557dd0163ee0bc74aca3a6eb227f00bdd4b2ca04a68d78d891a24afb3"
+      }
+     },
+     {
+      "pluginKey": "local.team-sessions",
+      "consentFingerprint": "sha256-PeSXBuxHlCIyAmAUwvje5rw5UUFst0qh3Sqlo7/co9k=",
+      "name": "团队会话",
+      "version": "0.2.0",
+      "publisher": "local",
+      "description": "把团队里各种 AI 工具的会话（Clau…",
+      "execution": "trusted-worker",
+      "types": [
+       "instructions",
+       "panel",
+       "worker"
+      ],
+      "images": {
+       "icon": {
+        "url": "orca-plugin-image://installed/local.team-sessions/dev/icon",
+        "alt": "团队会话"
+       }
+      },
+      "homepage": "https://github.com/chenjinyin560-afk/orca-team-sessions#readme",
+      "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+      "status": "disabled",
+      "needsReconsent": false,
+      "isDev": true,
+      "devChangeCount": 0,
+      "official": false,
+      "bundled": false,
+      "capabilities": [
+       {
+        "kind": "workspace:read",
+        "description": "Read your projects and workspaces (names, branches, paths and agent status) and the terminals in them, and get notified when they change"
+       }
+      ],
+      "panels": [
+       {
+        "id": "sessions",
+        "title": "团队会话",
+        "iconPath": {
+         "path": "M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2zM18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1",
+         "viewBox": "0 0 24 24",
+         "mode": "stroke"
+        },
+        "tabKey": "plugin:local.team-sessions/sessions",
+        "retainWhenHidden": true
+       }
+      ],
+      "customEditors": [],
+      "newFiles": [],
+      "fonts": [],
+      "commands": [
+       {
+        "id": "show",
+        "title": "打开团队会话",
+        "context": "global",
+        "handler": {
+         "type": "worker"
+        },
+        "keybindings": []
+       }
+      ],
+      "statusBarItems": [
+       {
+        "id": "team",
+        "text": "团队会话",
+        "icon": "agent",
+        "tooltip": "还没有加入团队",
+        "command": "show"
+       }
+      ],
+      "hooks": [],
+      "hasWorker": true,
+      "mcpServers": [],
+      "vmRecipes": [],
+      "restarts": 0
+     }
+    ]
+   }
+  }
+ },
+ "plugin list, installed": {
+  "code": 0,
+  "answer": {
+   "ok": true,
+   "result": {
+    "plugins": [
+     {
+      "pluginKey": "stablyai.orca-github-vscode-theme",
+      "consentFingerprint": "sha256-T1PNoYwrqgwDVLtfmj7L5e0Sq02OEbqHPC8RFhICuUU=",
+      "name": "GitHub Themes for Orca",
+      "version": "1.0.0",
+      "publisher": "stablyai",
+      "description": "GitHub's own VS Code themes: Light Default, Dark Default, Dark Dimmed and the high-contrast variants.",
+      "execution": "data",
+      "types": [
+       "app-theme",
+       "terminal-theme"
+      ],
+      "license": "MIT",
+      "repository": "https://github.com/stablyai/orca-plugins/tree/main/plugins/github-vscode-theme",
+      "status": "idle",
+      "needsReconsent": false,
+      "isDev": false,
+      "official": true,
+      "bundled": true,
+      "capabilities": [],
+      "panels": [],
+      "customEditors": [],
+      "newFiles": [],
+      "fonts": [],
+      "commands": [],
+      "statusBarItems": [],
+      "hooks": [],
+      "hasWorker": false,
+      "mcpServers": [],
+      "vmRecipes": [],
+      "restarts": 0,
+      "source": {
+       "kind": "bundled",
+       "reference": "bundled:stablyai.orca-github-vscode-theme",
+       "resolvedCommit": null,
+       "contentHash": "7e17af8557dd0163ee0bc74aca3a6eb227f00bdd4b2ca04a68d78d891a24afb3"
+      }
+     },
+     {
+      "pluginKey": "local.team-sessions",
+      "consentFingerprint": "sha256-HmtyN7N74061aLZ5rAe9MELLeZyx31e1mXb0ZsVCIjs=",
+      "name": "团队会话",
+      "version": "0.2.0",
+      "publisher": "local",
+      "description": "把团队里各种 AI 工具的会话（Clau…",
+      "execution": "trusted-worker",
+      "types": [
+       "instructions",
+       "panel",
+       "worker"
+      ],
+      "images": {
+       "icon": {
+        "url": "orca-plugin-image://installed/local.team-sessions/fc075a21440888e864f34f2cf1c2cebae79bd64d571282f520676a8d32982997/icon",
+        "alt": "团队会话"
+       }
+      },
+      "homepage": "https://github.com/chenjinyin560-afk/orca-team-sessions#readme",
+      "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+      "status": "running",
+      "needsReconsent": false,
+      "isDev": false,
+      "official": false,
+      "bundled": false,
+      "capabilities": [
+       {
+        "kind": "workspace:read",
+        "description": "Read your projects and workspaces (names, branches, paths and agent status) and the terminals in them, and get notified when they change"
+       }
+      ],
+      "panels": [
+       {
+        "id": "sessions",
+        "title": "团队会话",
+        "iconPath": {
+         "path": "M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2zM18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1",
+         "viewBox": "0 0 24 24",
+         "mode": "stroke"
+        },
+        "tabKey": "plugin:local.team-sessions/sessions",
+        "retainWhenHidden": true
+       }
+      ],
+      "customEditors": [],
+      "newFiles": [],
+      "fonts": [],
+      "commands": [
+       {
+        "id": "show",
+        "title": "打开团队会话",
+        "context": "global",
+        "handler": {
+         "type": "worker"
+        },
+        "keybindings": []
+       }
+      ],
+      "statusBarItems": [
+       {
+        "id": "team",
+        "text": "团队会话",
+        "icon": "agent",
+        "tooltip": "还没有加入团队",
+        "command": "show"
+       }
+      ],
+      "hooks": [],
+      "hasWorker": true,
+      "mcpServers": [],
+      "vmRecipes": [],
+      "restarts": 0,
+      "source": {
+       "kind": "local-path",
+       "reference": "C:\\plug",
+       "resolvedCommit": null,
+       "contentHash": "fc075a21440888e864f34f2cf1c2cebae79bd64d571282f520676a8d32982997"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "plugin list, uninstalled": {
+  "code": 0,
+  "answer": {
+   "ok": true,
+   "result": {
+    "plugins": [
+     {
+      "pluginKey": "stablyai.orca-github-vscode-theme",
+      "consentFingerprint": "sha256-T1PNoYwrqgwDVLtfmj7L5e0Sq02OEbqHPC8RFhICuUU=",
+      "name": "GitHub Themes for Orca",
+      "version": "1.0.0",
+      "publisher": "stablyai",
+      "description": "GitHub's own VS Code themes: Light Default, Dark Default, Dark Dimmed and the high-contrast variants.",
+      "execution": "data",
+      "types": [
+       "app-theme",
+       "terminal-theme"
+      ],
+      "license": "MIT",
+      "repository": "https://github.com/stablyai/orca-plugins/tree/main/plugins/github-vscode-theme",
+      "status": "idle",
+      "needsReconsent": false,
+      "isDev": false,
+      "official": true,
+      "bundled": true,
+      "capabilities": [],
+      "panels": [],
+      "customEditors": [],
+      "newFiles": [],
+      "fonts": [],
+      "commands": [],
+      "statusBarItems": [],
+      "hooks": [],
+      "hasWorker": false,
+      "mcpServers": [],
+      "vmRecipes": [],
+      "restarts": 0,
+      "source": {
+       "kind": "bundled",
+       "reference": "bundled:stablyai.orca-github-vscode-theme",
+       "resolvedCommit": null,
+       "contentHash": "7e17af8557dd0163ee0bc74aca3a6eb227f00bdd4b2ca04a68d78d891a24afb3"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "status, closed": {
+  "code": 0,
+  "answer": {
+   "id": "local-status",
+   "ok": true,
+   "result": {
+    "target": {
+     "kind": "local"
+    },
+    "app": {
+     "running": false,
+     "pid": null
+    },
+    "runtime": {
+     "state": "not_running",
+     "reachable": false,
+     "runtimeId": null
+    },
+    "graph": {
+     "state": "not_running"
+    }
+   },
+   "_meta": {
+    "runtimeId": "none"
+   }
+  }
+ },
+ "plugin list, closed": {
+  "code": 1,
+  "answer": {
+   "id": "local",
+   "ok": false,
+   "error": {
+    "code": "runtime_unavailable",
+    "message": "Could not read Orca runtime metadata at /home/wang/.config/orca/orca-runtime.json."
+   },
+   "_meta": {
+    "runtimeId": null
+   }
+  }
+ }
+}
