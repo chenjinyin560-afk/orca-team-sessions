@@ -1,0 +1,35 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "team-sessions",
+  "name": "团队会话",
+  "version": "0.2.0-beta.20",
+  "author": { "name": "chenjinyin560-afk", "url": "https://github.com/chenjinyin560-afk" },
+  "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+  "homepage": "https://github.com/chenjinyin560-afk/orca-team-sessions#readme",
+  "icon": "assets/icon.png",
+  "description": "装好后点 Orca 底部的“团队会话”打开。看同事共享的 AI 会话（Claude、Codex、Gemini 等），直接接着聊，或者接管到自己的电脑上做。只有你点了共享的会话才会上传到团队服务器，停止共享就从服务器删掉。共享的是原样的整段对话，里面出现过的密码同事也看得到。插件会读这台电脑上的会话文件；会话接到飞书机器人的，回答以前还会读 AI 工具、项目里存着的密钥，只在本机比对，用来把它们从回答里去掉，不会发出去。看飞书缺陷要用的工具，点“登录飞书”以后才下载，细节写在说明页里。",
+  "engines": { "orca": ">=1.4.291" },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "capabilities": [
+    { "kind": "workspace:read" },
+    { "kind": "workspace:write" },
+    { "kind": "history:read" },
+    { "kind": "agent:read" },
+    { "kind": "agent:launch" },
+    { "kind": "terminal:send" },
+    { "kind": "notifications:show" },
+    { "kind": "storage:own" },
+    { "kind": "secrets:own" }
+  ],
+  "contributes": {
+    "panels": [
+      { "id": "sessions", "title": "团队会话", "icon": { "path": "M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2zM18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1" }, "entry": "src/view/index.html", "ui": "html", "whenHidden": "keep" }
+    ],
+    "events": [{ "on": "agent.status.changed" }],
+    "commands": [{ "id": "show", "title": "打开团队会话" }],
+    "statusBarItems": [{ "id": "team", "text": "团队会话", "icon": "agent", "tooltip": "还没有加入团队", "command": "show" }]
+  }
+}
