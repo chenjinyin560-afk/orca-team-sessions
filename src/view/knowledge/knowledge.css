@@ -1,0 +1,58 @@
+/* 知识: entries, what was found, the team's standard. What every page has stands in ui/ui.css. */
+
+/* a page of its own, or what is open on the right: one column that is easy to read */
+.knowledge-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 720px; padding: 8px 0 12px; }
+.knowledge-page > :not(.u-section) { margin-inline: 4px; }
+.knowledge-page p { margin: 0; line-height: 19px; }
+.knowledge-page section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.knowledge-page section h3 { margin: 0; font-size: 12px; font-weight: 500; color: var(--p-mfg); }
+.knowledge-page .knowledge-section h3, .knowledge-page .u-section h3 { font-size: 13px; font-weight: 600; color: var(--p-fg); }
+.knowledge-about { margin: 0; padding: 4px 8px 8px; line-height: 19px; }
+
+/* 什么时候, 照这个做, 怎样算成了: a word above, the text under it */
+.knowledge-lines { display: grid; gap: 14px; margin: 0; }
+.knowledge-lines dt { font-size: 12px; color: var(--p-mfg); }
+.knowledge-lines dd { margin: 3px 0 0; line-height: 21px; overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
+.knowledge-lines .main dd { font-size: 14px; font-weight: 500; line-height: 22px; }
+.knowledge-card .knowledge-lines { gap: 8px; }
+.knowledge-card .knowledge-lines .main dd { font-size: 13px; font-weight: 400; line-height: 21px; }
+.knowledge-was { display: block; color: var(--p-mfg); overflow-wrap: anywhere; }
+.knowledge-now { text-decoration: none; background: var(--p-okbg); border-radius: 3px; padding: 0 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; overflow-wrap: anywhere; }
+.knowledge-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.app .knowledge-field { min-height: 34px; }
+
+/* a session that it is from: a line that leads there */
+.knowledge-session { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; border: 0; background: transparent; border-radius: 6px; padding: 4px 6px; margin: 0 -6px; text-align: left; }
+.knowledge-session:hover { background: color-mix(in srgb, var(--p-muted) 60%, transparent); }
+
+/* versions, the newest first */
+.knowledge-versions { list-style: none; margin: 0; padding: 0; }
+.knowledge-version { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 10px; padding: 9px 0; border-bottom: 1px solid color-mix(in srgb, var(--p-bd) 65%, transparent); }
+.knowledge-version:last-child { border-bottom: 0; }
+.knowledge-nth { flex: none; min-width: 48px; font-size: 12px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.knowledge-version .link { text-align: left; }
+.knowledge-version > .grow { flex: 1 1 0; }
+/* what it said then has the whole width */
+.knowledge-then { flex: 0 0 100%; }
+.knowledge-then > .knowledge-lines { margin: 8px 0 4px; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--p-muted) 60%, transparent); }
+
+/* what was found */
+.knowledge-cards { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.knowledge-card { display: flex; align-items: flex-start; gap: 10px; border: 1px solid var(--p-bd); border-radius: 8px; background: var(--p-card); padding: 10px 12px; }
+.knowledge-card > input { flex: none; margin: 3px 0 0; }
+.knowledge-card > .grow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.knowledge-top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; }
+.knowledge-top b { flex: 1 1 160px; }
+
+/* 上次, 读了, 出了, 花了 */
+.knowledge-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px 16px; margin: 0; }
+.knowledge-figures dt { font-size: 11px; color: var(--p-mfg); }
+.knowledge-figures dd { margin: 0; }
+.input.knowledge-most { width: 128px; }
+.knowledge-mine { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 7px 8px; border-bottom: 1px solid color-mix(in srgb, var(--p-bd) 65%, transparent); }
+
+/* the team's standard */
+.knowledge-text { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; line-height: 21px; }
+
+/* on the page of a session */
+.knowledge-used { margin: 10px 0 0 28px; font-size: 12px; min-width: 0; }
