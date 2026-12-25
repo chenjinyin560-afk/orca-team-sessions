@@ -1,0 +1,5344 @@
+{
+ "from": "Claude Code 2.1.358",
+ "taken": "2026-12-24",
+ "runs": [
+  {
+   "args": [],
+   "asked": [
+    {
+     "during": "ask",
+     "waitingFor": "dialog open"
+    },
+    {
+     "during": "ask",
+     "waitingFor": "dialog open"
+    },
+    {
+     "during": "ask",
+     "waitingFor": "permission prompt"
+    }
+   ],
+   "records": [
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "auto",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db"
+    },
+    {
+     "parentUuid": null,
+     "isSidechain": false,
+     "promptId": "ab7e9653-f097-421e-abce-10688e5f5a62",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "把重试次数改成 3 [[work]]"
+     },
+     "uuid": "b579b7b8-d4a6-4e41-bedf-5d5250804309",
+     "timestamp": "2026-12-24T22:24:56.524Z",
+     "permissionMode": "auto",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "ab7e9653-f097-421e-abce-10688e5f5a62",
+     "turnPosition": {
+      "promptIndex": 1,
+      "turnIndex": 1
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "9753cdd3-33ae-4ce3-add7-fc183196eecf",
+     "isSidechain": false,
+     "promptId": "ab7e9653-f097-421e-abce-10688e5f5a62",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample2",
+        "type": "tool_result",
+        "content": "1\texport const retry = 1\n2\t"
+       }
+      ]
+     },
+     "uuid": "6b5fc491-9382-4808-86c1-116fb7b06165",
+     "timestamp": "2026-12-24T22:24:56.600Z",
+     "toolUseResult": {
+      "type": "text",
+      "file": {
+       "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+       "content": "export const retry = 1\n",
+       "numLines": 2,
+       "startLine": 1,
+       "totalLines": 2
+      }
+     },
+     "sourceToolAssistantUUID": "9753cdd3-33ae-4ce3-add7-fc183196eecf",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "session_id": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "167e0688-898c-4e6b-97f4-dd208a6eb89b",
+     "isSidechain": false,
+     "promptId": "ab7e9653-f097-421e-abce-10688e5f5a62",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample4",
+        "type": "tool_result",
+        "content": "The file /home/xiaoli/sample/shop/src/a.ts has been updated successfully. (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "998761db-ed26-4787-98e4-f2e580f92b8e",
+     "timestamp": "2026-12-24T22:24:56.654Z",
+     "toolUseResult": {
+      "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+      "oldString": "retry = 1",
+      "newString": "retry = 3",
+      "originalFile": "export const retry = 1\n",
+      "structuredPatch": [
+       {
+        "oldStart": 1,
+        "oldLines": 1,
+        "newStart": 1,
+        "newLines": 1,
+        "lines": [
+         "-export const retry = 1",
+         "+export const retry = 3"
+        ]
+       }
+      ],
+      "userModified": false,
+      "replaceAll": false
+     },
+     "sourceToolAssistantUUID": "167e0688-898c-4e6b-97f4-dd208a6eb89b",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "session_id": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "auto",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db"
+    },
+    {
+     "parentUuid": "8e436a3d-3943-49e0-b31c-d2eaf93e9244",
+     "isSidechain": false,
+     "promptId": "ab7e9653-f097-421e-abce-10688e5f5a62",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+        "is_error": true,
+        "tool_use_id": "toolu_sample6"
+       }
+      ]
+     },
+     "uuid": "07707ccb-a2ea-4abe-bd79-5ed5d8d5c4f4",
+     "timestamp": "2026-12-24T22:24:56.724Z",
+     "toolUseResult": "Error: Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+     "sandboxed": false,
+     "sourceToolAssistantUUID": "8e436a3d-3943-49e0-b31c-d2eaf93e9244",
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "subcommandResults"
+     },
+     "session_id": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "51acef0c-ee1e-41f7-a13c-0f4c654a213f",
+     "isSidechain": false,
+     "promptId": "ab7e9653-f097-421e-abce-10688e5f5a62",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample8",
+        "type": "tool_result",
+        "content": "File created successfully at: /home/xiaoli/sample/shop/src/new.ts (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "b134de79-8407-40e6-8a8e-84ece8e02958",
+     "timestamp": "2026-12-24T22:24:56.766Z",
+     "toolUseResult": {
+      "type": "create",
+      "filePath": "/home/xiaoli/sample/shop/src/new.ts",
+      "content": "export const b = 2\n",
+      "structuredPatch": [],
+      "originalFile": null,
+      "userModified": false
+     },
+     "toolResultWriteKind": "create",
+     "sourceToolAssistantUUID": "51acef0c-ee1e-41f7-a13c-0f4c654a213f",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "session_id": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "457c0bc2-a208-413e-b8f4-997429e11713",
+     "isSidechain": false,
+     "promptId": "d458db47-8ddd-4db5-a203-76c7d06d7fc5",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "部署一下 [[ask]]"
+     },
+     "uuid": "d3a89b5c-8a44-478f-b370-def5e7a89865",
+     "timestamp": "2026-12-24T22:25:02.533Z",
+     "permissionMode": "auto",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "d458db47-8ddd-4db5-a203-76c7d06d7fc5",
+     "turnPosition": {
+      "promptIndex": 2,
+      "turnIndex": 2
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "e4a933f2-edfb-4d6f-a77a-0f2f70db8a28",
+     "isSidechain": false,
+     "promptId": "d458db47-8ddd-4db5-a203-76c7d06d7fc5",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "The user doesn't want to proceed with this tool use. The tool use was rejected (…",
+        "is_error": true,
+        "tool_use_id": "toolu_sample12"
+       }
+      ]
+     },
+     "uuid": "bbe2f943-839a-4fd4-9f7a-0bd458ab9af9",
+     "timestamp": "2026-12-24T22:25:05.439Z",
+     "toolUseResult": "User rejected tool use",
+     "toolDenialKind": "user-rejected",
+     "toolDenialBeforeRun": true,
+     "sourceToolAssistantUUID": "e4a933f2-edfb-4d6f-a77a-0f2f70db8a28",
+     "toolDenialByPerson": true,
+     "session_id": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "bbe2f943-839a-4fd4-9f7a-0bd458ab9af9",
+     "isSidechain": false,
+     "promptId": "d458db47-8ddd-4db5-a203-76c7d06d7fc5",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "[Request interrupted by user for tool use]"
+       }
+      ]
+     },
+     "rowSource": "harness",
+     "uuid": "6c965fea-efeb-4579-9c57-caaa8086a5aa",
+     "timestamp": "2026-12-24T22:25:05.440Z",
+     "session_id": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "6c965fea-efeb-4579-9c57-caaa8086a5aa",
+     "isSidechain": false,
+     "promptId": "52b535c3-e2ee-44e4-803f-7b34bcdf6319",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "慢一点 [[slow 6]]"
+     },
+     "uuid": "45f60fa2-60f3-4ff1-8d69-6b2d3cefcd51",
+     "timestamp": "2026-12-24T22:25:07.140Z",
+     "permissionMode": "auto",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "52b535c3-e2ee-44e4-803f-7b34bcdf6319",
+     "turnPosition": {
+      "promptIndex": 3,
+      "turnIndex": 3
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "enqueue",
+     "timestamp": "2026-12-24T22:25:08.649Z",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db",
+     "content": "还有一句 [[say]]"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "dequeue",
+     "timestamp": "2026-12-24T22:25:13.180Z",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db"
+    },
+    {
+     "parentUuid": "4b0c7af1-d671-4284-8b1f-33efc8aa38a2",
+     "isSidechain": false,
+     "promptId": "f76b3661-0b58-4f95-a94e-29351c21779a",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "还有一句 [[say]]"
+     },
+     "uuid": "deb0d8e5-751c-4021-8dd4-98e1fead5185",
+     "timestamp": "2026-12-24T22:25:13.188Z",
+     "permissionMode": "auto",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "queued",
+     "sentAtMs": 1798151108640,
+     "turnOrigin": "human",
+     "turnPromptId": "f76b3661-0b58-4f95-a94e-29351c21779a",
+     "turnPosition": {
+      "promptIndex": 4,
+      "turnIndex": 4
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "auto",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db"
+    },
+    {
+     "parentUuid": "6906de55-dac4-4bab-ba2e-8189787c11e5",
+     "isSidechain": false,
+     "promptId": "ffe4c1d7-5465-4247-bf77-406fa662b35a",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "停下 [[slow 20]]"
+     },
+     "uuid": "138c1d58-6804-4774-80e6-28d9fe55249a",
+     "timestamp": "2026-12-24T22:25:19.740Z",
+     "permissionMode": "auto",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "ffe4c1d7-5465-4247-bf77-406fa662b35a",
+     "turnPosition": {
+      "promptIndex": 5,
+      "turnIndex": 5
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "6906de55-dac4-4bab-ba2e-8189787c11e5",
+     "isSidechain": false,
+     "promptId": "417b5c0d-29b0-47c9-b046-fa0421800e8d",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "停下 [[slow 20]]换了一种 [[say]]"
+     },
+     "uuid": "47502774-cf98-4238-9da9-281f2fe17e0f",
+     "timestamp": "2026-12-24T22:25:22.543Z",
+     "permissionMode": "default",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "417b5c0d-29b0-47c9-b046-fa0421800e8d",
+     "turnPosition": {
+      "promptIndex": 5,
+      "turnIndex": 5
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "09cea3b6-0a55-4bc4-b238-0d9c5cad92db",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    }
+   ],
+   "hooks": [
+    {
+     "event": "UserPromptSubmit",
+     "mode": "auto"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "auto",
+     "tool": "Read"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "auto",
+     "tool": "Read"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "auto",
+     "tool": "Edit"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "auto",
+     "tool": "Edit"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "auto",
+     "tool": "Bash"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "auto",
+     "tool": "Write"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "auto",
+     "tool": "Write"
+    },
+    {
+     "event": "Stop",
+     "mode": "auto"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "auto"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "auto",
+     "tool": "Bash"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "auto"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "auto"
+    },
+    {
+     "event": "Stop",
+     "mode": "auto"
+    },
+    {
+     "event": "Stop",
+     "mode": "auto"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "auto"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "default"
+    },
+    {
+     "event": "Stop",
+     "mode": "default"
+    }
+   ]
+  },
+  {
+   "args": [
+    "--permission-mode",
+    "default"
+   ],
+   "again": [
+    "--dangerously-skip-permissions"
+   ],
+   "asked": [
+    {
+     "during": "work",
+     "waitingFor": "permission prompt"
+    },
+    {
+     "during": "work",
+     "waitingFor": "permission prompt"
+    },
+    {
+     "during": "work",
+     "waitingFor": "permission prompt"
+    },
+    {
+     "during": "ask",
+     "waitingFor": "permission prompt"
+    },
+    {
+     "during": "ask",
+     "waitingFor": "permission prompt"
+    }
+   ],
+   "records": [
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "default",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762"
+    },
+    {
+     "parentUuid": null,
+     "isSidechain": false,
+     "promptId": "8e80dfd0-1766-4d88-adc5-b26a38f4eef7",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "把重试次数改成 3 [[work]]"
+     },
+     "uuid": "71150a4f-3dae-4b80-a798-a91f6cd65fcb",
+     "timestamp": "2026-12-24T22:24:56.524Z",
+     "permissionMode": "default",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "8e80dfd0-1766-4d88-adc5-b26a38f4eef7",
+     "turnPosition": {
+      "promptIndex": 1,
+      "turnIndex": 1
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "0297bb1e-7ef5-499b-b6be-a158402d8753",
+     "isSidechain": false,
+     "promptId": "8e80dfd0-1766-4d88-adc5-b26a38f4eef7",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample2",
+        "type": "tool_result",
+        "content": "1\texport const retry = 1\n2\t"
+       }
+      ]
+     },
+     "uuid": "267491d3-b9fd-44b3-a398-636ba9b62c4e",
+     "timestamp": "2026-12-24T22:24:56.593Z",
+     "toolUseResult": {
+      "type": "text",
+      "file": {
+       "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+       "content": "export const retry = 1\n",
+       "numLines": 2,
+       "startLine": 1,
+       "totalLines": 2
+      }
+     },
+     "sourceToolAssistantUUID": "0297bb1e-7ef5-499b-b6be-a158402d8753",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "session_id": "4904d9fe-3459-413d-907b-e491f4ec2762",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "default",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762"
+    },
+    {
+     "parentUuid": "d29caf03-37fe-4746-b8ec-751c6848d48d",
+     "isSidechain": false,
+     "promptId": "8e80dfd0-1766-4d88-adc5-b26a38f4eef7",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample4",
+        "type": "tool_result",
+        "content": "The file /home/xiaoli/sample/shop/src/a.ts has been updated successfully. (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "61c30283-b0cc-47c2-b6d5-7d41361c253b",
+     "timestamp": "2026-12-24T22:24:58.256Z",
+     "toolUseResult": {
+      "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+      "oldString": "retry = 1",
+      "newString": "retry = 3",
+      "originalFile": "export const retry = 1\n",
+      "structuredPatch": [
+       {
+        "oldStart": 1,
+        "oldLines": 1,
+        "newStart": 1,
+        "newLines": 1,
+        "lines": [
+         "-export const retry = 1",
+         "+export const retry = 3"
+        ]
+       }
+      ],
+      "userModified": false,
+      "replaceAll": false
+     },
+     "sourceToolAssistantUUID": "d29caf03-37fe-4746-b8ec-751c6848d48d",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "user_temporary",
+      "grantScope": "once",
+      "reasonCode": "unknown"
+     },
+     "session_id": "4904d9fe-3459-413d-907b-e491f4ec2762",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "9a347303-cf23-4a3c-8675-70d52c0371e0",
+     "isSidechain": false,
+     "promptId": "8e80dfd0-1766-4d88-adc5-b26a38f4eef7",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+        "is_error": true,
+        "tool_use_id": "toolu_sample6"
+       }
+      ]
+     },
+     "uuid": "e33ffae7-7967-4f9a-9403-5a065fec75c0",
+     "timestamp": "2026-12-24T22:24:58.296Z",
+     "toolUseResult": "Error: Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+     "sandboxed": false,
+     "sourceToolAssistantUUID": "9a347303-cf23-4a3c-8675-70d52c0371e0",
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "subcommandResults"
+     },
+     "session_id": "4904d9fe-3459-413d-907b-e491f4ec2762",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "76bd5468-ebe5-494d-9e0b-0cd280e3f6e3",
+     "isSidechain": false,
+     "promptId": "8e80dfd0-1766-4d88-adc5-b26a38f4eef7",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample8",
+        "type": "tool_result",
+        "content": "File created successfully at: /home/xiaoli/sample/shop/src/new.ts (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "06144334-ed19-4c63-be6d-7a371f226a9b",
+     "timestamp": "2026-12-24T22:24:59.453Z",
+     "toolUseResult": {
+      "type": "create",
+      "filePath": "/home/xiaoli/sample/shop/src/new.ts",
+      "content": "export const b = 2\n",
+      "structuredPatch": [],
+      "originalFile": null,
+      "userModified": false
+     },
+     "toolResultWriteKind": "create",
+     "sourceToolAssistantUUID": "76bd5468-ebe5-494d-9e0b-0cd280e3f6e3",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "user_temporary",
+      "grantScope": "once",
+      "reasonCode": "unknown"
+     },
+     "session_id": "4904d9fe-3459-413d-907b-e491f4ec2762",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "bf835aa4-a988-425a-896c-af345702e606",
+     "isSidechain": false,
+     "promptId": "7fbe13d7-a250-411b-adff-88f2dabf71c1",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "部署一下 [[ask]]"
+     },
+     "uuid": "b6d20a33-38ce-49f1-a752-efcbd3f0aa23",
+     "timestamp": "2026-12-24T22:25:01.128Z",
+     "permissionMode": "default",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "7fbe13d7-a250-411b-adff-88f2dabf71c1",
+     "turnPosition": {
+      "promptIndex": 2,
+      "turnIndex": 2
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "1a1406b3-acda-490e-9c8d-a8cf1d16a57c",
+     "isSidechain": false,
+     "promptId": "7fbe13d7-a250-411b-adff-88f2dabf71c1",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Exit code 127\n(eval):1: command not found: npm",
+        "is_error": true,
+        "tool_use_id": "toolu_sample12"
+       }
+      ]
+     },
+     "uuid": "103f14cb-3513-42ed-91f0-1e0d957bc186",
+     "timestamp": "2026-12-24T22:25:02.843Z",
+     "toolUseResult": "Error: Exit code 127\n(eval):1: command not found: npm",
+     "sandboxed": false,
+     "sourceToolAssistantUUID": "1a1406b3-acda-490e-9c8d-a8cf1d16a57c",
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "user_temporary",
+      "grantScope": "once",
+      "reasonCode": "bashMiss:no-rule-match"
+     },
+     "session_id": "4904d9fe-3459-413d-907b-e491f4ec2762",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "9fe3f517-e6d3-4418-855f-977725010100",
+     "isSidechain": false,
+     "promptId": "87d53404-4d4b-4472-93fa-d68baee8a816",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "慢一点 [[slow 6]]"
+     },
+     "uuid": "2e4709bf-c9ad-417c-a4da-e575f960edeb",
+     "timestamp": "2026-12-24T22:25:04.532Z",
+     "permissionMode": "default",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "87d53404-4d4b-4472-93fa-d68baee8a816",
+     "turnPosition": {
+      "promptIndex": 3,
+      "turnIndex": 3
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "enqueue",
+     "timestamp": "2026-12-24T22:25:06.043Z",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762",
+     "content": "还有一句 [[say]]"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "dequeue",
+     "timestamp": "2026-12-24T22:25:10.565Z",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762"
+    },
+    {
+     "parentUuid": "814db4a0-f7a8-4231-b46a-7f37506d1268",
+     "isSidechain": false,
+     "promptId": "04ea4033-8a46-4b56-b412-4ef0d61cea50",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "还有一句 [[say]]"
+     },
+     "uuid": "4854867a-3617-460e-b0ea-49f5142b17c1",
+     "timestamp": "2026-12-24T22:25:10.570Z",
+     "permissionMode": "default",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "queued",
+     "sentAtMs": 1798151106033,
+     "turnOrigin": "human",
+     "turnPromptId": "04ea4033-8a46-4b56-b412-4ef0d61cea50",
+     "turnPosition": {
+      "promptIndex": 4,
+      "turnIndex": 4
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "default",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762"
+    },
+    {
+     "parentUuid": "e46dcbd8-8b86-4641-999c-d3e0595119eb",
+     "isSidechain": false,
+     "promptId": "d7868cc3-8fab-4ff5-b2a6-5d7266342de4",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "停下 [[slow 20]]"
+     },
+     "uuid": "4cd3e2d3-13f6-4d5d-ab4a-c822123c5e38",
+     "timestamp": "2026-12-24T22:25:17.164Z",
+     "permissionMode": "default",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "d7868cc3-8fab-4ff5-b2a6-5d7266342de4",
+     "turnPosition": {
+      "promptIndex": 5,
+      "turnIndex": 5
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "e46dcbd8-8b86-4641-999c-d3e0595119eb",
+     "isSidechain": false,
+     "promptId": "85b31bd7-be9e-4eb5-8705-18ad3bab54c9",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "停下 [[slow 20]]换了一种 [[say]]"
+     },
+     "uuid": "a76c2a91-d07f-4cb5-8f41-1de1e7565544",
+     "timestamp": "2026-12-24T22:25:19.964Z",
+     "permissionMode": "acceptEdits",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "85b31bd7-be9e-4eb5-8705-18ad3bab54c9",
+     "turnPosition": {
+      "promptIndex": 5,
+      "turnIndex": 5
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "aa4997d8-c246-4342-be4a-1e6d24ec2d34",
+     "isSidechain": false,
+     "promptId": "b4db9f0f-9351-4c9b-8754-db0afe4cdda0",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "接着来 [[say]]"
+     },
+     "uuid": "41efd4bb-fbe8-4d84-ad49-63756b391eaa",
+     "timestamp": "2026-12-24T22:25:42.510Z",
+     "permissionMode": "bypassPermissions",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "b4db9f0f-9351-4c9b-8754-db0afe4cdda0",
+     "turnPosition": {
+      "promptIndex": 6,
+      "turnIndex": 6
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "4904d9fe-3459-413d-907b-e491f4ec2762",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    }
+   ],
+   "hooks": [
+    {
+     "event": "UserPromptSubmit",
+     "mode": "default"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "default",
+     "tool": "Read"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "default",
+     "tool": "Read"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "default",
+     "tool": "Edit"
+    },
+    {
+     "event": "PermissionRequest",
+     "mode": "default",
+     "tool": "Edit"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "default",
+     "tool": "Edit"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "default",
+     "tool": "Bash"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "default",
+     "tool": "Write"
+    },
+    {
+     "event": "PermissionRequest",
+     "mode": "default",
+     "tool": "Write"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "default",
+     "tool": "Write"
+    },
+    {
+     "event": "Stop",
+     "mode": "default"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "default"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "default",
+     "tool": "Bash"
+    },
+    {
+     "event": "PermissionRequest",
+     "mode": "default",
+     "tool": "Bash"
+    },
+    {
+     "event": "Stop",
+     "mode": "default"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "default"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "default"
+    },
+    {
+     "event": "Stop",
+     "mode": "default"
+    },
+    {
+     "event": "Stop",
+     "mode": "default"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "default"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "acceptEdits"
+    },
+    {
+     "event": "Stop",
+     "mode": "acceptEdits"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "bypassPermissions"
+    },
+    {
+     "event": "Stop",
+     "mode": "bypassPermissions"
+    }
+   ]
+  },
+  {
+   "args": [
+    "--permission-mode",
+    "acceptEdits"
+   ],
+   "asked": [
+    {
+     "during": "ask",
+     "waitingFor": "permission prompt"
+    },
+    {
+     "during": "ask",
+     "waitingFor": "permission prompt"
+    }
+   ],
+   "records": [
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "3d5243ff-418c-43dc-980f-0e8d67edcc40"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "acceptEdits",
+     "sessionId": "3d5243ff-418c-43dc-980f-0e8d67edcc40"
+    },
+    {
+     "parentUuid": null,
+     "isSidechain": false,
+     "promptId": "96c3608a-2f49-484b-ad6f-ff59eb272484",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "把重试次数改成 3 [[work]]"
+     },
+     "uuid": "5b75725a-c865-44e7-a0e4-2cbe87619b9d",
+     "timestamp": "2026-12-24T22:24:56.524Z",
+     "permissionMode": "acceptEdits",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "96c3608a-2f49-484b-ad6f-ff59eb272484",
+     "turnPosition": {
+      "promptIndex": 1,
+      "turnIndex": 1
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "3d5243ff-418c-43dc-980f-0e8d67edcc40",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "3b047ebf-2aea-4b12-b453-770b71c7964b",
+     "isSidechain": false,
+     "promptId": "96c3608a-2f49-484b-ad6f-ff59eb272484",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample2",
+        "type": "tool_result",
+        "content": "1\texport const retry = 1\n2\t"
+       }
+      ]
+     },
+     "uuid": "95867012-4645-4534-84c5-2a0f933acd00",
+     "timestamp": "2026-12-24T22:24:56.591Z",
+     "toolUseResult": {
+      "type": "text",
+      "file": {
+       "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+       "content": "export const retry = 1\n",
+       "numLines": 2,
+       "startLine": 1,
+       "totalLines": 2
+      }
+     },
+     "sourceToolAssistantUUID": "3b047ebf-2aea-4b12-b453-770b71c7964b",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "session_id": "3d5243ff-418c-43dc-980f-0e8d67edcc40",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "3d5243ff-418c-43dc-980f-0e8d67edcc40",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "1fce41bc-5416-4721-b3f5-6c3e2ca8e34e",
+     "isSidechain": false,
+     "promptId": "96c3608a-2f49-484b-ad6f-ff59eb272484",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample4",
+        "type": "tool_result",
+        "content": "The file /home/xiaoli/sample/shop/src/a.ts has been updated successfully. (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "6eb1004e-4a06-472e-908f-13a3337ec1a4",
+     "timestamp": "2026-12-24T22:24:56.643Z",
+     "toolUseResult": {
+      "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+      "oldString": "retry = 1",
+      "newString": "retry = 3",
+      "originalFile": "export const retry = 1\n",
+      "structuredPatch": [
+       {
+        "oldStart": 1,
+        "oldLines": 1,
+        "newStart": 1,
+        "newLines": 1,
+        "lines": [
+         "-export const retry = 1",
+         "+export const retry = 3"
+        ]
+       }
+      ],
+      "userModified": false,
+      "replaceAll": false
+     },
+     "sourceToolAssistantUUID": "1fce41bc-5416-4721-b3f5-6c3e2ca8e34e",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "session_id": "3d5243ff-418c-43dc-980f-0e8d67edcc40",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "3d5243ff-418c-43dc-980f-0e8d67edcc40",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "3d5243ff-418c-43dc-980f-0e8d67edcc40"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "acceptEdits",
+     "sessionId": "3d5243ff-418c-43dc-980f-0e8d67edcc40"
+    },
+    {
+     "parentUuid": "1da7df25-5672-4a3e-a655-182f4685feeb",
+     "isSidechain": false,
+     "promptId": "96c3608a-2f49-484b-ad6f-ff59eb272484",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+        "is_error": true,
+        "tool_use_id": "toolu_sample6"
+       }
+      ]
+     },
+     "uuid": "38b8b432-f43e-45cf-a674-f1ba024871f3",
+     "timestamp": "2026-12-24T22:24:56.704Z",
+     "toolUseResult": "Error: Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+     "sandboxed": false,
+     "sourceToolAssistantUUID": "1da7df25-5672-4a3e-a655-182f4685feeb",
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "subcommandResults"
+     },
+     "session_id": "3d5243ff-418c-43dc-980f-0e8d67edcc40",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "3d5243ff-418c-43dc-980f-0e8d67edcc40",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "f82be7d3-527e-44e3-a99f-0e236095c1a2",
+     "isSidechain": false,
+     "promptId": "96c3608a-2f49-484b-ad6f-ff59eb272484",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample8",
+        "type": "tool_result",
+        "content": "File created successfully at: /home/xiaoli/sample/shop/src/new.ts (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "59247c2c-1048-496e-920f-b67a7ce45070",
+     "timestamp": "2026-12-24T22:24:56.751Z",
+     "toolUseResult": {
+      "type": "create",
+      "filePath": "/home/xiaoli/sample/shop/src/new.ts",
+      "content": "export const b = 2\n",
+      "structuredPatch": [],
+      "originalFile": null,
+      "userModified": false
+     },
+     "toolResultWriteKind": "create",
+     "sourceToolAssistantUUID": "f82be7d3-527e-44e3-a99f-0e236095c1a2",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "session_id": "3d5243ff-418c-43dc-980f-0e8d67edcc40",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "3d5243ff-418c-43dc-980f-0e8d67edcc40",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "633ce9b6-168e-4a8a-b53c-1c9832e28a32",
+     "isSidechain": false,
+     "promptId": "7653d7ec-d6cf-41b7-8d8b-262010c1b2cd",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "部署一下 [[ask]]"
+     },
+     "uuid": "9058c9d9-350d-45bd-bb41-8210952cc7a6",
+     "timestamp": "2026-12-24T22:25:02.533Z",
+     "permissionMode": "acceptEdits",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "7653d7ec-d6cf-41b7-8d8b-262010c1b2cd",
+     "turnPosition": {
+      "promptIndex": 2,
+      "turnIndex": 2
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "3d5243ff-418c-43dc-980f-0e8d67edcc40",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "e70e1357-41ba-4f52-b449-c77f63ea2999",
+     "isSidechain": false,
+     "promptId": "7653d7ec-d6cf-41b7-8d8b-262010c1b2cd",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Exit code 127\n(eval):1: command not found: npm",
+        "is_error": true,
+        "tool_use_id": "toolu_sample12"
+       }
+      ]
+     },
+     "uuid": "b757bfee-1aa3-43aa-bb0e-3a5d074f6f4f",
+     "timestamp": "2026-12-24T22:25:04.260Z",
+     "toolUseResult": "Error: Exit code 127\n(eval):1: command not found: npm",
+     "sandboxed": false,
+     "sourceToolAssistantUUID": "e70e1357-41ba-4f52-b449-c77f63ea2999",
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "user_temporary",
+      "grantScope": "once",
+      "reasonCode": "bashMiss:no-rule-match"
+     },
+     "session_id": "3d5243ff-418c-43dc-980f-0e8d67edcc40",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "3d5243ff-418c-43dc-980f-0e8d67edcc40",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "03e34ae6-5405-4207-b3b0-444268097af8",
+     "isSidechain": false,
+     "promptId": "d380b402-2180-4914-b303-88cd00a65b37",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "慢一点 [[slow 6]]"
+     },
+     "uuid": "3c54eb54-960b-491e-ac62-c1f245996e3f",
+     "timestamp": "2026-12-24T22:25:05.946Z",
+     "permissionMode": "acceptEdits",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "d380b402-2180-4914-b303-88cd00a65b37",
+     "turnPosition": {
+      "promptIndex": 3,
+      "turnIndex": 3
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "3d5243ff-418c-43dc-980f-0e8d67edcc40",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "enqueue",
+     "timestamp": "2026-12-24T22:25:07.453Z",
+     "sessionId": "3d5243ff-418c-43dc-980f-0e8d67edcc40",
+     "content": "还有一句 [[say]]"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "dequeue",
+     "timestamp": "2026-12-24T22:25:11.980Z",
+     "sessionId": "3d5243ff-418c-43dc-980f-0e8d67edcc40"
+    },
+    {
+     "parentUuid": "aa3c0d2d-18dc-4f5c-a41c-0e8e579f145b",
+     "isSidechain": false,
+     "promptId": "3198bb9a-160c-4497-aa11-e6b621cc6dbf",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "还有一句 [[say]]"
+     },
+     "uuid": "1209cf2a-d375-4c6a-b86f-8499a340a5be",
+     "timestamp": "2026-12-24T22:25:11.985Z",
+     "permissionMode": "acceptEdits",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "queued",
+     "sentAtMs": 1798151107442,
+     "turnOrigin": "human",
+     "turnPromptId": "3198bb9a-160c-4497-aa11-e6b621cc6dbf",
+     "turnPosition": {
+      "promptIndex": 4,
+      "turnIndex": 4
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "3d5243ff-418c-43dc-980f-0e8d67edcc40",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "18f2a66d-f3d0-4de4-a0d2-6ad831cc7b6a",
+     "isSidechain": false,
+     "promptId": "eaec661b-4ddc-40d6-9b29-87fd6a1e0092",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "停下 [[slow 20]]"
+     },
+     "uuid": "f6f30f0f-c16b-4828-a291-42b069c9fdfd",
+     "timestamp": "2026-12-24T22:25:18.577Z",
+     "permissionMode": "acceptEdits",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "eaec661b-4ddc-40d6-9b29-87fd6a1e0092",
+     "turnPosition": {
+      "promptIndex": 5,
+      "turnIndex": 5
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "3d5243ff-418c-43dc-980f-0e8d67edcc40",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "3d5243ff-418c-43dc-980f-0e8d67edcc40"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "acceptEdits",
+     "sessionId": "3d5243ff-418c-43dc-980f-0e8d67edcc40"
+    },
+    {
+     "parentUuid": "18f2a66d-f3d0-4de4-a0d2-6ad831cc7b6a",
+     "isSidechain": false,
+     "promptId": "74f4da9b-929e-4f89-8aca-5a8ffb61c225",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "停下 [[slow 20]]换了一种 [[say]]"
+     },
+     "uuid": "7f0aba94-5308-4439-889f-9387c9701655",
+     "timestamp": "2026-12-24T22:25:21.383Z",
+     "permissionMode": "plan",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "74f4da9b-929e-4f89-8aca-5a8ffb61c225",
+     "turnPosition": {
+      "promptIndex": 5,
+      "turnIndex": 5
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "3d5243ff-418c-43dc-980f-0e8d67edcc40",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "slow-20-say-valiant-lighthouse"
+    }
+   ],
+   "hooks": [
+    {
+     "event": "UserPromptSubmit",
+     "mode": "acceptEdits"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "acceptEdits",
+     "tool": "Read"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "acceptEdits",
+     "tool": "Read"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "acceptEdits",
+     "tool": "Edit"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "acceptEdits",
+     "tool": "Edit"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "acceptEdits",
+     "tool": "Bash"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "acceptEdits",
+     "tool": "Write"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "acceptEdits",
+     "tool": "Write"
+    },
+    {
+     "event": "Stop",
+     "mode": "acceptEdits"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "acceptEdits"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "acceptEdits",
+     "tool": "Bash"
+    },
+    {
+     "event": "PermissionRequest",
+     "mode": "acceptEdits",
+     "tool": "Bash"
+    },
+    {
+     "event": "Stop",
+     "mode": "acceptEdits"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "acceptEdits"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "acceptEdits"
+    },
+    {
+     "event": "Stop",
+     "mode": "acceptEdits"
+    },
+    {
+     "event": "Stop",
+     "mode": "acceptEdits"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "acceptEdits"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "plan"
+    },
+    {
+     "event": "Stop",
+     "mode": "plan"
+    }
+   ]
+  },
+  {
+   "args": [
+    "--permission-mode",
+    "plan"
+   ],
+   "asked": [
+    {
+     "during": "work",
+     "waitingFor": "permission prompt"
+    },
+    {
+     "during": "work",
+     "waitingFor": "permission prompt"
+    },
+    {
+     "during": "work",
+     "waitingFor": "permission prompt"
+    },
+    {
+     "during": "ask",
+     "waitingFor": "permission prompt"
+    },
+    {
+     "during": "ask",
+     "waitingFor": "permission prompt"
+    }
+   ],
+   "records": [
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "plan",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6"
+    },
+    {
+     "parentUuid": null,
+     "isSidechain": false,
+     "promptId": "0f544925-26b9-4d81-ae5e-d739bff1814c",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "把重试次数改成 3 [[work]]"
+     },
+     "uuid": "84f862b4-23b0-4516-b3ee-960aef919899",
+     "timestamp": "2026-12-24T22:25:49.219Z",
+     "permissionMode": "plan",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "0f544925-26b9-4d81-ae5e-d739bff1814c",
+     "turnPosition": {
+      "promptIndex": 1,
+      "turnIndex": 1
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "3-work-toasty-spring"
+    },
+    {
+     "parentUuid": "eb0f9b42-e3e7-4aed-9bff-fea00b23da68",
+     "isSidechain": false,
+     "promptId": "0f544925-26b9-4d81-ae5e-d739bff1814c",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample2",
+        "type": "tool_result",
+        "content": "1\texport const retry = 1\n2\t"
+       }
+      ]
+     },
+     "uuid": "fb4ff336-bf9d-4330-a140-e826426edf0f",
+     "timestamp": "2026-12-24T22:25:49.303Z",
+     "toolUseResult": {
+      "type": "text",
+      "file": {
+       "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+       "content": "export const retry = 1\n",
+       "numLines": 2,
+       "startLine": 1,
+       "totalLines": 2
+      }
+     },
+     "sourceToolAssistantUUID": "eb0f9b42-e3e7-4aed-9bff-fea00b23da68",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "session_id": "01720c53-d491-49b6-9f48-537e2ddbadc6",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "3-work-toasty-spring"
+    },
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "plan",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6"
+    },
+    {
+     "parentUuid": "14f00248-d1f2-464e-ac32-d68cdbd507bc",
+     "isSidechain": false,
+     "promptId": "0f544925-26b9-4d81-ae5e-d739bff1814c",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample4",
+        "type": "tool_result",
+        "content": "The file /home/xiaoli/sample/shop/src/a.ts has been updated successfully. (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "c096b2b3-d040-4c10-a85f-3971d9dedfd1",
+     "timestamp": "2026-12-24T22:25:50.950Z",
+     "toolUseResult": {
+      "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+      "oldString": "retry = 1",
+      "newString": "retry = 3",
+      "originalFile": "export const retry = 1\n",
+      "structuredPatch": [
+       {
+        "oldStart": 1,
+        "oldLines": 1,
+        "newStart": 1,
+        "newLines": 1,
+        "lines": [
+         "-export const retry = 1",
+         "+export const retry = 3"
+        ]
+       }
+      ],
+      "userModified": false,
+      "replaceAll": false
+     },
+     "sourceToolAssistantUUID": "14f00248-d1f2-464e-ac32-d68cdbd507bc",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "user_temporary",
+      "grantScope": "once",
+      "reasonCode": "mode:plan"
+     },
+     "session_id": "01720c53-d491-49b6-9f48-537e2ddbadc6",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "3-work-toasty-spring"
+    },
+    {
+     "parentUuid": "0ce0870f-d7b5-4fa4-8a99-3ecfa2845c37",
+     "isSidechain": false,
+     "promptId": "0f544925-26b9-4d81-ae5e-d739bff1814c",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+        "is_error": true,
+        "tool_use_id": "toolu_sample6"
+       }
+      ]
+     },
+     "uuid": "6ca67f18-bd4d-4530-8472-5b218d5cd8ec",
+     "timestamp": "2026-12-24T22:25:50.992Z",
+     "toolUseResult": "Error: Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+     "sandboxed": false,
+     "sourceToolAssistantUUID": "0ce0870f-d7b5-4fa4-8a99-3ecfa2845c37",
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "subcommandResults"
+     },
+     "session_id": "01720c53-d491-49b6-9f48-537e2ddbadc6",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "3-work-toasty-spring"
+    },
+    {
+     "parentUuid": "bd646651-5c60-4a3a-891b-dc7a68badade",
+     "isSidechain": false,
+     "promptId": "0f544925-26b9-4d81-ae5e-d739bff1814c",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample8",
+        "type": "tool_result",
+        "content": "File created successfully at: /home/xiaoli/sample/shop/src/new.ts (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "2ea1c2cd-6473-4db9-826e-e636e013c30d",
+     "timestamp": "2026-12-24T22:25:52.142Z",
+     "toolUseResult": {
+      "type": "create",
+      "filePath": "/home/xiaoli/sample/shop/src/new.ts",
+      "content": "export const b = 2\n",
+      "structuredPatch": [],
+      "originalFile": null,
+      "userModified": false
+     },
+     "toolResultWriteKind": "create",
+     "sourceToolAssistantUUID": "bd646651-5c60-4a3a-891b-dc7a68badade",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "user_temporary",
+      "grantScope": "once",
+      "reasonCode": "mode:plan"
+     },
+     "session_id": "01720c53-d491-49b6-9f48-537e2ddbadc6",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "3-work-toasty-spring"
+    },
+    {
+     "parentUuid": "4b842728-2818-4441-bfcd-6632ecd57584",
+     "isSidechain": false,
+     "promptId": "cdddc62e-2750-4044-91fa-e8975cc1a2f2",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "部署一下 [[ask]]"
+     },
+     "uuid": "6caa8026-80eb-42dd-a069-8d30e466772a",
+     "timestamp": "2026-12-24T22:25:53.819Z",
+     "permissionMode": "plan",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "cdddc62e-2750-4044-91fa-e8975cc1a2f2",
+     "turnPosition": {
+      "promptIndex": 2,
+      "turnIndex": 2
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "3-work-toasty-spring"
+    },
+    {
+     "parentUuid": "82f998f9-a6c9-4f67-a935-3a53508c97b1",
+     "isSidechain": false,
+     "promptId": "cdddc62e-2750-4044-91fa-e8975cc1a2f2",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "The user doesn't want to proceed with this tool use. The tool use was rejected (…",
+        "is_error": true,
+        "tool_use_id": "toolu_sample12"
+       }
+      ]
+     },
+     "uuid": "6b2abe09-9625-430b-bf9e-7e1bec38a3fc",
+     "timestamp": "2026-12-24T22:25:55.522Z",
+     "toolUseResult": "User rejected tool use",
+     "toolDenialKind": "user-rejected",
+     "toolDenialBeforeRun": true,
+     "sourceToolAssistantUUID": "82f998f9-a6c9-4f67-a935-3a53508c97b1",
+     "toolDenialByPerson": true,
+     "session_id": "01720c53-d491-49b6-9f48-537e2ddbadc6",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "3-work-toasty-spring"
+    },
+    {
+     "parentUuid": "6b2abe09-9625-430b-bf9e-7e1bec38a3fc",
+     "isSidechain": false,
+     "promptId": "cdddc62e-2750-4044-91fa-e8975cc1a2f2",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "[Request interrupted by user for tool use]"
+       }
+      ]
+     },
+     "rowSource": "harness",
+     "uuid": "9ffa6bb3-9cba-4cc8-bec5-e160dc61280f",
+     "timestamp": "2026-12-24T22:25:55.522Z",
+     "session_id": "01720c53-d491-49b6-9f48-537e2ddbadc6",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "3-work-toasty-spring"
+    },
+    {
+     "parentUuid": "9ffa6bb3-9cba-4cc8-bec5-e160dc61280f",
+     "isSidechain": false,
+     "promptId": "c9337798-1f67-4cb4-a0e0-a7eae160b8ba",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "慢一点 [[slow 6]]"
+     },
+     "uuid": "b451a473-cbe9-4d3c-8fb3-9c18905ab311",
+     "timestamp": "2026-12-24T22:25:57.225Z",
+     "permissionMode": "plan",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "c9337798-1f67-4cb4-a0e0-a7eae160b8ba",
+     "turnPosition": {
+      "promptIndex": 3,
+      "turnIndex": 3
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "3-work-toasty-spring"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "enqueue",
+     "timestamp": "2026-12-24T22:25:58.732Z",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6",
+     "content": "还有一句 [[say]]"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "dequeue",
+     "timestamp": "2026-12-24T22:26:03.263Z",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6"
+    },
+    {
+     "parentUuid": "d2fe5589-5723-4049-b84b-b0463116c9fe",
+     "isSidechain": false,
+     "promptId": "e62f35cb-4c8b-4343-80b1-825810b91237",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "还有一句 [[say]]"
+     },
+     "uuid": "5d151ae9-6e6d-4e63-a454-0eca14df010a",
+     "timestamp": "2026-12-24T22:26:03.269Z",
+     "permissionMode": "plan",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "queued",
+     "sentAtMs": 1798151158722,
+     "turnOrigin": "human",
+     "turnPromptId": "e62f35cb-4c8b-4343-80b1-825810b91237",
+     "turnPosition": {
+      "promptIndex": 4,
+      "turnIndex": 4
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "3-work-toasty-spring"
+    },
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "plan",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6"
+    },
+    {
+     "parentUuid": "88c4c24c-93ed-4cb0-9a1c-8396026dced9",
+     "isSidechain": false,
+     "promptId": "bb2440c6-b258-4939-996b-dec13483e461",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "停下 [[slow 20]]"
+     },
+     "uuid": "f1595679-134b-44f5-b6a6-b6dbb1aa8b67",
+     "timestamp": "2026-12-24T22:26:09.843Z",
+     "permissionMode": "plan",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "bb2440c6-b258-4939-996b-dec13483e461",
+     "turnPosition": {
+      "promptIndex": 5,
+      "turnIndex": 5
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "3-work-toasty-spring"
+    },
+    {
+     "parentUuid": "88c4c24c-93ed-4cb0-9a1c-8396026dced9",
+     "isSidechain": false,
+     "promptId": "3684615b-5095-44fa-9b11-b193ef01f1c9",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "停下 [[slow 20]]换了一种 [[say]]"
+     },
+     "uuid": "c86889f4-0c6b-443a-b630-66df06ecbcd1",
+     "timestamp": "2026-12-24T22:26:12.643Z",
+     "permissionMode": "auto",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "3684615b-5095-44fa-9b11-b193ef01f1c9",
+     "turnPosition": {
+      "promptIndex": 5,
+      "turnIndex": 5
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "01720c53-d491-49b6-9f48-537e2ddbadc6",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "3-work-toasty-spring"
+    }
+   ],
+   "hooks": [
+    {
+     "event": "UserPromptSubmit",
+     "mode": "plan"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "plan",
+     "tool": "Read"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "plan",
+     "tool": "Read"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "plan",
+     "tool": "Edit"
+    },
+    {
+     "event": "PermissionRequest",
+     "mode": "plan",
+     "tool": "Edit"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "plan",
+     "tool": "Edit"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "plan",
+     "tool": "Bash"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "plan",
+     "tool": "Write"
+    },
+    {
+     "event": "PermissionRequest",
+     "mode": "plan",
+     "tool": "Write"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "plan",
+     "tool": "Write"
+    },
+    {
+     "event": "Stop",
+     "mode": "plan"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "plan"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "plan",
+     "tool": "Bash"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "plan"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "plan"
+    },
+    {
+     "event": "Stop",
+     "mode": "plan"
+    },
+    {
+     "event": "Stop",
+     "mode": "plan"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "plan"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "auto"
+    },
+    {
+     "event": "Stop",
+     "mode": "auto"
+    }
+   ]
+  },
+  {
+   "args": [
+    "--dangerously-skip-permissions"
+   ],
+   "again": [
+    "--permission-mode",
+    "default"
+   ],
+   "asked": [],
+   "records": [
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "bypassPermissions",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f"
+    },
+    {
+     "parentUuid": null,
+     "isSidechain": false,
+     "promptId": "0c39687b-5ad4-49b5-a520-ccedb685ef21",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "把重试次数改成 3 [[work]]"
+     },
+     "uuid": "25bb7a8f-6a42-4222-a44b-6df1f7a3c76d",
+     "timestamp": "2026-12-24T22:25:49.170Z",
+     "permissionMode": "bypassPermissions",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "0c39687b-5ad4-49b5-a520-ccedb685ef21",
+     "turnPosition": {
+      "promptIndex": 1,
+      "turnIndex": 1
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "13b8551d-5043-4138-8026-d8370a4aeac0",
+     "isSidechain": false,
+     "promptId": "0c39687b-5ad4-49b5-a520-ccedb685ef21",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample2",
+        "type": "tool_result",
+        "content": "1\texport const retry = 1\n2\t"
+       }
+      ]
+     },
+     "uuid": "9b30f6b0-e154-423b-9fdf-815c83e605dc",
+     "timestamp": "2026-12-24T22:25:49.262Z",
+     "toolUseResult": {
+      "type": "text",
+      "file": {
+       "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+       "content": "export const retry = 1\n",
+       "numLines": 2,
+       "startLine": 1,
+       "totalLines": 2
+      }
+     },
+     "sourceToolAssistantUUID": "13b8551d-5043-4138-8026-d8370a4aeac0",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "session_id": "e0235912-1434-435b-a63d-452d7f33cb0f",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "6fa849f3-6041-49ee-b17e-35748fc90750",
+     "isSidechain": false,
+     "promptId": "0c39687b-5ad4-49b5-a520-ccedb685ef21",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample4",
+        "type": "tool_result",
+        "content": "The file /home/xiaoli/sample/shop/src/a.ts has been updated successfully. (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "12b8442f-3786-4bc5-a4f7-8862937588e9",
+     "timestamp": "2026-12-24T22:25:49.321Z",
+     "toolUseResult": {
+      "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+      "oldString": "retry = 1",
+      "newString": "retry = 3",
+      "originalFile": "export const retry = 1\n",
+      "structuredPatch": [
+       {
+        "oldStart": 1,
+        "oldLines": 1,
+        "newStart": 1,
+        "newLines": 1,
+        "lines": [
+         "-export const retry = 1",
+         "+export const retry = 3"
+        ]
+       }
+      ],
+      "userModified": false,
+      "replaceAll": false
+     },
+     "sourceToolAssistantUUID": "6fa849f3-6041-49ee-b17e-35748fc90750",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "session_id": "e0235912-1434-435b-a63d-452d7f33cb0f",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "bypassPermissions",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f"
+    },
+    {
+     "parentUuid": "603505a0-2b99-4697-bb39-73e629ab9dd2",
+     "isSidechain": false,
+     "promptId": "0c39687b-5ad4-49b5-a520-ccedb685ef21",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+        "is_error": true,
+        "tool_use_id": "toolu_sample6"
+       }
+      ]
+     },
+     "uuid": "bc173479-922f-4847-b900-d1edcfbf6c2b",
+     "timestamp": "2026-12-24T22:25:49.380Z",
+     "toolUseResult": "Error: Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+     "sandboxed": false,
+     "sourceToolAssistantUUID": "603505a0-2b99-4697-bb39-73e629ab9dd2",
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "session_id": "e0235912-1434-435b-a63d-452d7f33cb0f",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "f5ccb610-8b1c-4049-a3d9-2449e84e595d",
+     "isSidechain": false,
+     "promptId": "0c39687b-5ad4-49b5-a520-ccedb685ef21",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample8",
+        "type": "tool_result",
+        "content": "File created successfully at: /home/xiaoli/sample/shop/src/new.ts (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "d1b026c1-d30d-4d53-b259-1702eda15118",
+     "timestamp": "2026-12-24T22:25:49.427Z",
+     "toolUseResult": {
+      "type": "create",
+      "filePath": "/home/xiaoli/sample/shop/src/new.ts",
+      "content": "export const b = 2\n",
+      "structuredPatch": [],
+      "originalFile": null,
+      "userModified": false
+     },
+     "toolResultWriteKind": "create",
+     "sourceToolAssistantUUID": "f5ccb610-8b1c-4049-a3d9-2449e84e595d",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "session_id": "e0235912-1434-435b-a63d-452d7f33cb0f",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "6517d5ba-c9c5-4e38-917d-0b3f3609e377",
+     "isSidechain": false,
+     "promptId": "f31855ce-7178-457a-8577-ddb8243f22aa",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "部署一下 [[ask]]"
+     },
+     "uuid": "d1424208-6925-4ab3-ba77-8781bf9b2f62",
+     "timestamp": "2026-12-24T22:25:55.174Z",
+     "permissionMode": "bypassPermissions",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "f31855ce-7178-457a-8577-ddb8243f22aa",
+     "turnPosition": {
+      "promptIndex": 2,
+      "turnIndex": 2
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "6b90ddec-297d-480f-be4b-855216b576ec",
+     "isSidechain": false,
+     "promptId": "f31855ce-7178-457a-8577-ddb8243f22aa",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Exit code 127\n(eval):1: command not found: npm",
+        "is_error": true,
+        "tool_use_id": "toolu_sample12"
+       }
+      ]
+     },
+     "uuid": "c67a6bc9-e0ac-4e38-90f0-7a5e5834569c",
+     "timestamp": "2026-12-24T22:25:55.219Z",
+     "toolUseResult": "Error: Exit code 127\n(eval):1: command not found: npm",
+     "sandboxed": false,
+     "sourceToolAssistantUUID": "6b90ddec-297d-480f-be4b-855216b576ec",
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "session_id": "e0235912-1434-435b-a63d-452d7f33cb0f",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "54555939-3a49-41f4-93bf-fba60667d7ca",
+     "isSidechain": false,
+     "promptId": "97465e81-6916-4150-838c-e6adc7279b00",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "慢一点 [[slow 6]]"
+     },
+     "uuid": "94bcacc1-da24-4680-b551-e3a58c6b186c",
+     "timestamp": "2026-12-24T22:26:01.182Z",
+     "permissionMode": "bypassPermissions",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "97465e81-6916-4150-838c-e6adc7279b00",
+     "turnPosition": {
+      "promptIndex": 3,
+      "turnIndex": 3
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "enqueue",
+     "timestamp": "2026-12-24T22:26:02.685Z",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f",
+     "content": "还有一句 [[say]]"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "dequeue",
+     "timestamp": "2026-12-24T22:26:07.215Z",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f"
+    },
+    {
+     "parentUuid": "a918a84f-c2db-4de1-86ed-2a6f1efb3379",
+     "isSidechain": false,
+     "promptId": "202f2176-3945-43c0-ace6-d5b3e1907d30",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "还有一句 [[say]]"
+     },
+     "uuid": "359df263-df76-4e4e-9375-9994af219201",
+     "timestamp": "2026-12-24T22:26:07.222Z",
+     "permissionMode": "bypassPermissions",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "queued",
+     "sentAtMs": 1798151162676,
+     "turnOrigin": "human",
+     "turnPromptId": "202f2176-3945-43c0-ace6-d5b3e1907d30",
+     "turnPosition": {
+      "promptIndex": 4,
+      "turnIndex": 4
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "bypassPermissions",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f"
+    },
+    {
+     "parentUuid": "3b482b00-d0cf-4d2c-9397-f3e25fdcc3c3",
+     "isSidechain": false,
+     "promptId": "d0c3bf00-82f4-4438-8dbb-e535a0bbbe9c",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "停下 [[slow 20]]"
+     },
+     "uuid": "553103c0-5701-42f2-84a4-17ee898285a8",
+     "timestamp": "2026-12-24T22:26:13.779Z",
+     "permissionMode": "bypassPermissions",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "d0c3bf00-82f4-4438-8dbb-e535a0bbbe9c",
+     "turnPosition": {
+      "promptIndex": 5,
+      "turnIndex": 5
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "3b482b00-d0cf-4d2c-9397-f3e25fdcc3c3",
+     "isSidechain": false,
+     "promptId": "a443e475-8145-47bd-95b9-bb95acf68794",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "停下 [[slow 20]]换了一种 [[say]]"
+     },
+     "uuid": "23dae09f-3ad4-428b-8137-40df4409342d",
+     "timestamp": "2026-12-24T22:26:16.576Z",
+     "permissionMode": "auto",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "a443e475-8145-47bd-95b9-bb95acf68794",
+     "turnPosition": {
+      "promptIndex": 5,
+      "turnIndex": 5
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "89d1f659-7393-4820-b4c4-430dddd239ca",
+     "isSidechain": false,
+     "promptId": "8e79035d-8fb7-4108-bc5b-b286911a06e5",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "接着来 [[say]]"
+     },
+     "uuid": "7fe71a24-1fc1-40d0-86d9-186fd551dd5a",
+     "timestamp": "2026-12-24T22:26:39.180Z",
+     "permissionMode": "default",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "8e79035d-8fb7-4108-bc5b-b286911a06e5",
+     "turnPosition": {
+      "promptIndex": 6,
+      "turnIndex": 6
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "e0235912-1434-435b-a63d-452d7f33cb0f",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    }
+   ],
+   "hooks": [
+    {
+     "event": "UserPromptSubmit",
+     "mode": "bypassPermissions"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "bypassPermissions",
+     "tool": "Read"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "bypassPermissions",
+     "tool": "Read"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "bypassPermissions",
+     "tool": "Edit"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "bypassPermissions",
+     "tool": "Edit"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "bypassPermissions",
+     "tool": "Bash"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "bypassPermissions",
+     "tool": "Write"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "bypassPermissions",
+     "tool": "Write"
+    },
+    {
+     "event": "Stop",
+     "mode": "bypassPermissions"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "bypassPermissions"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "bypassPermissions",
+     "tool": "Bash"
+    },
+    {
+     "event": "Stop",
+     "mode": "bypassPermissions"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "bypassPermissions"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "bypassPermissions"
+    },
+    {
+     "event": "Stop",
+     "mode": "bypassPermissions"
+    },
+    {
+     "event": "Stop",
+     "mode": "bypassPermissions"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "bypassPermissions"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "auto"
+    },
+    {
+     "event": "Stop",
+     "mode": "auto"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "default"
+    },
+    {
+     "event": "Stop",
+     "mode": "default"
+    }
+   ]
+  },
+  {
+   "args": [
+    "--permission-mode",
+    "auto"
+   ],
+   "asked": [
+    {
+     "during": "ask",
+     "waitingFor": "dialog open"
+    },
+    {
+     "during": "ask",
+     "waitingFor": "dialog open"
+    },
+    {
+     "during": "ask",
+     "waitingFor": "permission prompt"
+    }
+   ],
+   "records": [
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "auto",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54"
+    },
+    {
+     "parentUuid": null,
+     "isSidechain": false,
+     "promptId": "c80b74a4-990e-48d8-b0f4-024367ef89ad",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "把重试次数改成 3 [[work]]"
+     },
+     "uuid": "1def4cf8-97ae-4e2a-bc86-2862527e1448",
+     "timestamp": "2026-12-24T22:25:49.170Z",
+     "permissionMode": "auto",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "c80b74a4-990e-48d8-b0f4-024367ef89ad",
+     "turnPosition": {
+      "promptIndex": 1,
+      "turnIndex": 1
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "d9d73e41-9167-47bf-96b7-b35a16a9cd87",
+     "isSidechain": false,
+     "promptId": "c80b74a4-990e-48d8-b0f4-024367ef89ad",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample2",
+        "type": "tool_result",
+        "content": "1\texport const retry = 1\n2\t"
+       }
+      ]
+     },
+     "uuid": "c781a657-38c9-4855-8089-5294f6cbf1df",
+     "timestamp": "2026-12-24T22:25:49.268Z",
+     "toolUseResult": {
+      "type": "text",
+      "file": {
+       "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+       "content": "export const retry = 1\n",
+       "numLines": 2,
+       "startLine": 1,
+       "totalLines": 2
+      }
+     },
+     "sourceToolAssistantUUID": "d9d73e41-9167-47bf-96b7-b35a16a9cd87",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "session_id": "90d63360-1b69-4ee7-a919-e006770ded54",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "auto",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54"
+    },
+    {
+     "parentUuid": "9c9607e4-e17c-4651-90a1-fd3a1374bbac",
+     "isSidechain": false,
+     "promptId": "c80b74a4-990e-48d8-b0f4-024367ef89ad",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample4",
+        "type": "tool_result",
+        "content": "The file /home/xiaoli/sample/shop/src/a.ts has been updated successfully. (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "33705a43-848a-41f1-91de-bb4854b897a0",
+     "timestamp": "2026-12-24T22:25:49.329Z",
+     "toolUseResult": {
+      "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+      "oldString": "retry = 1",
+      "newString": "retry = 3",
+      "originalFile": "export const retry = 1\n",
+      "structuredPatch": [
+       {
+        "oldStart": 1,
+        "oldLines": 1,
+        "newStart": 1,
+        "newLines": 1,
+        "lines": [
+         "-export const retry = 1",
+         "+export const retry = 3"
+        ]
+       }
+      ],
+      "userModified": false,
+      "replaceAll": false
+     },
+     "sourceToolAssistantUUID": "9c9607e4-e17c-4651-90a1-fd3a1374bbac",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "session_id": "90d63360-1b69-4ee7-a919-e006770ded54",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "2488d93a-1e92-42dd-88b1-fa102507690b",
+     "isSidechain": false,
+     "promptId": "c80b74a4-990e-48d8-b0f4-024367ef89ad",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+        "is_error": true,
+        "tool_use_id": "toolu_sample6"
+       }
+      ]
+     },
+     "uuid": "e869e13a-d2b3-4dfe-967c-d7972bb193c7",
+     "timestamp": "2026-12-24T22:25:49.394Z",
+     "toolUseResult": "Error: Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+     "sandboxed": false,
+     "sourceToolAssistantUUID": "2488d93a-1e92-42dd-88b1-fa102507690b",
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "subcommandResults"
+     },
+     "session_id": "90d63360-1b69-4ee7-a919-e006770ded54",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "07e68e05-11f6-4b1a-b58a-8abd182c82ab",
+     "isSidechain": false,
+     "promptId": "c80b74a4-990e-48d8-b0f4-024367ef89ad",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample8",
+        "type": "tool_result",
+        "content": "File created successfully at: /home/xiaoli/sample/shop/src/new.ts (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "fdd07a78-8632-48d8-aad2-b84d3baa12ec",
+     "timestamp": "2026-12-24T22:25:49.445Z",
+     "toolUseResult": {
+      "type": "create",
+      "filePath": "/home/xiaoli/sample/shop/src/new.ts",
+      "content": "export const b = 2\n",
+      "structuredPatch": [],
+      "originalFile": null,
+      "userModified": false
+     },
+     "toolResultWriteKind": "create",
+     "sourceToolAssistantUUID": "07e68e05-11f6-4b1a-b58a-8abd182c82ab",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "session_id": "90d63360-1b69-4ee7-a919-e006770ded54",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "25f5ac9f-d68c-46fa-9683-2675cbcb0319",
+     "isSidechain": false,
+     "promptId": "98ed0a1e-fa12-4018-8096-81d2361ae856",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "部署一下 [[ask]]"
+     },
+     "uuid": "3d3a519b-e682-424b-80e6-c114f97dafec",
+     "timestamp": "2026-12-24T22:25:55.180Z",
+     "permissionMode": "auto",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "98ed0a1e-fa12-4018-8096-81d2361ae856",
+     "turnPosition": {
+      "promptIndex": 2,
+      "turnIndex": 2
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "b84b09af-f653-4704-b84e-73f2bc8a68de",
+     "isSidechain": false,
+     "promptId": "98ed0a1e-fa12-4018-8096-81d2361ae856",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "The user doesn't want to proceed with this tool use. The tool use was rejected (…",
+        "is_error": true,
+        "tool_use_id": "toolu_sample12"
+       }
+      ]
+     },
+     "uuid": "5d34bc0b-da8e-4f22-9d20-f9fdc546d863",
+     "timestamp": "2026-12-24T22:25:58.085Z",
+     "toolUseResult": "User rejected tool use",
+     "toolDenialKind": "user-rejected",
+     "toolDenialBeforeRun": true,
+     "sourceToolAssistantUUID": "b84b09af-f653-4704-b84e-73f2bc8a68de",
+     "toolDenialByPerson": true,
+     "session_id": "90d63360-1b69-4ee7-a919-e006770ded54",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "5d34bc0b-da8e-4f22-9d20-f9fdc546d863",
+     "isSidechain": false,
+     "promptId": "98ed0a1e-fa12-4018-8096-81d2361ae856",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "[Request interrupted by user for tool use]"
+       }
+      ]
+     },
+     "rowSource": "harness",
+     "uuid": "548e8d41-c5c6-4887-aab6-8ea82c943ceb",
+     "timestamp": "2026-12-24T22:25:58.086Z",
+     "session_id": "90d63360-1b69-4ee7-a919-e006770ded54",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "548e8d41-c5c6-4887-aab6-8ea82c943ceb",
+     "isSidechain": false,
+     "promptId": "58a85087-6937-4243-8135-30a3666c9ef3",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "慢一点 [[slow 6]]"
+     },
+     "uuid": "3f6056d1-58a7-44b4-994c-522b926d8043",
+     "timestamp": "2026-12-24T22:25:59.784Z",
+     "permissionMode": "auto",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "58a85087-6937-4243-8135-30a3666c9ef3",
+     "turnPosition": {
+      "promptIndex": 3,
+      "turnIndex": 3
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "enqueue",
+     "timestamp": "2026-12-24T22:26:01.293Z",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54",
+     "content": "还有一句 [[say]]"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "dequeue",
+     "timestamp": "2026-12-24T22:26:05.822Z",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54"
+    },
+    {
+     "parentUuid": "94cf17f9-a334-4c72-843a-bc2f5443d5ba",
+     "isSidechain": false,
+     "promptId": "b1d38693-0680-451f-b68e-7ad23e20bc91",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "还有一句 [[say]]"
+     },
+     "uuid": "18ccea9b-6343-44ff-abe1-9a640bd058f5",
+     "timestamp": "2026-12-24T22:26:05.828Z",
+     "permissionMode": "auto",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "queued",
+     "sentAtMs": 1798151161282,
+     "turnOrigin": "human",
+     "turnPromptId": "b1d38693-0680-451f-b68e-7ad23e20bc91",
+     "turnPosition": {
+      "promptIndex": 4,
+      "turnIndex": 4
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "auto",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54"
+    },
+    {
+     "parentUuid": "aed1cb03-ee68-4395-b82d-0ebde8086b99",
+     "isSidechain": false,
+     "promptId": "e978e443-3481-44ad-a796-007f91c4f6ef",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "停下 [[slow 20]]"
+     },
+     "uuid": "f83f8b08-2f33-4944-9b71-97112683599c",
+     "timestamp": "2026-12-24T22:26:12.456Z",
+     "permissionMode": "auto",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "e978e443-3481-44ad-a796-007f91c4f6ef",
+     "turnPosition": {
+      "promptIndex": 5,
+      "turnIndex": 5
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "aed1cb03-ee68-4395-b82d-0ebde8086b99",
+     "isSidechain": false,
+     "promptId": "ae947b9d-8f72-4d00-b70c-f88e6829ed37",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "停下 [[slow 20]]换了一种 [[say]]"
+     },
+     "uuid": "2986fe5e-096c-431b-8e4a-5dd75ea77f6c",
+     "timestamp": "2026-12-24T22:26:15.258Z",
+     "permissionMode": "default",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "ae947b9d-8f72-4d00-b70c-f88e6829ed37",
+     "turnPosition": {
+      "promptIndex": 5,
+      "turnIndex": 5
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "90d63360-1b69-4ee7-a919-e006770ded54",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    }
+   ],
+   "hooks": [
+    {
+     "event": "UserPromptSubmit",
+     "mode": "auto"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "auto",
+     "tool": "Read"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "auto",
+     "tool": "Read"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "auto",
+     "tool": "Edit"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "auto",
+     "tool": "Edit"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "auto",
+     "tool": "Bash"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "auto",
+     "tool": "Write"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "auto",
+     "tool": "Write"
+    },
+    {
+     "event": "Stop",
+     "mode": "auto"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "auto"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "auto",
+     "tool": "Bash"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "auto"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "auto"
+    },
+    {
+     "event": "Stop",
+     "mode": "auto"
+    },
+    {
+     "event": "Stop",
+     "mode": "auto"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "auto"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "default"
+    },
+    {
+     "event": "Stop",
+     "mode": "default"
+    }
+   ]
+  },
+  {
+   "args": [
+    "--permission-mode",
+    "dontAsk"
+   ],
+   "asked": [],
+   "records": [
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "dontAsk",
+     "sessionId": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259"
+    },
+    {
+     "parentUuid": null,
+     "isSidechain": false,
+     "promptId": "ca876aca-253f-456f-a3db-c262bf69533e",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "把重试次数改成 3 [[work]]"
+     },
+     "uuid": "b0245de0-d6f7-4f17-b6ad-bc5a2e400a47",
+     "timestamp": "2026-12-24T22:26:45.714Z",
+     "permissionMode": "dontAsk",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "ca876aca-253f-456f-a3db-c262bf69533e",
+     "turnPosition": {
+      "promptIndex": 1,
+      "turnIndex": 1
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "c86d28c3-b3ee-4b86-9ceb-88202861e87d",
+     "isSidechain": false,
+     "promptId": "ca876aca-253f-456f-a3db-c262bf69533e",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample2",
+        "type": "tool_result",
+        "content": "1\texport const retry = 1\n2\t"
+       }
+      ]
+     },
+     "uuid": "33b358af-2367-4e89-b7e7-4cf1fdc78284",
+     "timestamp": "2026-12-24T22:26:45.771Z",
+     "toolUseResult": {
+      "type": "text",
+      "file": {
+       "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+       "content": "export const retry = 1\n",
+       "numLines": 2,
+       "startLine": 1,
+       "totalLines": 2
+      }
+     },
+     "sourceToolAssistantUUID": "c86d28c3-b3ee-4b86-9ceb-88202861e87d",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "session_id": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "418a8369-c0b8-4857-b711-9ef477b039ba",
+     "isSidechain": false,
+     "promptId": "ca876aca-253f-456f-a3db-c262bf69533e",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Permission to use Edit has been denied because Claude Code is running in don't a…",
+        "is_error": true,
+        "tool_use_id": "toolu_sample4"
+       }
+      ]
+     },
+     "uuid": "5c69f1c1-e84f-45bd-92be-66a3021969c7",
+     "timestamp": "2026-12-24T22:26:45.794Z",
+     "toolUseResult": "Error: Permission to use Edit has been denied because Claude Code is running in …",
+     "toolDenialKind": "permission-rule",
+     "toolRefusal": {
+      "advice": "IMPORTANT: You *may* attempt to accomplish this action using other tools that mi…"
+     },
+     "sourceToolAssistantUUID": "418a8369-c0b8-4857-b711-9ef477b039ba",
+     "permissionDecision": {
+      "decision": "reject",
+      "source": "config",
+      "reasonType": "mode",
+      "reasonCode": "mode:dontAsk"
+     },
+     "session_id": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "7d5bf992-f8fb-4ae2-858c-e8c1210e135e",
+     "isSidechain": false,
+     "promptId": "ca876aca-253f-456f-a3db-c262bf69533e",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Exit code 2\nexport const retry = 1\nls: cannot access 'not-there': No such file or directory",
+        "is_error": true,
+        "tool_use_id": "toolu_sample6"
+       }
+      ]
+     },
+     "uuid": "350c0ac1-b937-46d1-b255-1cc752807255",
+     "timestamp": "2026-12-24T22:26:45.833Z",
+     "toolUseResult": "Error: Exit code 2\nexport const retry = 1\nls: cannot access 'not-there': No such file or directory",
+     "sandboxed": false,
+     "sourceToolAssistantUUID": "7d5bf992-f8fb-4ae2-858c-e8c1210e135e",
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "subcommandResults"
+     },
+     "session_id": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "dontAsk",
+     "sessionId": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259"
+    },
+    {
+     "parentUuid": "66963a56-7931-4922-b706-4e804a172c5a",
+     "isSidechain": false,
+     "promptId": "ca876aca-253f-456f-a3db-c262bf69533e",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Permission to use Write has been denied because Claude Code is running in don't …",
+        "is_error": true,
+        "tool_use_id": "toolu_sample8"
+       }
+      ]
+     },
+     "uuid": "4f4d0d5c-5a34-4980-9eb2-1e78c206ded8",
+     "timestamp": "2026-12-24T22:26:45.853Z",
+     "toolUseResult": "Error: Permission to use Write has been denied because Claude Code is running in…",
+     "toolDenialKind": "permission-rule",
+     "toolRefusal": {
+      "advice": "IMPORTANT: You *may* attempt to accomplish this action using other tools that mi…"
+     },
+     "sourceToolAssistantUUID": "66963a56-7931-4922-b706-4e804a172c5a",
+     "permissionDecision": {
+      "decision": "reject",
+      "source": "config",
+      "reasonType": "mode",
+      "reasonCode": "mode:dontAsk"
+     },
+     "session_id": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "0a7e7dd7-ad82-4f9e-a332-0716ff118759",
+     "isSidechain": false,
+     "promptId": "02c4c32e-2323-466a-b756-8e8d3ab08f24",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "部署一下 [[ask]]"
+     },
+     "uuid": "9458a1a5-16c2-411d-8829-944208688f50",
+     "timestamp": "2026-12-24T22:26:51.720Z",
+     "permissionMode": "dontAsk",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "02c4c32e-2323-466a-b756-8e8d3ab08f24",
+     "turnPosition": {
+      "promptIndex": 2,
+      "turnIndex": 2
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "4879e751-8b42-4ad8-b0ae-e99774e05975",
+     "isSidechain": false,
+     "promptId": "02c4c32e-2323-466a-b756-8e8d3ab08f24",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Permission to use Bash has been denied because Claude Code is running in don't a…",
+        "is_error": true,
+        "tool_use_id": "toolu_sample12"
+       }
+      ]
+     },
+     "uuid": "f5683032-8041-40f1-9cf7-9a01ec4c072d",
+     "timestamp": "2026-12-24T22:26:51.747Z",
+     "toolUseResult": "Error: Permission to use Bash has been denied because Claude Code is running in …",
+     "toolDenialKind": "permission-rule",
+     "toolRefusal": {
+      "advice": "IMPORTANT: You *may* attempt to accomplish this action using other tools that mi…"
+     },
+     "sourceToolAssistantUUID": "4879e751-8b42-4ad8-b0ae-e99774e05975",
+     "permissionDecision": {
+      "decision": "reject",
+      "source": "config",
+      "reasonType": "mode",
+      "reasonCode": "mode:dontAsk"
+     },
+     "session_id": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259",
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "c9b4c0c3-1c81-4dc4-aca6-026b52d494e6",
+     "isSidechain": false,
+     "promptId": "ef288a87-489d-4dac-80c5-8210b1772189",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "慢一点 [[slow 6]]"
+     },
+     "uuid": "89cd59d9-01eb-4019-8cb9-47f8979b683e",
+     "timestamp": "2026-12-24T22:26:57.733Z",
+     "permissionMode": "dontAsk",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "ef288a87-489d-4dac-80c5-8210b1772189",
+     "turnPosition": {
+      "promptIndex": 3,
+      "turnIndex": 3
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "enqueue",
+     "timestamp": "2026-12-24T22:26:59.246Z",
+     "sessionId": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259",
+     "content": "还有一句 [[say]]"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "dequeue",
+     "timestamp": "2026-12-24T22:27:03.774Z",
+     "sessionId": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259"
+    },
+    {
+     "parentUuid": "33040fc3-ada7-4fa1-b3af-ac8d7fbc5a30",
+     "isSidechain": false,
+     "promptId": "d4262637-0ea4-42e8-b171-691ceb13f825",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "还有一句 [[say]]"
+     },
+     "uuid": "ddde4bba-5568-4ae4-af4a-91bddc1830e2",
+     "timestamp": "2026-12-24T22:27:03.779Z",
+     "permissionMode": "dontAsk",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "queued",
+     "sentAtMs": 1798151219236,
+     "turnOrigin": "human",
+     "turnPromptId": "d4262637-0ea4-42e8-b171-691ceb13f825",
+     "turnPosition": {
+      "promptIndex": 4,
+      "turnIndex": 4
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "16fa4170-05bb-4502-ba38-4786255f286f",
+     "isSidechain": false,
+     "promptId": "20861eb3-79d4-429e-8ef5-74fe4b42699c",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "停下 [[slow 20]]"
+     },
+     "uuid": "7bab2e9b-9559-43bf-af9b-9533d409c966",
+     "timestamp": "2026-12-24T22:27:10.355Z",
+     "permissionMode": "dontAsk",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "20861eb3-79d4-429e-8ef5-74fe4b42699c",
+     "turnPosition": {
+      "promptIndex": 5,
+      "turnIndex": 5
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "16fa4170-05bb-4502-ba38-4786255f286f",
+     "isSidechain": false,
+     "promptId": "bd3fe682-7e86-4698-83bc-2175ec1f19c2",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "停下 [[slow 20]]换了一种 [[say]]"
+     },
+     "uuid": "bf410cf2-af3e-4f51-8b83-e0c99c629ff4",
+     "timestamp": "2026-12-24T22:27:13.164Z",
+     "permissionMode": "default",
+     "origin": {
+      "kind": "human"
+     },
+     "promptSource": "typed",
+     "turnOrigin": "human",
+     "turnPromptId": "bd3fe682-7e86-4698-83bc-2175ec1f19c2",
+     "turnPosition": {
+      "promptIndex": 5,
+      "turnIndex": 5
+     },
+     "userType": "external",
+     "entrypoint": "cli",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "mode",
+     "mode": "normal",
+     "sessionId": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259"
+    },
+    {
+     "type": "permission-mode",
+     "permissionMode": "default",
+     "sessionId": "fe74c22f-8e7f-4a15-84a3-cb1855e5c259"
+    }
+   ],
+   "hooks": [
+    {
+     "event": "UserPromptSubmit",
+     "mode": "dontAsk"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "dontAsk",
+     "tool": "Read"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "dontAsk",
+     "tool": "Read"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "dontAsk",
+     "tool": "Edit"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "dontAsk",
+     "tool": "Bash"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "dontAsk",
+     "tool": "Write"
+    },
+    {
+     "event": "Stop",
+     "mode": "dontAsk"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "dontAsk"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "dontAsk",
+     "tool": "Bash"
+    },
+    {
+     "event": "Stop",
+     "mode": "dontAsk"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "dontAsk"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "dontAsk"
+    },
+    {
+     "event": "Stop",
+     "mode": "dontAsk"
+    },
+    {
+     "event": "Stop",
+     "mode": "dontAsk"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "dontAsk"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "default"
+    },
+    {
+     "event": "Stop",
+     "mode": "default"
+    }
+   ]
+  },
+  {
+   "args": [
+    "--permission-mode",
+    "default"
+   ],
+   "inChat": true,
+   "init": "default",
+   "asked": [
+    {
+     "tool": "Edit"
+    },
+    {
+     "tool": "Write"
+    },
+    {
+     "tool": "Bash"
+    }
+   ],
+   "records": [
+    {
+     "type": "queue-operation",
+     "operation": "enqueue",
+     "timestamp": "2026-12-24T22:27:33.844Z",
+     "sessionId": "0aafc386-8961-449d-89d9-03f1c2f5b0f2"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "dequeue",
+     "timestamp": "2026-12-24T22:27:33.844Z",
+     "sessionId": "0aafc386-8961-449d-89d9-03f1c2f5b0f2"
+    },
+    {
+     "parentUuid": null,
+     "isSidechain": false,
+     "promptId": "bd9beeed-6dae-42e4-a306-a66438ca033b",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "把重试次数改成 3 [[work]]"
+       }
+      ]
+     },
+     "uuid": "a6747ed8-af6b-457f-88ed-1cac45636fca",
+     "timestamp": "2026-12-24T22:27:33.855Z",
+     "permissionMode": "default",
+     "promptSource": "sdk",
+     "sentAtMs": 1798151253844,
+     "rowSource": "local",
+     "turnOrigin": "sdk",
+     "turnPromptId": "bd9beeed-6dae-42e4-a306-a66438ca033b",
+     "turnPosition": {
+      "promptIndex": 0,
+      "turnIndex": 1
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "0aafc386-8961-449d-89d9-03f1c2f5b0f2",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "3b13b350-2335-4e87-8eb4-24bf4cf6bc01",
+     "isSidechain": false,
+     "promptId": "bd9beeed-6dae-42e4-a306-a66438ca033b",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample1",
+        "type": "tool_result",
+        "content": "1\texport const retry = 1\n2\t"
+       }
+      ]
+     },
+     "uuid": "83a54f1a-e921-4f00-a7e3-935737f116ee",
+     "timestamp": "2026-12-24T22:27:33.901Z",
+     "toolUseResult": {
+      "type": "text",
+      "file": {
+       "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+       "content": "export const retry = 1\n",
+       "numLines": 2,
+       "startLine": 1,
+       "totalLines": 2
+      }
+     },
+     "sourceToolAssistantUUID": "3b13b350-2335-4e87-8eb4-24bf4cf6bc01",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "0aafc386-8961-449d-89d9-03f1c2f5b0f2",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "0e94a8a3-ad7e-41f9-b74c-c274e164eab1",
+     "isSidechain": false,
+     "promptId": "bd9beeed-6dae-42e4-a306-a66438ca033b",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample3",
+        "type": "tool_result",
+        "content": "The file /home/xiaoli/sample/shop/src/a.ts has been updated successfully. (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "a09fb641-521e-4b0b-b4e0-030a9b14d1a9",
+     "timestamp": "2026-12-24T22:27:33.943Z",
+     "toolUseResult": {
+      "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+      "oldString": "retry = 1",
+      "newString": "retry = 3",
+      "originalFile": "export const retry = 1\n",
+      "structuredPatch": [
+       {
+        "oldStart": 1,
+        "oldLines": 1,
+        "newStart": 1,
+        "newLines": 1,
+        "lines": [
+         "-export const retry = 1",
+         "+export const retry = 3"
+        ]
+       }
+      ],
+      "userModified": false,
+      "replaceAll": false
+     },
+     "sourceToolAssistantUUID": "0e94a8a3-ad7e-41f9-b74c-c274e164eab1",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "user_temporary",
+      "grantScope": "once",
+      "reasonCode": "unknown"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "0aafc386-8961-449d-89d9-03f1c2f5b0f2",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "9f61b9ca-250c-4e2b-b7cf-f019a7a11919",
+     "isSidechain": false,
+     "promptId": "bd9beeed-6dae-42e4-a306-a66438ca033b",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+        "is_error": true,
+        "tool_use_id": "toolu_sample5"
+       }
+      ]
+     },
+     "uuid": "f8ac9a2e-b9ac-412a-903e-0b929bc7ec1a",
+     "timestamp": "2026-12-24T22:27:33.977Z",
+     "toolUseResult": "Error: Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+     "sandboxed": false,
+     "sourceToolAssistantUUID": "9f61b9ca-250c-4e2b-b7cf-f019a7a11919",
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "subcommandResults"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "0aafc386-8961-449d-89d9-03f1c2f5b0f2",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "5c9cca08-3888-4f50-b90d-b1661cca6cf7",
+     "isSidechain": false,
+     "promptId": "bd9beeed-6dae-42e4-a306-a66438ca033b",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample7",
+        "type": "tool_result",
+        "content": "File created successfully at: /home/xiaoli/sample/shop/src/new.ts (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "fbed3c67-2252-400a-b879-dfcb0da8c088",
+     "timestamp": "2026-12-24T22:27:34.020Z",
+     "toolUseResult": {
+      "type": "create",
+      "filePath": "/home/xiaoli/sample/shop/src/new.ts",
+      "content": "export const b = 2\n",
+      "structuredPatch": [],
+      "originalFile": null,
+      "userModified": false
+     },
+     "toolResultWriteKind": "create",
+     "sourceToolAssistantUUID": "5c9cca08-3888-4f50-b90d-b1661cca6cf7",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "user_temporary",
+      "grantScope": "once",
+      "reasonCode": "unknown"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "0aafc386-8961-449d-89d9-03f1c2f5b0f2",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "enqueue",
+     "timestamp": "2026-12-24T22:27:34.049Z",
+     "sessionId": "0aafc386-8961-449d-89d9-03f1c2f5b0f2"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "dequeue",
+     "timestamp": "2026-12-24T22:27:34.050Z",
+     "sessionId": "0aafc386-8961-449d-89d9-03f1c2f5b0f2"
+    },
+    {
+     "parentUuid": "7a683765-d44f-4bc7-b45f-9adb11af9eee",
+     "isSidechain": false,
+     "promptId": "dbe94c9b-811a-4b7f-a815-77497fd37e66",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "部署一下 [[ask]]"
+       }
+      ]
+     },
+     "uuid": "230d2bf5-29e7-4397-98ce-b279b1022289",
+     "timestamp": "2026-12-24T22:27:34.051Z",
+     "permissionMode": "default",
+     "promptSource": "sdk",
+     "sentAtMs": 1798151254049,
+     "rowSource": "local",
+     "turnOrigin": "sdk",
+     "turnPromptId": "dbe94c9b-811a-4b7f-a815-77497fd37e66",
+     "turnPosition": {
+      "promptIndex": 0,
+      "turnIndex": 2
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "0aafc386-8961-449d-89d9-03f1c2f5b0f2",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "9942ee58-cc4b-40e8-b710-f5aefad2f564",
+     "isSidechain": false,
+     "promptId": "dbe94c9b-811a-4b7f-a815-77497fd37e66",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Exit code 127\n(eval):1: command not found: npm",
+        "is_error": true,
+        "tool_use_id": "toolu_sample10"
+       }
+      ]
+     },
+     "uuid": "7adb7cd6-ee09-4cee-b4c2-7861e27db43d",
+     "timestamp": "2026-12-24T22:27:34.077Z",
+     "toolUseResult": "Error: Exit code 127\n(eval):1: command not found: npm",
+     "sandboxed": false,
+     "sourceToolAssistantUUID": "9942ee58-cc4b-40e8-b710-f5aefad2f564",
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "user_temporary",
+      "grantScope": "once",
+      "reasonCode": "bashMiss:no-rule-match"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "0aafc386-8961-449d-89d9-03f1c2f5b0f2",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    }
+   ],
+   "hooks": [
+    {
+     "event": "UserPromptSubmit",
+     "mode": "default"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "default",
+     "tool": "Read"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "default",
+     "tool": "Read"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "default",
+     "tool": "Edit"
+    },
+    {
+     "event": "PermissionRequest",
+     "mode": "default",
+     "tool": "Edit"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "default",
+     "tool": "Edit"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "default",
+     "tool": "Bash"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "default",
+     "tool": "Write"
+    },
+    {
+     "event": "PermissionRequest",
+     "mode": "default",
+     "tool": "Write"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "default",
+     "tool": "Write"
+    },
+    {
+     "event": "Stop",
+     "mode": "default"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "default"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "default",
+     "tool": "Bash"
+    },
+    {
+     "event": "PermissionRequest",
+     "mode": "default",
+     "tool": "Bash"
+    },
+    {
+     "event": "Stop",
+     "mode": "default"
+    }
+   ]
+  },
+  {
+   "args": [
+    "--permission-mode",
+    "acceptEdits"
+   ],
+   "inChat": true,
+   "init": "acceptEdits",
+   "asked": [
+    {
+     "tool": "Bash"
+    }
+   ],
+   "records": [
+    {
+     "type": "queue-operation",
+     "operation": "enqueue",
+     "timestamp": "2026-12-24T22:27:33.859Z",
+     "sessionId": "5328f51c-1e65-45fd-afd1-b3044ff22ce4"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "dequeue",
+     "timestamp": "2026-12-24T22:27:33.859Z",
+     "sessionId": "5328f51c-1e65-45fd-afd1-b3044ff22ce4"
+    },
+    {
+     "parentUuid": null,
+     "isSidechain": false,
+     "promptId": "d16b2d4f-1500-48d9-9456-28ed7eb96cfb",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "把重试次数改成 3 [[work]]"
+       }
+      ]
+     },
+     "uuid": "daf2ea3b-62c3-4ba3-a52d-d45a5d535116",
+     "timestamp": "2026-12-24T22:27:33.870Z",
+     "permissionMode": "acceptEdits",
+     "promptSource": "sdk",
+     "sentAtMs": 1798151253858,
+     "rowSource": "local",
+     "turnOrigin": "sdk",
+     "turnPromptId": "d16b2d4f-1500-48d9-9456-28ed7eb96cfb",
+     "turnPosition": {
+      "promptIndex": 0,
+      "turnIndex": 1
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "5328f51c-1e65-45fd-afd1-b3044ff22ce4",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "9da34d21-e7a8-4b52-a49b-10e7c9f7385a",
+     "isSidechain": false,
+     "promptId": "d16b2d4f-1500-48d9-9456-28ed7eb96cfb",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample1",
+        "type": "tool_result",
+        "content": "1\texport const retry = 1\n2\t"
+       }
+      ]
+     },
+     "uuid": "c2d91563-b983-431f-bcfa-c20c9d0123da",
+     "timestamp": "2026-12-24T22:27:33.917Z",
+     "toolUseResult": {
+      "type": "text",
+      "file": {
+       "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+       "content": "export const retry = 1\n",
+       "numLines": 2,
+       "startLine": 1,
+       "totalLines": 2
+      }
+     },
+     "sourceToolAssistantUUID": "9da34d21-e7a8-4b52-a49b-10e7c9f7385a",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "5328f51c-1e65-45fd-afd1-b3044ff22ce4",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "981648e3-199b-48e5-af20-cded40352ec0",
+     "isSidechain": false,
+     "promptId": "d16b2d4f-1500-48d9-9456-28ed7eb96cfb",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample3",
+        "type": "tool_result",
+        "content": "The file /home/xiaoli/sample/shop/src/a.ts has been updated successfully. (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "f1e07ec8-4210-47dd-ae58-0c9cf6b8a76d",
+     "timestamp": "2026-12-24T22:27:33.954Z",
+     "toolUseResult": {
+      "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+      "oldString": "retry = 1",
+      "newString": "retry = 3",
+      "originalFile": "export const retry = 1\n",
+      "structuredPatch": [
+       {
+        "oldStart": 1,
+        "oldLines": 1,
+        "newStart": 1,
+        "newLines": 1,
+        "lines": [
+         "-export const retry = 1",
+         "+export const retry = 3"
+        ]
+       }
+      ],
+      "userModified": false,
+      "replaceAll": false
+     },
+     "sourceToolAssistantUUID": "981648e3-199b-48e5-af20-cded40352ec0",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "5328f51c-1e65-45fd-afd1-b3044ff22ce4",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "85c4e616-ff68-4596-a132-89e6b067f417",
+     "isSidechain": false,
+     "promptId": "d16b2d4f-1500-48d9-9456-28ed7eb96cfb",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+        "is_error": true,
+        "tool_use_id": "toolu_sample5"
+       }
+      ]
+     },
+     "uuid": "7459bbd4-e3f3-4abd-8e8d-aa71d7fa002e",
+     "timestamp": "2026-12-24T22:27:33.991Z",
+     "toolUseResult": "Error: Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+     "sandboxed": false,
+     "sourceToolAssistantUUID": "85c4e616-ff68-4596-a132-89e6b067f417",
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "subcommandResults"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "5328f51c-1e65-45fd-afd1-b3044ff22ce4",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "a003e8c9-59d0-4bca-a209-5b30915e8bc8",
+     "isSidechain": false,
+     "promptId": "d16b2d4f-1500-48d9-9456-28ed7eb96cfb",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample7",
+        "type": "tool_result",
+        "content": "File created successfully at: /home/xiaoli/sample/shop/src/new.ts (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "42d092e5-519b-417e-8c58-cb1b655da25b",
+     "timestamp": "2026-12-24T22:27:34.032Z",
+     "toolUseResult": {
+      "type": "create",
+      "filePath": "/home/xiaoli/sample/shop/src/new.ts",
+      "content": "export const b = 2\n",
+      "structuredPatch": [],
+      "originalFile": null,
+      "userModified": false
+     },
+     "toolResultWriteKind": "create",
+     "sourceToolAssistantUUID": "a003e8c9-59d0-4bca-a209-5b30915e8bc8",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "5328f51c-1e65-45fd-afd1-b3044ff22ce4",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "enqueue",
+     "timestamp": "2026-12-24T22:27:34.051Z",
+     "sessionId": "5328f51c-1e65-45fd-afd1-b3044ff22ce4"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "dequeue",
+     "timestamp": "2026-12-24T22:27:34.051Z",
+     "sessionId": "5328f51c-1e65-45fd-afd1-b3044ff22ce4"
+    },
+    {
+     "parentUuid": "0723ac6f-af72-478f-b3af-1021255c10dc",
+     "isSidechain": false,
+     "promptId": "6fb79fea-f767-41bf-91c4-eb3e61d418ae",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "部署一下 [[ask]]"
+       }
+      ]
+     },
+     "uuid": "10c8fcf7-f6a1-4a0e-a1ac-58246bb9880f",
+     "timestamp": "2026-12-24T22:27:34.053Z",
+     "permissionMode": "acceptEdits",
+     "promptSource": "sdk",
+     "sentAtMs": 1798151254051,
+     "rowSource": "local",
+     "turnOrigin": "sdk",
+     "turnPromptId": "6fb79fea-f767-41bf-91c4-eb3e61d418ae",
+     "turnPosition": {
+      "promptIndex": 0,
+      "turnIndex": 2
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "5328f51c-1e65-45fd-afd1-b3044ff22ce4",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "37bad7e5-b969-4416-b4c3-26b06c51d4dc",
+     "isSidechain": false,
+     "promptId": "6fb79fea-f767-41bf-91c4-eb3e61d418ae",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Exit code 127\n(eval):1: command not found: npm",
+        "is_error": true,
+        "tool_use_id": "toolu_sample10"
+       }
+      ]
+     },
+     "uuid": "b62b4198-50e1-4543-85ea-1cd725cdf458",
+     "timestamp": "2026-12-24T22:27:34.078Z",
+     "toolUseResult": "Error: Exit code 127\n(eval):1: command not found: npm",
+     "sandboxed": false,
+     "sourceToolAssistantUUID": "37bad7e5-b969-4416-b4c3-26b06c51d4dc",
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "user_temporary",
+      "grantScope": "once",
+      "reasonCode": "bashMiss:no-rule-match"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "5328f51c-1e65-45fd-afd1-b3044ff22ce4",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    }
+   ],
+   "hooks": [
+    {
+     "event": "UserPromptSubmit",
+     "mode": "acceptEdits"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "acceptEdits",
+     "tool": "Read"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "acceptEdits",
+     "tool": "Read"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "acceptEdits",
+     "tool": "Edit"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "acceptEdits",
+     "tool": "Edit"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "acceptEdits",
+     "tool": "Bash"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "acceptEdits",
+     "tool": "Write"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "acceptEdits",
+     "tool": "Write"
+    },
+    {
+     "event": "Stop",
+     "mode": "acceptEdits"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "acceptEdits"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "acceptEdits",
+     "tool": "Bash"
+    },
+    {
+     "event": "PermissionRequest",
+     "mode": "acceptEdits",
+     "tool": "Bash"
+    },
+    {
+     "event": "Stop",
+     "mode": "acceptEdits"
+    }
+   ]
+  },
+  {
+   "args": [
+    "--permission-mode",
+    "plan"
+   ],
+   "inChat": true,
+   "init": "plan",
+   "asked": [
+    {
+     "tool": "Edit"
+    },
+    {
+     "tool": "Write"
+    }
+   ],
+   "records": [
+    {
+     "type": "queue-operation",
+     "operation": "enqueue",
+     "timestamp": "2026-12-24T22:27:33.859Z",
+     "sessionId": "f0df7cb7-6e0b-44fc-b181-e4a3049dfb17"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "dequeue",
+     "timestamp": "2026-12-24T22:27:33.860Z",
+     "sessionId": "f0df7cb7-6e0b-44fc-b181-e4a3049dfb17"
+    },
+    {
+     "parentUuid": null,
+     "isSidechain": false,
+     "promptId": "28c60f69-c9b9-40cc-93c8-30048bf0a373",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "把重试次数改成 3 [[work]]"
+       }
+      ]
+     },
+     "uuid": "e178fa9f-3e48-4bfb-bb9e-df432fd02a10",
+     "timestamp": "2026-12-24T22:27:33.871Z",
+     "permissionMode": "plan",
+     "promptSource": "sdk",
+     "sentAtMs": 1798151253859,
+     "rowSource": "local",
+     "turnOrigin": "sdk",
+     "turnPromptId": "28c60f69-c9b9-40cc-93c8-30048bf0a373",
+     "turnPosition": {
+      "promptIndex": 0,
+      "turnIndex": 1
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "f0df7cb7-6e0b-44fc-b181-e4a3049dfb17",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "3-work-lazy-hickey"
+    },
+    {
+     "parentUuid": "26b896b7-137a-4e08-b468-788879f4f82d",
+     "isSidechain": false,
+     "promptId": "28c60f69-c9b9-40cc-93c8-30048bf0a373",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample1",
+        "type": "tool_result",
+        "content": "1\texport const retry = 1\n2\t"
+       }
+      ]
+     },
+     "uuid": "d3e60dcd-c1e6-4343-a5f6-3de62bf6fc53",
+     "timestamp": "2026-12-24T22:27:33.922Z",
+     "toolUseResult": {
+      "type": "text",
+      "file": {
+       "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+       "content": "export const retry = 1\n",
+       "numLines": 2,
+       "startLine": 1,
+       "totalLines": 2
+      }
+     },
+     "sourceToolAssistantUUID": "26b896b7-137a-4e08-b468-788879f4f82d",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "f0df7cb7-6e0b-44fc-b181-e4a3049dfb17",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "3-work-lazy-hickey"
+    },
+    {
+     "parentUuid": "17399937-9cb3-463f-a46c-de624b89a120",
+     "isSidechain": false,
+     "promptId": "28c60f69-c9b9-40cc-93c8-30048bf0a373",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample3",
+        "type": "tool_result",
+        "content": "The file /home/xiaoli/sample/shop/src/a.ts has been updated successfully. (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "70368c4d-059b-47b5-86d1-f1ee6fb5cc8e",
+     "timestamp": "2026-12-24T22:27:33.968Z",
+     "toolUseResult": {
+      "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+      "oldString": "retry = 1",
+      "newString": "retry = 3",
+      "originalFile": "export const retry = 1\n",
+      "structuredPatch": [
+       {
+        "oldStart": 1,
+        "oldLines": 1,
+        "newStart": 1,
+        "newLines": 1,
+        "lines": [
+         "-export const retry = 1",
+         "+export const retry = 3"
+        ]
+       }
+      ],
+      "userModified": false,
+      "replaceAll": false
+     },
+     "sourceToolAssistantUUID": "17399937-9cb3-463f-a46c-de624b89a120",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "user_temporary",
+      "grantScope": "once",
+      "reasonCode": "mode:plan"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "f0df7cb7-6e0b-44fc-b181-e4a3049dfb17",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "3-work-lazy-hickey"
+    },
+    {
+     "parentUuid": "acc03865-df8b-41f4-aeb9-24d242fd239c",
+     "isSidechain": false,
+     "promptId": "28c60f69-c9b9-40cc-93c8-30048bf0a373",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+        "is_error": true,
+        "tool_use_id": "toolu_sample5"
+       }
+      ]
+     },
+     "uuid": "26179c58-bb2e-4978-a90b-aec121c8f6f2",
+     "timestamp": "2026-12-24T22:27:34.005Z",
+     "toolUseResult": "Error: Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+     "sandboxed": false,
+     "sourceToolAssistantUUID": "acc03865-df8b-41f4-aeb9-24d242fd239c",
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "subcommandResults"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "f0df7cb7-6e0b-44fc-b181-e4a3049dfb17",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "3-work-lazy-hickey"
+    },
+    {
+     "parentUuid": "080bfc03-3ab5-4c27-8c26-a40664c35255",
+     "isSidechain": false,
+     "promptId": "28c60f69-c9b9-40cc-93c8-30048bf0a373",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample7",
+        "type": "tool_result",
+        "content": "File created successfully at: /home/xiaoli/sample/shop/src/new.ts (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "f7009adc-e80d-419f-9efb-9c49313f837f",
+     "timestamp": "2026-12-24T22:27:34.043Z",
+     "toolUseResult": {
+      "type": "create",
+      "filePath": "/home/xiaoli/sample/shop/src/new.ts",
+      "content": "export const b = 2\n",
+      "structuredPatch": [],
+      "originalFile": null,
+      "userModified": false
+     },
+     "toolResultWriteKind": "create",
+     "sourceToolAssistantUUID": "080bfc03-3ab5-4c27-8c26-a40664c35255",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "user_temporary",
+      "grantScope": "once",
+      "reasonCode": "mode:plan"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "f0df7cb7-6e0b-44fc-b181-e4a3049dfb17",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "3-work-lazy-hickey"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "enqueue",
+     "timestamp": "2026-12-24T22:27:34.102Z",
+     "sessionId": "f0df7cb7-6e0b-44fc-b181-e4a3049dfb17"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "dequeue",
+     "timestamp": "2026-12-24T22:27:34.102Z",
+     "sessionId": "f0df7cb7-6e0b-44fc-b181-e4a3049dfb17"
+    },
+    {
+     "parentUuid": "e5f2257b-c802-47a8-96a0-2b68cef938bf",
+     "isSidechain": false,
+     "promptId": "c716eb49-e783-4618-b29c-74eb9eac4ede",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "部署一下 [[ask]]"
+       }
+      ]
+     },
+     "uuid": "9b66018d-7aa0-419f-94d9-f342a15e4b58",
+     "timestamp": "2026-12-24T22:27:34.104Z",
+     "permissionMode": "plan",
+     "promptSource": "sdk",
+     "sentAtMs": 1798151254102,
+     "rowSource": "local",
+     "turnOrigin": "sdk",
+     "turnPromptId": "c716eb49-e783-4618-b29c-74eb9eac4ede",
+     "turnPosition": {
+      "promptIndex": 0,
+      "turnIndex": 2
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "f0df7cb7-6e0b-44fc-b181-e4a3049dfb17",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "3-work-lazy-hickey"
+    },
+    {
+     "parentUuid": "48dccfff-6274-470e-8461-9622648594f9",
+     "isSidechain": false,
+     "promptId": "c716eb49-e783-4618-b29c-74eb9eac4ede",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Auto mode is unavailable: its safety check does not run for this session, so Bas…",
+        "is_error": true,
+        "tool_use_id": "toolu_sample10"
+       }
+      ]
+     },
+     "uuid": "cfce7fe7-5002-4766-af7b-8ed0eaa781dc",
+     "timestamp": "2026-12-24T22:27:34.122Z",
+     "toolUseResult": "Error: Auto mode is unavailable: its safety check does not run for this session,…",
+     "toolDenialKind": "automode-unavailable",
+     "sourceToolAssistantUUID": "48dccfff-6274-470e-8461-9622648594f9",
+     "permissionDecision": {
+      "decision": "reject",
+      "source": "config",
+      "reasonType": "classifier",
+      "reasonCode": "classifier:auto-mode:unavailable"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "f0df7cb7-6e0b-44fc-b181-e4a3049dfb17",
+     "version": "2.1.358",
+     "gitBranch": "HEAD",
+     "slug": "3-work-lazy-hickey"
+    }
+   ],
+   "hooks": [
+    {
+     "event": "UserPromptSubmit",
+     "mode": "plan"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "plan",
+     "tool": "Read"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "plan",
+     "tool": "Read"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "plan",
+     "tool": "Edit"
+    },
+    {
+     "event": "PermissionRequest",
+     "mode": "plan",
+     "tool": "Edit"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "plan",
+     "tool": "Edit"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "plan",
+     "tool": "Bash"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "plan",
+     "tool": "Write"
+    },
+    {
+     "event": "PermissionRequest",
+     "mode": "plan",
+     "tool": "Write"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "plan",
+     "tool": "Write"
+    },
+    {
+     "event": "Stop",
+     "mode": "plan"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "plan"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "plan",
+     "tool": "Bash"
+    },
+    {
+     "event": "Stop",
+     "mode": "plan"
+    }
+   ]
+  },
+  {
+   "args": [
+    "--dangerously-skip-permissions"
+   ],
+   "inChat": true,
+   "init": "bypassPermissions",
+   "asked": [],
+   "records": [
+    {
+     "type": "queue-operation",
+     "operation": "enqueue",
+     "timestamp": "2026-12-24T22:27:33.845Z",
+     "sessionId": "25aad943-42d5-4f19-8507-f1a3e04f2f0d"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "dequeue",
+     "timestamp": "2026-12-24T22:27:33.845Z",
+     "sessionId": "25aad943-42d5-4f19-8507-f1a3e04f2f0d"
+    },
+    {
+     "parentUuid": null,
+     "isSidechain": false,
+     "promptId": "22abe149-66c1-419f-ab6d-8280add40ed5",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "把重试次数改成 3 [[work]]"
+       }
+      ]
+     },
+     "uuid": "51530bf8-effc-487d-aaa2-9ec2bac6a512",
+     "timestamp": "2026-12-24T22:27:33.857Z",
+     "permissionMode": "bypassPermissions",
+     "promptSource": "sdk",
+     "sentAtMs": 1798151253845,
+     "rowSource": "local",
+     "turnOrigin": "sdk",
+     "turnPromptId": "22abe149-66c1-419f-ab6d-8280add40ed5",
+     "turnPosition": {
+      "promptIndex": 0,
+      "turnIndex": 1
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "25aad943-42d5-4f19-8507-f1a3e04f2f0d",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "99ce46fd-e4ae-41be-a2b8-18eae5d78f0d",
+     "isSidechain": false,
+     "promptId": "22abe149-66c1-419f-ab6d-8280add40ed5",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample1",
+        "type": "tool_result",
+        "content": "1\texport const retry = 1\n2\t"
+       }
+      ]
+     },
+     "uuid": "735b1d67-e73b-40be-ab1c-72a47120b9b4",
+     "timestamp": "2026-12-24T22:27:33.901Z",
+     "toolUseResult": {
+      "type": "text",
+      "file": {
+       "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+       "content": "export const retry = 1\n",
+       "numLines": 2,
+       "startLine": 1,
+       "totalLines": 2
+      }
+     },
+     "sourceToolAssistantUUID": "99ce46fd-e4ae-41be-a2b8-18eae5d78f0d",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "25aad943-42d5-4f19-8507-f1a3e04f2f0d",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "d7e0f31a-3440-43bd-ae3f-59236d3b2b58",
+     "isSidechain": false,
+     "promptId": "22abe149-66c1-419f-ab6d-8280add40ed5",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample3",
+        "type": "tool_result",
+        "content": "The file /home/xiaoli/sample/shop/src/a.ts has been updated successfully. (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "c688cad3-1d49-4a60-b562-d5bf6ed9b167",
+     "timestamp": "2026-12-24T22:27:33.943Z",
+     "toolUseResult": {
+      "filePath": "/home/xiaoli/sample/shop/src/a.ts",
+      "oldString": "retry = 1",
+      "newString": "retry = 3",
+      "originalFile": "export const retry = 1\n",
+      "structuredPatch": [
+       {
+        "oldStart": 1,
+        "oldLines": 1,
+        "newStart": 1,
+        "newLines": 1,
+        "lines": [
+         "-export const retry = 1",
+         "+export const retry = 3"
+        ]
+       }
+      ],
+      "userModified": false,
+      "replaceAll": false
+     },
+     "sourceToolAssistantUUID": "d7e0f31a-3440-43bd-ae3f-59236d3b2b58",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "25aad943-42d5-4f19-8507-f1a3e04f2f0d",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "b2f19303-445a-4442-8c06-04069fca8c82",
+     "isSidechain": false,
+     "promptId": "22abe149-66c1-419f-ab6d-8280add40ed5",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+        "is_error": true,
+        "tool_use_id": "toolu_sample5"
+       }
+      ]
+     },
+     "uuid": "e173a199-a1ea-47ea-92ab-d797257ff095",
+     "timestamp": "2026-12-24T22:27:33.977Z",
+     "toolUseResult": "Error: Exit code 2\nexport const retry = 3\nls: cannot access 'not-there': No such file or directory",
+     "sandboxed": false,
+     "sourceToolAssistantUUID": "b2f19303-445a-4442-8c06-04069fca8c82",
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "25aad943-42d5-4f19-8507-f1a3e04f2f0d",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "b0b6caba-3a59-4112-ad39-f54ddeff7b59",
+     "isSidechain": false,
+     "promptId": "22abe149-66c1-419f-ab6d-8280add40ed5",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "tool_use_id": "toolu_sample7",
+        "type": "tool_result",
+        "content": "File created successfully at: /home/xiaoli/sample/shop/src/new.ts (file state is current in your context — no need to Read it back)"
+       }
+      ]
+     },
+     "uuid": "10b0de28-bd2f-491d-aed4-0b6dce6b4528",
+     "timestamp": "2026-12-24T22:27:34.010Z",
+     "toolUseResult": {
+      "type": "create",
+      "filePath": "/home/xiaoli/sample/shop/src/new.ts",
+      "content": "export const b = 2\n",
+      "structuredPatch": [],
+      "originalFile": null,
+      "userModified": false
+     },
+     "toolResultWriteKind": "create",
+     "sourceToolAssistantUUID": "b0b6caba-3a59-4112-ad39-f54ddeff7b59",
+     "toolResultScreened": false,
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "25aad943-42d5-4f19-8507-f1a3e04f2f0d",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "enqueue",
+     "timestamp": "2026-12-24T22:27:34.052Z",
+     "sessionId": "25aad943-42d5-4f19-8507-f1a3e04f2f0d"
+    },
+    {
+     "type": "queue-operation",
+     "operation": "dequeue",
+     "timestamp": "2026-12-24T22:27:34.053Z",
+     "sessionId": "25aad943-42d5-4f19-8507-f1a3e04f2f0d"
+    },
+    {
+     "parentUuid": "f89d1a08-4384-427b-972f-44eed9b2d48a",
+     "isSidechain": false,
+     "promptId": "1278c06c-dff3-4160-a915-f70dd2bd95ae",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "部署一下 [[ask]]"
+       }
+      ]
+     },
+     "uuid": "b3be9977-0141-40f4-8525-27163c26a0ec",
+     "timestamp": "2026-12-24T22:27:34.054Z",
+     "permissionMode": "bypassPermissions",
+     "promptSource": "sdk",
+     "sentAtMs": 1798151254052,
+     "rowSource": "local",
+     "turnOrigin": "sdk",
+     "turnPromptId": "1278c06c-dff3-4160-a915-f70dd2bd95ae",
+     "turnPosition": {
+      "promptIndex": 0,
+      "turnIndex": 2
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "25aad943-42d5-4f19-8507-f1a3e04f2f0d",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    },
+    {
+     "parentUuid": "42fa38a9-260d-4712-836b-1397f6694e2e",
+     "isSidechain": false,
+     "promptId": "1278c06c-dff3-4160-a915-f70dd2bd95ae",
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "content": "Exit code 127\n(eval):1: command not found: npm",
+        "is_error": true,
+        "tool_use_id": "toolu_sample10"
+       }
+      ]
+     },
+     "uuid": "c0a55816-920f-4e31-bf09-cbe357e3ba6d",
+     "timestamp": "2026-12-24T22:27:34.077Z",
+     "toolUseResult": "Error: Exit code 127\n(eval):1: command not found: npm",
+     "sandboxed": false,
+     "sourceToolAssistantUUID": "42fa38a9-260d-4712-836b-1397f6694e2e",
+     "permissionDecision": {
+      "decision": "accept",
+      "source": "config",
+      "reasonType": "mode"
+     },
+     "userType": "external",
+     "entrypoint": "orca",
+     "cwd": "/home/xiaoli/sample/shop",
+     "sessionId": "25aad943-42d5-4f19-8507-f1a3e04f2f0d",
+     "version": "2.1.358",
+     "gitBranch": "HEAD"
+    }
+   ],
+   "hooks": [
+    {
+     "event": "UserPromptSubmit",
+     "mode": "bypassPermissions"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "bypassPermissions",
+     "tool": "Read"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "bypassPermissions",
+     "tool": "Read"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "bypassPermissions",
+     "tool": "Edit"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "bypassPermissions",
+     "tool": "Edit"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "bypassPermissions",
+     "tool": "Bash"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "bypassPermissions",
+     "tool": "Write"
+    },
+    {
+     "event": "PostToolUse",
+     "mode": "bypassPermissions",
+     "tool": "Write"
+    },
+    {
+     "event": "Stop",
+     "mode": "bypassPermissions"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "mode": "bypassPermissions"
+    },
+    {
+     "event": "PreToolUse",
+     "mode": "bypassPermissions",
+     "tool": "Bash"
+    },
+    {
+     "event": "Stop",
+     "mode": "bypassPermissions"
+    }
+   ]
+  }
+ ]
+}

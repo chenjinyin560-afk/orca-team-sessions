@@ -1,0 +1,1837 @@
+{
+ "from": "Codex 0.180.0",
+ "taken": "2026-12-24",
+ "features": [
+  "agent_message_board                      under development  false",
+  "agent_message_board_mcp                  under development  false",
+  "analytics_plan_history                   removed            true",
+  "api_key_cyber_access_programs            stable             true",
+  "api_key_model_discovery                  stable             true",
+  "app_server_websocket_compression         under development  false",
+  "apply_patch_freeform                     removed            false",
+  "apply_patch_preserve_line_endings        removed            false",
+  "apply_patch_streaming_events             under development  false",
+  "apps                                     stable             true",
+  "apps_early_resource_discovery            under development  false",
+  "apps_mcp_path_override                   removed            false",
+  "artifact                                 under development  false",
+  "async_compaction                         under development  false",
+  "async_compaction_root_only               under development  false",
+  "auth_elicitation                         stable             true",
+  "background_paginated_rollout_migration   under development  false",
+  "bedrock_setup_wizard                     stable             true",
+  "browser_annotation_api                   stable             true",
+  "browser_use                              stable             true",
+  "browser_use_external                     stable             true",
+  "browser_use_full_cdp_access              stable             true",
+  "catalog_apps_instructions                under development  false",
+  "chatgpt_account_switching                under development  false",
+  "chronicle                                under development  false",
+  "cli_daybreak                             stable             true",
+  "cli_resume_account_check                 under development  false",
+  "code_mode                                under development  false",
+  "code_mode_all_tools_schema               under development  false",
+  "code_mode_buffered_exec                  removed            false",
+  "code_mode_host                           stable             true",
+  "code_mode_host_grpc                      removed            false",
+  "code_mode_host_output_truncation         stable             true",
+  "code_mode_interrupt                      stable             true",
+  "code_mode_mcp_result_dedup               under development  false",
+  "code_mode_only                           under development  false",
+  "code_mode_only_strict_3p_tools           under development  false",
+  "code_mode_prewarm                        under development  false",
+  "code_mode_schema_composition             under development  false",
+  "code_mode_tool_description_first         removed            false",
+  "code_mode_tool_search                    under development  false",
+  "codex_apps_mcp_2026_07_28                under development  false",
+  "codex_git_commit                         removed            false",
+  "collaboration_modes                      removed            true",
+  "command_sessions_world_state             stable             true",
+  "compact_filesystem_context               under development  false",
+  "compaction_image_budget                  stable             true",
+  "compress_skill_paths                     under development  false",
+  "computer_use                             stable             true",
+  "concurrent_reasoning_summaries           stable             true",
+  "config_tools                             under development  false",
+  "connector_tool_result_passthrough        under development  false",
+  "content_item_kinds                       stable             true",
+  "context_management                       under development  false",
+  "credential_masking                       under development  false",
+  "critical_path_timing                     under development  false",
+  "current_time_reminder                    under development  false",
+  "cwd_relative_turn_diffs                  under development  false",
+  "daemon_auto_start                        stable             true",
+  "daemon_updates                           stable             true",
+  "daybreak_program_propagation             under development  false",
+  "default_mode_request_user_input          under development  false",
+  "defer_async_user_messaging               stable             true",
+  "defer_current_time_tool                  under development  false",
+  "defer_environment_context                removed            false",
+  "defer_goal_tools                         stable             true",
+  "defer_image_generation                   under development  false",
+  "defer_mailbox_preemption                 under development  false",
+  "deferred_executor                        under development  false",
+  "deferred_tool_world_state                stable             true",
+  "elevated_windows_sandbox                 removed            false",
+  "enable_fanout                            removed            false",
+  "enable_mcp_apps                          under development  false",
+  "enable_request_compression               stable             true",
+  "exec_permission_approvals                under development  false",
+  "executed_tool_call_metadata              under development  false",
+  "executor_capability_discovery            under development  false",
+  "executor_capability_discovery_v2         under development  false",
+  "experimental_windows_sandbox             removed            false",
+  "external_agent_memory_import             stable             true",
+  "external_migration                       removed            false",
+  "fast_mode                                stable             true",
+  "file_backed_tool_audio                   under development  false",
+  "gateway_setup_wizard                     stable             true",
+  "gcp_setup_wizard                         stable             true",
+  "goals                                    stable             true",
+  "guardian_approval                        stable             true",
+  "guardian_audio_transcription             under development  false",
+  "guardian_conversation_history_tools      under development  false",
+  "guardian_denial_reconsideration          under development  false",
+  "guardian_enhanced_node_repl_transcripts  under development  false",
+  "guardian_ext                             removed            false",
+  "guardian_include_additional_context      stable             true",
+  "guardian_native_action_framing           removed            false",
+  "guardian_native_multi_agent_history      under development  false",
+  "guardian_nested_approval_context         under development  false",
+  "guardian_node_repl_transcript_images     under development  false",
+  "guardian_recorded_items                  under development  false",
+  "guardian_reuse_parent_compaction         stable             true",
+  "guardian_root_handoff_context            under development  false",
+  "guardian_trust_orchestrator_connectors   under development  false",
+  "guardianv2                               under development  false",
+  "guardianv2.thread_context                removed            false",
+  "guardianv2_decisions_comparison          under development  false",
+  "guardianv3                               under development  false",
+  "guardianv3.shadow_enabled                under development  false",
+  "hide_model_catalog_in_context            stable             true",
+  "hooks                                    stable             true",
+  "host_skills_read                         under development  false",
+  "image_detail_original                    removed            false",
+  "image_generation                         stable             true",
+  "image_generation_animation               under development  false",
+  "image_resize_notice                      under development  false",
+  "in_app_browser                           stable             true",
+  "in_app_chat                              stable             true",
+  "in_app_dictation                         stable             true",
+  "in_app_local_automation                  stable             true",
+  "in_app_updates                           stable             true",
+  "in_app_voice                             stable             true",
+  "incremental_exec_tools                   stable             true",
+  "incremental_tools                        stable             true",
+  "incremental_tools_legacy                 stable             true",
+  "instant_interrupt                        under development  true",
+  "interrupt_on_cancel                      under development  false",
+  "item_ids                                 removed            true",
+  "js_repl                                  removed            false",
+  "js_repl_tools_only                       removed            false",
+  "local_thread_store_compression           under development  false",
+  "local_thread_store_shared_compression    removed            false",
+  "login_shell_package_path                 experimental       false",
+  "mcp_2026_07_28                           under development  false",
+  "mcp_connection_sharing                   stable             true",
+  "mcp_direct_call_mixed_output             under development  false",
+  "mcp_lazy_stdio_startup                   stable             true",
+  "mcp_oauth_refresh_coordination           stable             true",
+  "mcp_refresh_reason_telemetry             under development  false",
+  "mcp_shared_repl_cwd                      stable             true",
+  "mcp_tool_list_changed                    under development  false",
+  "memories                                 stable             false",
+  "mentions_v2                              stable             true",
+  "model_catalog_in_context                 stable             true",
+  "model_catalog_lookup                     stable             true",
+  "multi_agent                              deprecated         true",
+  "multi_agent_mode                         removed            false",
+  "multi_agent_v2                           stable             false",
+  "multi_agent_v2_dynamic_tools             under development  false",
+  "multi_env_copy_file                      under development  false",
+  "multi_environment_mcp                    under development  false",
+  "network_proxy                            experimental       false",
+  "non_prefixed_mcp_tool_names              under development  false",
+  "nonfatal_clock_read_errors               under development  false",
+  "omit_app_server_notification_media       under development  false",
+  "omit_skill_descriptions                  stable             true",
+  "omit_tool_namespace_descriptions         under development  false",
+  "output_token_replay                      under development  false",
+  "pathless_host_skills                     under development  false",
+  "per_environment_context                  under development  false",
+  "personality                              removed            false",
+  "pets                                     stable             true",
+  "pets_creation                            stable             true",
+  "plugin_discovery_prefetch                removed            false",
+  "plugin_hooks                             removed            false",
+  "plugin_sharing                           stable             true",
+  "plugins                                  stable             true",
+  "powershell_shell_version                 under development  false",
+  "prediction_preserve_parent_tools         stable             true",
+  "prefer_mxc                               under development  false",
+  "prefer_search_mcp                        under development  false",
+  "prevent_idle_sleep                       experimental       false",
+  "psp                                      under development  false",
+  "realtime_conversation                    removed            true",
+  "realtime_frames_local                    under development  false",
+  "reasoning_effort_override                stable             true",
+  "recommended_plugins                      stable             false",
+  "remote_compaction_v2                     removed            false",
+  "remote_control                           removed            false",
+  "remote_models                            removed            false",
+  "remote_plugin                            stable             true",
+  "request_permissions_tool                 under development  false",
+  "request_rule                             removed            false",
+  "resize_all_images                        removed            true",
+  "respect_system_proxy                     experimental       false",
+  "responses_websockets                     removed            false",
+  "responses_websockets_v2                  removed            false",
+  "restored_history_prewarm                 under development  false",
+  "retain_client_developer_messages         under development  false",
+  "retain_client_tool_outputs               stable             true",
+  "reuse_executor_config_for_mcp            under development  false",
+  "rollout_budget                           under development  false",
+  "rollout_image_blobs                      under development  false",
+  "runtime_agent_instances                  under development  false",
+  "runtime_metrics                          under development  false",
+  "safe_image_decoder                       under development  false",
+  "search_tool                              removed            false",
+  "secret_auth_storage                      stable             false",
+  "send_async_message                       removed            false",
+  "send_message_to_user_async               under development  false",
+  "shell_snapshot                           stable             true",
+  "shell_snapshot_v2                        under development  false",
+  "shell_tool                               stable             true",
+  "shell_zsh_fork                           removed            false",
+  "simplified_selection_hints               under development  false",
+  "skill_catalog_deltas                     under development  false",
+  "skill_env_var_dependency_prompt          removed            false",
+  "skill_mcp_dependency_install             stable             true",
+  "skill_search                             removed            false",
+  "skip_host_skill_discovery                under development  false",
+  "sleep_tool                               stable             true",
+  "sqlite                                   removed            true",
+  "stable_environment_tools                 removed            false",
+  "standalone_web_search                    under development  false",
+  "statsig_gates                            stable             true",
+  "steer                                    removed            true",
+  "step_model_switching                     under development  false",
+  "subagent_default_context_limits          under development  false",
+  "subagent_thread_environments             under development  false",
+  "suppress_model_change_announcements      stable             false",
+  "system_proxy_fallback                    stable             true",
+  "terminal_resize_reflow                   removed            true",
+  "terminal_visualization_instructions      under development  false",
+  "token_budget                             under development  false",
+  "tool_call_mcp_elicitation                stable             true",
+  "tool_search                              removed            false",
+  "tool_search_always_defer_mcp_tools       removed            true",
+  "tool_suggest                             stable             true",
+  "transcript_v2                            removed            false",
+  "tui_app_server                           removed            true",
+  "tui_dots                                 under development  false",
+  "tui_extensions_statusline                stable             true",
+  "tui_multi_backend                        stable             true",
+  "tui_workspace                            stable             true",
+  "ultrafast_mode                           stable             true",
+  "unavailable_dummy_tools                  removed            false",
+  "unbounded_connection_retries             stable             true",
+  "undo                                     removed            false",
+  "unified_exec                             stable             true",
+  "unified_exec_tty                         stable             true",
+  "unified_exec_zsh_fork                    removed            false",
+  "unified_image_budget                     stable             true",
+  "untrusted_as_tool_output                 stable             true",
+  "use_agent_identity                       under development  false",
+  "use_legacy_landlock                      deprecated         false",
+  "use_linux_sandbox_bwrap                  removed            false",
+  "use_xaa                                  under development  false",
+  "utc_environment_date                     under development  false",
+  "view_image                               stable             true",
+  "wake_on_agent_messages                   under development  false",
+  "web_search_cached                        deprecated         false",
+  "web_search_indexed_default               stable             false",
+  "web_search_request                       deprecated         false",
+  "windows_sandbox_service                  under development  false",
+  "workspace_dependencies                   stable             true",
+  "workspace_owner_usage_nudge              removed            false",
+  "worktrees                                removed            true",
+  "write_stdin_approval                     stable             true"
+ ],
+ "runs": [
+  {
+   "name": "works",
+   "code": 0,
+   "ms": 813,
+   "beside": "Warning: -c/--config for model_reasoning_effort is deprecated. Use --effort <LEVEL>.\nWARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.\n- To review requests yourself, run this turn from the TUI.\n- To change the thread's saved reviewer, pass `--approvals-reviewer auto-review` to `codex exec resume`.\n- To disable approval prompts for this and future turns, pass `--config 'approval_policy=\"never\"'` to `codex exec resume`.\n2026-12-24T19:50:20.108081Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown\n",
+   "lines": [
+    {
+     "ms": 359,
+     "said": {
+      "type": "thread.started",
+      "thread_id": "01a2a99a-bcbc-7e40-96c4-72c5397127fe"
+     }
+    },
+    {
+     "ms": 435,
+     "said": {
+      "type": "turn.started"
+     }
+    },
+    {
+     "ms": 454,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_0",
+       "type": "reasoning",
+       "text": "**想一想**"
+      }
+     }
+    },
+    {
+     "ms": 456,
+     "said": {
+      "type": "item.started",
+      "item": {
+       "id": "item_1",
+       "type": "tool_call",
+       "tool": "exec"
+      }
+     }
+    },
+    {
+     "ms": 519,
+     "said": {
+      "type": "item.started",
+      "item": {
+       "id": "item_2",
+       "type": "command_execution",
+       "command": "/usr/bin/zsh -lc 'cat src/a.ts'",
+       "aggregated_output": "",
+       "exit_code": null,
+       "status": "in_progress"
+      }
+     }
+    },
+    {
+     "ms": 519,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_2",
+       "type": "command_execution",
+       "command": "/usr/bin/zsh -lc 'cat src/a.ts'",
+       "aggregated_output": "export const retry = 1\n",
+       "exit_code": 0,
+       "status": "completed"
+      }
+     }
+    },
+    {
+     "ms": 522,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_1",
+       "type": "tool_call",
+       "tool": "exec"
+      }
+     }
+    },
+    {
+     "ms": 528,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_3",
+       "type": "reasoning",
+       "text": "**想一想**"
+      }
+     }
+    },
+    {
+     "ms": 530,
+     "said": {
+      "type": "item.started",
+      "item": {
+       "id": "item_4",
+       "type": "tool_call",
+       "tool": "exec"
+      }
+     }
+    },
+    {
+     "ms": 534,
+     "said": {
+      "type": "item.started",
+      "item": {
+       "id": "item_5",
+       "type": "file_change",
+       "changes": [
+        {
+         "path": "/home/xiaoli/sample/shop/src/a.ts",
+         "kind": "update"
+        },
+        {
+         "path": "/home/xiaoli/sample/shop/src/new.ts",
+         "kind": "add"
+        }
+       ],
+       "status": "in_progress"
+      }
+     }
+    },
+    {
+     "ms": 535,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_5",
+       "type": "file_change",
+       "changes": [
+        {
+         "path": "/home/xiaoli/sample/shop/src/a.ts",
+         "kind": "update"
+        },
+        {
+         "path": "/home/xiaoli/sample/shop/src/new.ts",
+         "kind": "add"
+        }
+       ],
+       "status": "completed"
+      }
+     }
+    },
+    {
+     "ms": 538,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_4",
+       "type": "tool_call",
+       "tool": "exec"
+      }
+     }
+    },
+    {
+     "ms": 544,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_6",
+       "type": "reasoning",
+       "text": "**想一想**"
+      }
+     }
+    },
+    {
+     "ms": 545,
+     "said": {
+      "type": "item.started",
+      "item": {
+       "id": "item_7",
+       "type": "tool_call",
+       "tool": "exec"
+      }
+     }
+    },
+    {
+     "ms": 561,
+     "said": {
+      "type": "item.started",
+      "item": {
+       "id": "item_8",
+       "type": "command_execution",
+       "command": "/usr/bin/zsh -lc 'ls not-there'",
+       "aggregated_output": "",
+       "exit_code": null,
+       "status": "in_progress"
+      }
+     }
+    },
+    {
+     "ms": 562,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_8",
+       "type": "command_execution",
+       "command": "/usr/bin/zsh -lc 'ls not-there'",
+       "aggregated_output": "ls: cannot access 'not-there': No such file or directory\n",
+       "exit_code": 2,
+       "status": "failed"
+      }
+     }
+    },
+    {
+     "ms": 565,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_7",
+       "type": "tool_call",
+       "tool": "exec"
+      }
+     }
+    },
+    {
+     "ms": 571,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_9",
+       "type": "reasoning",
+       "text": "**想一想**"
+      }
+     }
+    },
+    {
+     "ms": 573,
+     "said": {
+      "type": "item.started",
+      "item": {
+       "id": "item_10",
+       "type": "tool_call",
+       "tool": "exec"
+      }
+     }
+    },
+    {
+     "ms": 588,
+     "said": {
+      "type": "item.started",
+      "item": {
+       "id": "item_11",
+       "type": "command_execution",
+       "command": "/usr/bin/zsh -lc 'mkdir -p result && echo done > result/a.md'",
+       "aggregated_output": "",
+       "exit_code": null,
+       "status": "in_progress"
+      }
+     }
+    },
+    {
+     "ms": 588,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_11",
+       "type": "command_execution",
+       "command": "/usr/bin/zsh -lc 'mkdir -p result && echo done > result/a.md'",
+       "aggregated_output": "",
+       "exit_code": 0,
+       "status": "completed"
+      }
+     }
+    },
+    {
+     "ms": 591,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_10",
+       "type": "tool_call",
+       "tool": "exec"
+      }
+     }
+    },
+    {
+     "ms": 597,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_12",
+       "type": "reasoning",
+       "text": "**想一想**"
+      }
+     }
+    },
+    {
+     "ms": 599,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_13",
+       "type": "agent_message",
+       "text": "看过了：重试次数改成 3 了。",
+       "phase": "final_answer"
+      }
+     }
+    },
+    {
+     "ms": 610,
+     "said": {
+      "type": "turn.completed",
+      "usage": {
+       "input_tokens": 6000,
+       "cached_input_tokens": 2000,
+       "cache_write_input_tokens": 0,
+       "output_tokens": 200,
+       "reasoning_output_tokens": 50
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "copy answers",
+   "code": 0,
+   "ms": 535,
+   "beside": "Warning: -c/--config for web_search is deprecated. Use --web-search <MODE>.\nWarning: -c/--config for model_reasoning_effort is deprecated. Use --effort <LEVEL>.\n2026-12-24T19:50:24.685452Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown\n2026-12-24T19:50:24.757668Z ERROR codex_core::tools::router: error=apply_patch verification failed: Failed to find expected lines in /home/xiaoli/sample/shop/src/a.ts:\nexport const retry = 1\n",
+   "lines": [
+    {
+     "ms": 211,
+     "said": {
+      "type": "thread.started",
+      "thread_id": "01a2a99a-ce8a-7c71-8ef6-e6091997f90e"
+     }
+    },
+    {
+     "ms": 219,
+     "said": {
+      "type": "turn.started"
+     }
+    },
+    {
+     "ms": 257,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_0",
+       "type": "reasoning",
+       "text": "**想一想**"
+      }
+     }
+    },
+    {
+     "ms": 287,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_1",
+       "type": "reasoning",
+       "text": "**想一想**"
+      }
+     }
+    },
+    {
+     "ms": 305,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_2",
+       "type": "reasoning",
+       "text": "**想一想**"
+      }
+     }
+    },
+    {
+     "ms": 322,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_3",
+       "type": "reasoning",
+       "text": "**想一想**"
+      }
+     }
+    },
+    {
+     "ms": 356,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_4",
+       "type": "reasoning",
+       "text": "**想一想**"
+      }
+     }
+    },
+    {
+     "ms": 356,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_5",
+       "type": "agent_message",
+       "text": "看过了：重试次数改成 3 了。",
+       "phase": "final_answer"
+      }
+     }
+    },
+    {
+     "ms": 356,
+     "said": {
+      "type": "turn.completed",
+      "usage": {
+       "input_tokens": 13200,
+       "cached_input_tokens": 4400,
+       "cache_write_input_tokens": 0,
+       "output_tokens": 440,
+       "reasoning_output_tokens": 110
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "copy, looks for what is connected",
+   "code": 0,
+   "ms": 500,
+   "beside": "Warning: -c/--config for web_search is deprecated. Use --web-search <MODE>.\nWarning: -c/--config for model_reasoning_effort is deprecated. Use --effort <LEVEL>.\n2026-12-24T19:50:24.703873Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown\n",
+   "lines": [
+    {
+     "ms": 239,
+     "said": {
+      "type": "thread.started",
+      "thread_id": "01a2a99a-cea3-7712-ba78-57198323d52d"
+     }
+    },
+    {
+     "ms": 253,
+     "said": {
+      "type": "turn.started"
+     }
+    },
+    {
+     "ms": 277,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_0",
+       "type": "reasoning",
+       "text": "**想一想**"
+      }
+     }
+    },
+    {
+     "ms": 291,
+     "said": {
+      "type": "item.started",
+      "item": {
+       "id": "item_1",
+       "type": "mcp_tool_call",
+       "server": "codex",
+       "tool": "list_mcp_resources",
+       "arguments": {},
+       "result": null,
+       "error": null,
+       "status": "in_progress"
+      }
+     }
+    },
+    {
+     "ms": 291,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_1",
+       "type": "mcp_tool_call",
+       "server": "codex",
+       "tool": "list_mcp_resources",
+       "arguments": {},
+       "result": {
+        "content": [
+         {
+          "type": "text",
+          "text": "{\"resources\":[]}"
+         }
+        ],
+        "structured_content": null
+       },
+       "error": null,
+       "status": "completed"
+      }
+     }
+    },
+    {
+     "ms": 304,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_2",
+       "type": "reasoning",
+       "text": "**想一想**"
+      }
+     }
+    },
+    {
+     "ms": 304,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_3",
+       "type": "agent_message",
+       "text": "看过了：重试次数改成 3 了。",
+       "phase": "final_answer"
+      }
+     }
+    },
+    {
+     "ms": 304,
+     "said": {
+      "type": "turn.completed",
+      "usage": {
+       "input_tokens": 9600,
+       "cached_input_tokens": 3200,
+       "cache_write_input_tokens": 0,
+       "output_tokens": 320,
+       "reasoning_output_tokens": 80
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "copy, slow",
+   "code": 0,
+   "ms": 8425,
+   "beside": "Warning: -c/--config for web_search is deprecated. Use --web-search <MODE>.\nWarning: -c/--config for model_reasoning_effort is deprecated. Use --effort <LEVEL>.\n2026-12-24T19:50:24.709922Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown\n",
+   "lines": [
+    {
+     "ms": 242,
+     "said": {
+      "type": "thread.started",
+      "thread_id": "01a2a99a-ceab-7042-bf58-460ee7b01bb0"
+     }
+    },
+    {
+     "ms": 255,
+     "said": {
+      "type": "turn.started"
+     }
+    },
+    {
+     "ms": 8280,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_0",
+       "type": "reasoning",
+       "text": "**想一想**"
+      }
+     }
+    },
+    {
+     "ms": 8280,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_1",
+       "type": "agent_message",
+       "text": "看过了：重试次数改成 3 了。",
+       "phase": "final_answer"
+      }
+     }
+    },
+    {
+     "ms": 8281,
+     "said": {
+      "type": "turn.completed",
+      "usage": {
+       "input_tokens": 8400,
+       "cached_input_tokens": 2800,
+       "cache_write_input_tokens": 0,
+       "output_tokens": 280,
+       "reasoning_output_tokens": 70
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "copy, no such session",
+   "code": 1,
+   "ms": 377,
+   "beside": "Warning: -c/--config for web_search is deprecated. Use --web-search <MODE>.\nWarning: -c/--config for model_reasoning_effort is deprecated. Use --effort <LEVEL>.\nError: thread/read: thread/read failed: thread not loaded: 11111111-2222-7333-8444-555555555555 (code -32600)\n",
+   "lines": []
+  },
+  {
+   "name": "copy, an option it does not know",
+   "code": 2,
+   "ms": 47,
+   "beside": "error: unexpected argument '--no-such-option' found\n\n  tip: to pass '--no-such-option' as a value, use '-- --no-such-option'\n\nUsage: codex exec [OPTIONS] [PROMPT]\n       codex exec [OPTIONS] <COMMAND> [ARGS]\n\nFor more information, try '--help'.\n",
+   "lines": []
+  },
+  {
+   "name": "copy, not signed in",
+   "code": 1,
+   "ms": 6567,
+   "beside": "Warning: -c/--config for web_search is deprecated. Use --web-search <MODE>.\nWarning: -c/--config for model_reasoning_effort is deprecated. Use --effort <LEVEL>.\n2026-12-24T19:50:24.727162Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown\n",
+   "lines": [
+    {
+     "ms": 243,
+     "said": {
+      "type": "thread.started",
+      "thread_id": "01a2a99a-ceb1-7da0-be2d-07ea69c6e62b"
+     }
+    },
+    {
+     "ms": 254,
+     "said": {
+      "type": "turn.started"
+     }
+    },
+    {
+     "ms": 287,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 1/5 (unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses)"
+     }
+    },
+    {
+     "ms": 486,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 2/5 (unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses)"
+     }
+    },
+    {
+     "ms": 892,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 3/5 (unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses)"
+     }
+    },
+    {
+     "ms": 1648,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 4/5 (unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses)"
+     }
+    },
+    {
+     "ms": 3400,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 5/5 (unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses)"
+     }
+    },
+    {
+     "ms": 6560,
+     "said": {
+      "type": "error",
+      "message": "unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses"
+     }
+    },
+    {
+     "ms": 6561,
+     "said": {
+      "type": "turn.failed",
+      "error": {
+       "message": "unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "copy, all is used up",
+   "code": 1,
+   "ms": 360,
+   "beside": "Warning: -c/--config for web_search is deprecated. Use --web-search <MODE>.\nWarning: -c/--config for model_reasoning_effort is deprecated. Use --effort <LEVEL>.\n2026-12-24T19:50:24.710160Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown\n",
+   "lines": [
+    {
+     "ms": 239,
+     "said": {
+      "type": "thread.started",
+      "thread_id": "01a2a99a-cea5-7752-b055-13f60a3fd71c"
+     }
+    },
+    {
+     "ms": 253,
+     "said": {
+      "type": "turn.started"
+     }
+    },
+    {
+     "ms": 285,
+     "said": {
+      "type": "error",
+      "message": "Quota exceeded. Check your plan and billing details."
+     }
+    },
+    {
+     "ms": 285,
+     "said": {
+      "type": "turn.failed",
+      "error": {
+       "message": "Quota exceeded. Check your plan and billing details."
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "copy, its gateway is not on",
+   "code": "SIGKILL",
+   "ms": 260011,
+   "beside": "ork request failed: error sending request\n2026-12-24T19:52:44.689793Z ERROR statsig_client::events::event_logging::event_flush_planner: failed to flush Statsig events error=Statsig network request failed: error sending request event_count=1 flushed_event_count=0 flush_type=\"shutdown\"\n2026-12-24T19:52:44.689801Z ERROR statsig_client::events::event_logging::shutdown: failed to flush Statsig events during shutdown; attempting to store undelivered events error=Statsig network request failed: error sending request event_count=1\n2026-12-24T19:52:44.689811Z ERROR statsig_client::events::event_logging::worker: Statsig event logger worker shutdown failed error=Statsig cache operation failed: event logging cache is disabled\n2026-12-24T19:53:44.694855Z ERROR statsig_client::adapters::evaluations::http_evaluations_adapter: Statsig network request failed error=Statsig network request failed: error sending request\n2026-12-24T19:53:44.694917Z ERROR statsig_client::evaluations::evaluations_update::operation: Statsig client initialization failed error=Statsig network request failed: error sending request trigger=Initialize\n2026-12-24T19:53:49.699934Z ERROR statsig_client::adapters::event_logging::http_event_logging_adapter: Statsig network request failed error=Statsig network request failed: error sending request\n2026-12-24T19:53:49.699965Z ERROR statsig_client::events::event_logging::event_flush_planner: failed to flush Statsig events error=Statsig network request failed: error sending request event_count=1 flushed_event_count=0 flush_type=\"shutdown\"\n2026-12-24T19:53:49.699973Z ERROR statsig_client::events::event_logging::shutdown: failed to flush Statsig events during shutdown; attempting to store undelivered events error=Statsig network request failed: error sending request event_count=1\n2026-12-24T19:53:49.699983Z ERROR statsig_client::events::event_logging::worker: Statsig event logger worker shutdown failed error=Statsig cache operation failed: event logging cache is disabled\n",
+   "lines": [
+    {
+     "ms": 278,
+     "said": {
+      "type": "thread.started",
+      "thread_id": "01a2a99a-cec1-7581-b1a1-2696df7fb6fb"
+     }
+    },
+    {
+     "ms": 294,
+     "said": {
+      "type": "turn.started"
+     }
+    },
+    {
+     "ms": 518,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 2/5 (stream disconnected before completion: Connection refused (os error 111))"
+     }
+    },
+    {
+     "ms": 886,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 3/5 (stream disconnected before completion: Connection refused (os error 111))"
+     }
+    },
+    {
+     "ms": 1696,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 4/5 (stream disconnected before completion: Connection refused (os error 111))"
+     }
+    },
+    {
+     "ms": 3167,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 5/5 (stream disconnected before completion: Connection refused (os error 111))"
+     }
+    },
+    {
+     "ms": 6319,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_0",
+       "type": "error",
+       "message": "Falling back from WebSockets to HTTPS transport. stream disconnected before completion: Connection refused (os error 111)",
+       "severity": "warning"
+      }
+     }
+    },
+    {
+     "ms": 9213,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... waiting for network (Connection failed: error sending request)"
+     }
+    },
+    {
+     "ms": 17295,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... waiting for network (Connection failed: error sending request)"
+     }
+    },
+    {
+     "ms": 30308,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... waiting for network (Connection failed: error sending request)"
+     }
+    },
+    {
+     "ms": 53389,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... waiting for network (Connection failed: error sending request)"
+     }
+    },
+    {
+     "ms": 96296,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... waiting for network (Connection failed: error sending request)"
+     }
+    },
+    {
+     "ms": 159210,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... waiting for network (Connection failed: error sending request)"
+     }
+    },
+    {
+     "ms": 222350,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... waiting for network (Connection failed: error sending request)"
+     }
+    }
+   ]
+  },
+  {
+   "name": "copy, its gateway does not answer",
+   "code": "SIGKILL",
+   "ms": 260010,
+   "beside": "Warning: -c/--config for web_search is deprecated. Use --web-search <MODE>.\nWarning: -c/--config for model_reasoning_effort is deprecated. Use --effort <LEVEL>.\n",
+   "lines": [
+    {
+     "ms": 270,
+     "said": {
+      "type": "thread.started",
+      "thread_id": "01a2a99a-ceca-7c40-a8cc-606af99d47ba"
+     }
+    },
+    {
+     "ms": 273,
+     "said": {
+      "type": "turn.started"
+     }
+    },
+    {
+     "ms": 45479,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 2/5 (request timed out)"
+     }
+    },
+    {
+     "ms": 60852,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 3/5 (request timed out)"
+     }
+    },
+    {
+     "ms": 76685,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 4/5 (request timed out)"
+     }
+    },
+    {
+     "ms": 93229,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 5/5 (request timed out)"
+     }
+    },
+    {
+     "ms": 111240,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_0",
+       "type": "error",
+       "message": "Falling back from WebSockets to HTTPS transport. request timed out",
+       "severity": "warning"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "copy, the proxy is not on",
+   "code": "SIGKILL",
+   "ms": 260029,
+   "beside": "ork request failed: error sending request\n2026-12-24T19:53:24.635677Z ERROR statsig_client::events::event_logging::event_flush_planner: failed to flush Statsig events error=Statsig network request failed: error sending request event_count=1 flushed_event_count=0 flush_type=\"shutdown\"\n2026-12-24T19:53:24.635683Z ERROR statsig_client::events::event_logging::shutdown: failed to flush Statsig events during shutdown; attempting to store undelivered events error=Statsig network request failed: error sending request event_count=1\n2026-12-24T19:53:24.635689Z ERROR statsig_client::events::event_logging::worker: Statsig event logger worker shutdown failed error=Statsig cache operation failed: event logging cache is disabled\n2026-12-24T19:54:24.644319Z ERROR statsig_client::adapters::evaluations::http_evaluations_adapter: Statsig network request failed error=Statsig network request failed: error sending request\n2026-12-24T19:54:24.644382Z ERROR statsig_client::evaluations::evaluations_update::operation: Statsig client initialization failed error=Statsig network request failed: error sending request trigger=Initialize\n2026-12-24T19:54:24.644598Z ERROR statsig_client::adapters::event_logging::http_event_logging_adapter: Statsig network request failed error=Statsig network request failed: error sending request\n2026-12-24T19:54:24.644618Z ERROR statsig_client::events::event_logging::event_flush_planner: failed to flush Statsig events error=Statsig network request failed: error sending request event_count=1 flushed_event_count=0 flush_type=\"shutdown\"\n2026-12-24T19:54:24.644633Z ERROR statsig_client::events::event_logging::shutdown: failed to flush Statsig events during shutdown; attempting to store undelivered events error=Statsig network request failed: error sending request event_count=1\n2026-12-24T19:54:24.644640Z ERROR statsig_client::events::event_logging::worker: Statsig event logger worker shutdown failed error=Statsig cache operation failed: event logging cache is disabled\n",
+   "lines": [
+    {
+     "ms": 6463,
+     "said": {
+      "type": "thread.started",
+      "thread_id": "01a2a99a-e703-76f3-b7cd-cace5a92a138"
+     }
+    },
+    {
+     "ms": 9553,
+     "said": {
+      "type": "turn.started"
+     }
+    },
+    {
+     "ms": 9759,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 2/5 (stream disconnected before completion: Connection refused (os error 111))"
+     }
+    },
+    {
+     "ms": 10138,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 3/5 (stream disconnected before completion: Connection refused (os error 111))"
+     }
+    },
+    {
+     "ms": 10985,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 4/5 (stream disconnected before completion: Connection refused (os error 111))"
+     }
+    },
+    {
+     "ms": 12604,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 5/5 (stream disconnected before completion: Connection refused (os error 111))"
+     }
+    },
+    {
+     "ms": 15614,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_0",
+       "type": "error",
+       "message": "Falling back from WebSockets to HTTPS transport. stream disconnected before completion: Connection refused (os error 111)",
+       "severity": "warning"
+      }
+     }
+    },
+    {
+     "ms": 18605,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... waiting for network (Connection failed: error sending request)"
+     }
+    },
+    {
+     "ms": 26698,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... waiting for network (Connection failed: error sending request)"
+     }
+    },
+    {
+     "ms": 39753,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... waiting for network (Connection failed: error sending request)"
+     }
+    },
+    {
+     "ms": 62895,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... waiting for network (Connection failed: error sending request)"
+     }
+    },
+    {
+     "ms": 105937,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... waiting for network (Connection failed: error sending request)"
+     }
+    },
+    {
+     "ms": 169036,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... waiting for network (Connection failed: error sending request)"
+     }
+    },
+    {
+     "ms": 232255,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... waiting for network (Connection failed: error sending request)"
+     }
+    }
+   ]
+  },
+  {
+   "name": "copy, no network",
+   "code": "SIGKILL",
+   "ms": 260009,
+   "beside": "ork request failed: error sending request\n2026-12-24T19:52:44.675225Z ERROR statsig_client::events::event_logging::event_flush_planner: failed to flush Statsig events error=Statsig network request failed: error sending request event_count=1 flushed_event_count=0 flush_type=\"shutdown\"\n2026-12-24T19:52:44.675232Z ERROR statsig_client::events::event_logging::shutdown: failed to flush Statsig events during shutdown; attempting to store undelivered events error=Statsig network request failed: error sending request event_count=1\n2026-12-24T19:52:44.675242Z ERROR statsig_client::events::event_logging::worker: Statsig event logger worker shutdown failed error=Statsig cache operation failed: event logging cache is disabled\n2026-12-24T19:53:44.678467Z ERROR statsig_client::adapters::evaluations::http_evaluations_adapter: Statsig network request failed error=Statsig network request failed: error sending request\n2026-12-24T19:53:44.678521Z ERROR statsig_client::evaluations::evaluations_update::operation: Statsig client initialization failed error=Statsig network request failed: error sending request trigger=Initialize\n2026-12-24T19:53:49.683078Z ERROR statsig_client::adapters::event_logging::http_event_logging_adapter: Statsig network request failed error=Statsig network request failed: error sending request\n2026-12-24T19:53:49.683117Z ERROR statsig_client::events::event_logging::event_flush_planner: failed to flush Statsig events error=Statsig network request failed: error sending request event_count=1 flushed_event_count=0 flush_type=\"shutdown\"\n2026-12-24T19:53:49.683124Z ERROR statsig_client::events::event_logging::shutdown: failed to flush Statsig events during shutdown; attempting to store undelivered events error=Statsig network request failed: error sending request event_count=1\n2026-12-24T19:53:49.683132Z ERROR statsig_client::events::event_logging::worker: Statsig event logger worker shutdown failed error=Statsig cache operation failed: event logging cache is disabled\n",
+   "lines": [
+    {
+     "ms": 10226,
+     "said": {
+      "type": "thread.started",
+      "thread_id": "01a2a99a-f5c1-7ef3-9397-b07347df1345"
+     }
+    },
+    {
+     "ms": 15231,
+     "said": {
+      "type": "turn.started"
+     }
+    },
+    {
+     "ms": 25432,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 2/5 (stream disconnected before completion: failed to lookup address information: Try again)"
+     }
+    },
+    {
+     "ms": 30832,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 3/5 (stream disconnected before completion: failed to lookup address information: Try again)"
+     }
+    },
+    {
+     "ms": 36713,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 4/5 (stream disconnected before completion: failed to lookup address information: Try again)"
+     }
+    },
+    {
+     "ms": 43477,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 5/5 (stream disconnected before completion: failed to lookup address information: Try again)"
+     }
+    },
+    {
+     "ms": 51967,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_0",
+       "type": "error",
+       "message": "Falling back from WebSockets to HTTPS transport. stream disconnected before completion: failed to lookup address information: Try again",
+       "severity": "warning"
+      }
+     }
+    },
+    {
+     "ms": 79903,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... waiting for network (Connection failed: error sending request)"
+     }
+    },
+    {
+     "ms": 112888,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... waiting for network (Connection failed: error sending request)"
+     }
+    },
+    {
+     "ms": 150908,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... waiting for network (Connection failed: error sending request)"
+     }
+    },
+    {
+     "ms": 198844,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... waiting for network (Connection failed: error sending request)"
+     }
+    }
+   ]
+  },
+  {
+   "name": "copy, the connection breaks",
+   "code": 1,
+   "ms": 24976,
+   "beside": "Warning: -c/--config for web_search is deprecated. Use --web-search <MODE>.\nWarning: -c/--config for model_reasoning_effort is deprecated. Use --effort <LEVEL>.\n2026-12-24T19:50:24.772512Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown\n",
+   "lines": [
+    {
+     "ms": 295,
+     "said": {
+      "type": "thread.started",
+      "thread_id": "01a2a99a-ceea-77a3-b20d-e7701804b451"
+     }
+    },
+    {
+     "ms": 305,
+     "said": {
+      "type": "turn.started"
+     }
+    },
+    {
+     "ms": 3432,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 1/5 (stream disconnected before completion: error sending request)"
+     }
+    },
+    {
+     "ms": 6748,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 2/5 (stream disconnected before completion: error sending request)"
+     }
+    },
+    {
+     "ms": 10005,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 3/5 (stream disconnected before completion: error sending request)"
+     }
+    },
+    {
+     "ms": 13919,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 4/5 (stream disconnected before completion: error sending request)"
+     }
+    },
+    {
+     "ms": 18636,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 5/5 (stream disconnected before completion: error sending request)"
+     }
+    },
+    {
+     "ms": 24970,
+     "said": {
+      "type": "error",
+      "message": "stream disconnected before completion: error sending request"
+     }
+    },
+    {
+     "ms": 24970,
+     "said": {
+      "type": "turn.failed",
+      "error": {
+       "message": "stream disconnected before completion: error sending request"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "copy, refused with 400",
+   "code": 1,
+   "ms": 415,
+   "beside": "Warning: -c/--config for web_search is deprecated. Use --web-search <MODE>.\nWarning: -c/--config for model_reasoning_effort is deprecated. Use --effort <LEVEL>.\n2026-12-24T19:50:24.807980Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown\n",
+   "lines": [
+    {
+     "ms": 332,
+     "said": {
+      "type": "thread.started",
+      "thread_id": "01a2a99a-cf08-79d3-8bc9-87bad7f848cd"
+     }
+    },
+    {
+     "ms": 342,
+     "said": {
+      "type": "turn.started"
+     }
+    },
+    {
+     "ms": 361,
+     "said": {
+      "type": "error",
+      "message": "Codex ran out of room in the model's context window. Start a new thread or clear earlier history before retrying."
+     }
+    },
+    {
+     "ms": 363,
+     "said": {
+      "type": "turn.failed",
+      "error": {
+       "message": "Codex ran out of room in the model's context window. Start a new thread or clear earlier history before retrying."
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "copy, refused with 401",
+   "code": 1,
+   "ms": 6617,
+   "beside": "Warning: -c/--config for web_search is deprecated. Use --web-search <MODE>.\nWarning: -c/--config for model_reasoning_effort is deprecated. Use --effort <LEVEL>.\n2026-12-24T19:50:24.830576Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown\n",
+   "lines": [
+    {
+     "ms": 332,
+     "said": {
+      "type": "thread.started",
+      "thread_id": "01a2a99a-cf18-7ff2-a73f-35d4fc866715"
+     }
+    },
+    {
+     "ms": 339,
+     "said": {
+      "type": "turn.started"
+     }
+    },
+    {
+     "ms": 353,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 1/5 (unexpected status 401 Unauthorized: Incorrect API key provided: sk-EXAMP***0000., url: https://api.openai.com/v1/responses, request id: req_sample)"
+     }
+    },
+    {
+     "ms": 568,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 2/5 (unexpected status 401 Unauthorized: Incorrect API key provided: sk-EXAMP***0000., url: https://api.openai.com/v1/responses, request id: req_sample)"
+     }
+    },
+    {
+     "ms": 990,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 3/5 (unexpected status 401 Unauthorized: Incorrect API key provided: sk-EXAMP***0000., url: https://api.openai.com/v1/responses, request id: req_sample)"
+     }
+    },
+    {
+     "ms": 1823,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 4/5 (unexpected status 401 Unauthorized: Incorrect API key provided: sk-EXAMP***0000., url: https://api.openai.com/v1/responses, request id: req_sample)"
+     }
+    },
+    {
+     "ms": 3412,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 5/5 (unexpected status 401 Unauthorized: Incorrect API key provided: sk-EXAMP***0000., url: https://api.openai.com/v1/responses, request id: req_sample)"
+     }
+    },
+    {
+     "ms": 6610,
+     "said": {
+      "type": "error",
+      "message": "unexpected status 401 Unauthorized: Incorrect API key provided: sk-EXAMP***0000., url: https://api.openai.com/v1/responses, request id: req_sample"
+     }
+    },
+    {
+     "ms": 6611,
+     "said": {
+      "type": "turn.failed",
+      "error": {
+       "message": "unexpected status 401 Unauthorized: Incorrect API key provided: sk-EXAMP***0000., url: https://api.openai.com/v1/responses, request id: req_sample"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "copy, refused with 403",
+   "code": 1,
+   "ms": 6157,
+   "beside": "Warning: -c/--config for web_search is deprecated. Use --web-search <MODE>.\nWarning: -c/--config for model_reasoning_effort is deprecated. Use --effort <LEVEL>.\n2026-12-24T19:50:24.792731Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown\n",
+   "lines": [
+    {
+     "ms": 283,
+     "said": {
+      "type": "thread.started",
+      "thread_id": "01a2a99a-cf01-75d3-a8d3-a449bf1dc847"
+     }
+    },
+    {
+     "ms": 292,
+     "said": {
+      "type": "turn.started"
+     }
+    },
+    {
+     "ms": 323,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 1/5 (unexpected status 403 Forbidden: Country, region, or territory not supported, url: https://api.openai.com/v1/responses, request id: req_sample)"
+     }
+    },
+    {
+     "ms": 546,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 2/5 (unexpected status 403 Forbidden: Country, region, or territory not supported, url: https://api.openai.com/v1/responses, request id: req_sample)"
+     }
+    },
+    {
+     "ms": 952,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 3/5 (unexpected status 403 Forbidden: Country, region, or territory not supported, url: https://api.openai.com/v1/responses, request id: req_sample)"
+     }
+    },
+    {
+     "ms": 1720,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 4/5 (unexpected status 403 Forbidden: Country, region, or territory not supported, url: https://api.openai.com/v1/responses, request id: req_sample)"
+     }
+    },
+    {
+     "ms": 3212,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 5/5 (unexpected status 403 Forbidden: Country, region, or territory not supported, url: https://api.openai.com/v1/responses, request id: req_sample)"
+     }
+    },
+    {
+     "ms": 6150,
+     "said": {
+      "type": "error",
+      "message": "unexpected status 403 Forbidden: Country, region, or territory not supported, url: https://api.openai.com/v1/responses, request id: req_sample"
+     }
+    },
+    {
+     "ms": 6151,
+     "said": {
+      "type": "turn.failed",
+      "error": {
+       "message": "unexpected status 403 Forbidden: Country, region, or territory not supported, url: https://api.openai.com/v1/responses, request id: req_sample"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "copy, refused with 404",
+   "code": 1,
+   "ms": 400,
+   "beside": "Warning: -c/--config for web_search is deprecated. Use --web-search <MODE>.\nWarning: -c/--config for model_reasoning_effort is deprecated. Use --effort <LEVEL>.\n2026-12-24T19:50:24.818481Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown\n",
+   "lines": [
+    {
+     "ms": 311,
+     "said": {
+      "type": "thread.started",
+      "thread_id": "01a2a99a-cf07-7bf0-a17d-b4da38d4b881"
+     }
+    },
+    {
+     "ms": 324,
+     "said": {
+      "type": "turn.started"
+     }
+    },
+    {
+     "ms": 341,
+     "said": {
+      "type": "error",
+      "message": "The model `gpt-nothing` does not exist or you do not have access to it."
+     }
+    },
+    {
+     "ms": 342,
+     "said": {
+      "type": "turn.failed",
+      "error": {
+       "message": "The model `gpt-nothing` does not exist or you do not have access to it."
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "copy, refused with 429",
+   "code": 1,
+   "ms": 403,
+   "beside": "Warning: -c/--config for web_search is deprecated. Use --web-search <MODE>.\nWarning: -c/--config for model_reasoning_effort is deprecated. Use --effort <LEVEL>.\n2026-12-24T19:50:24.836684Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown\n",
+   "lines": [
+    {
+     "ms": 331,
+     "said": {
+      "type": "thread.started",
+      "thread_id": "01a2a99a-cf29-7f60-9d9c-4078a30a3a3d"
+     }
+    },
+    {
+     "ms": 335,
+     "said": {
+      "type": "turn.started"
+     }
+    },
+    {
+     "ms": 348,
+     "said": {
+      "type": "error",
+      "message": "exceeded retry limit, last status: 429 Too Many Requests, request id: req_sample. Try again later. If this keeps happening, check your provider's rate limits."
+     }
+    },
+    {
+     "ms": 349,
+     "said": {
+      "type": "turn.failed",
+      "error": {
+       "message": "exceeded retry limit, last status: 429 Too Many Requests, request id: req_sample. Try again later. If this keeps happening, check your provider's rate limits."
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "copy, refused with 500",
+   "code": 1,
+   "ms": 24775,
+   "beside": "Warning: -c/--config for web_search is deprecated. Use --web-search <MODE>.\nWarning: -c/--config for model_reasoning_effort is deprecated. Use --effort <LEVEL>.\n2026-12-24T19:50:24.834936Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown\n",
+   "lines": [
+    {
+     "ms": 321,
+     "said": {
+      "type": "thread.started",
+      "thread_id": "01a2a99a-cf29-79b2-8ad8-38597cbf7125"
+     }
+    },
+    {
+     "ms": 329,
+     "said": {
+      "type": "turn.started"
+     }
+    },
+    {
+     "ms": 3244,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 1/5 (We’re currently experiencing high demand, which may cause temporary errors.)"
+     }
+    },
+    {
+     "ms": 6391,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 2/5 (We’re currently experiencing high demand, which may cause temporary errors.)"
+     }
+    },
+    {
+     "ms": 10077,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 3/5 (We’re currently experiencing high demand, which may cause temporary errors.)"
+     }
+    },
+    {
+     "ms": 14011,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 4/5 (We’re currently experiencing high demand, which may cause temporary errors.)"
+     }
+    },
+    {
+     "ms": 18792,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 5/5 (We’re currently experiencing high demand, which may cause temporary errors.)"
+     }
+    },
+    {
+     "ms": 24769,
+     "said": {
+      "type": "error",
+      "message": "We’re currently experiencing high demand, which may cause temporary errors."
+     }
+    },
+    {
+     "ms": 24770,
+     "said": {
+      "type": "turn.failed",
+      "error": {
+       "message": "We’re currently experiencing high demand, which may cause temporary errors."
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "copy, refused with 503",
+   "code": 1,
+   "ms": 3266,
+   "beside": "Warning: -c/--config for web_search is deprecated. Use --web-search <MODE>.\nWarning: -c/--config for model_reasoning_effort is deprecated. Use --effort <LEVEL>.\n2026-12-24T19:50:24.812058Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown\n",
+   "lines": [
+    {
+     "ms": 294,
+     "said": {
+      "type": "thread.started",
+      "thread_id": "01a2a99a-cf07-7970-a4fb-50c5c52e6d49"
+     }
+    },
+    {
+     "ms": 300,
+     "said": {
+      "type": "turn.started"
+     }
+    },
+    {
+     "ms": 3256,
+     "said": {
+      "type": "error",
+      "message": "Selected model is at capacity. Please try a different model."
+     }
+    },
+    {
+     "ms": 3257,
+     "said": {
+      "type": "turn.failed",
+      "error": {
+       "message": "Selected model is at capacity. Please try a different model."
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "works, and is cut off for a while",
+   "code": 0,
+   "ms": 6860,
+   "beside": "WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.\n- To review requests yourself, run this turn from the TUI.\n- To change the thread's saved reviewer, pass `--approvals-reviewer auto-review` to `codex exec resume`.\n- To disable approval prompts for this and future turns, pass `--config 'approval_policy=\"never\"'` to `codex exec resume`.\n2026-12-24T19:50:24.794299Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown\n",
+   "lines": [
+    {
+     "ms": 277,
+     "said": {
+      "type": "thread.started",
+      "thread_id": "01a2a99a-cefc-7553-8442-928d167e5e37"
+     }
+    },
+    {
+     "ms": 290,
+     "said": {
+      "type": "turn.started"
+     }
+    },
+    {
+     "ms": 3476,
+     "said": {
+      "type": "error",
+      "message": "Reconnecting... 1/5 (stream disconnected before completion: error sending request)"
+     }
+    },
+    {
+     "ms": 6717,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_0",
+       "type": "reasoning",
+       "text": "**想一想**"
+      }
+     }
+    },
+    {
+     "ms": 6717,
+     "said": {
+      "type": "item.completed",
+      "item": {
+       "id": "item_1",
+       "type": "agent_message",
+       "text": "看过了：重试次数改成 3 了。",
+       "phase": "final_answer"
+      }
+     }
+    },
+    {
+     "ms": 6718,
+     "said": {
+      "type": "turn.completed",
+      "usage": {
+       "input_tokens": 1200,
+       "cached_input_tokens": 400,
+       "cache_write_input_tokens": 0,
+       "output_tokens": 40,
+       "reasoning_output_tokens": 10
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
