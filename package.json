@@ -1,0 +1,19 @@
+{
+  "name": "orca-team-sessions",
+  "version": "0.2.0-beta.18",
+  "private": true,
+  "description": "One place for a team's Claude sessions, in Orca: follow them live, write into them together, take them over on your own computer.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node server/main.mjs",
+    "test": "node --test \"host/test/*.test.mjs\" \"server/test/*.test.mjs\" \"test/*.test.mjs\"",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.1.0"
+  }
+}
