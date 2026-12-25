@@ -1,0 +1,47 @@
+/* The page 技能: what the parts of all pages (ui/ui.css) do not have. */
+.skills-sign { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; background: var(--p-muted); color: var(--p-mfg); }
+.skills-box { flex: none; width: 16px; height: 16px; padding: 0; border-radius: 4px; border: 1px solid var(--p-bd); background: var(--p-bg); display: inline-flex; align-items: center; justify-content: center; }
+.skills-box:hover { border-color: var(--p-mfg); }
+.skills-box.on { background: var(--p-pri); border-color: var(--p-pri); color: var(--p-prifg); }
+.skills-box .ic { width: 12px; height: 12px; stroke-width: 3; }
+.skills-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 -8px; padding: 6px 8px; border-bottom: 1px solid var(--p-bd); background: color-mix(in srgb, var(--p-muted) 50%, transparent); }
+.skills-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
+@container (min-width: 760px) { .alone .skills-acts { margin-left: 0; } }
+
+/* one of them, part by part */
+.skills-part { display: grid; gap: 8px; min-width: 0; margin: 16px 4px; }
+.skills-part h3 { margin: 0; font-size: 12px; font-weight: 500; color: var(--p-mfg); }
+.skills-head { position: relative; }
+.skills-head .more { position: static; }
+.skills-version { display: flex; align-items: flex-start; gap: 12px; padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--p-bd) 65%, transparent); }
+.skills-version:last-child { border-bottom: 0; }
+.skills-version > .grow { min-width: 0; display: grid; gap: 2px; }
+.skills-nth { flex: none; min-width: 48px; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+.skills-pairs { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 5px 14px; font-size: 13px; }
+.skills-pairs > :nth-child(odd) { max-width: 180px; color: var(--p-mfg); overflow-wrap: anywhere; }
+.skills-one > .u-hint { margin: 12px 4px; }
+@container (max-width: 380px) or ((min-width: 640px) and (max-width: 720px)) { .skills-pairs { grid-template-columns: minmax(0, 1fr); gap: 0; } .skills-pairs > :nth-child(even) { margin-bottom: 6px; } .skills-pairs > :nth-child(odd) { max-width: none; font-size: 12px; } }
+
+/* files, and what is different in them */
+.skills-files { display: grid; gap: 8px; min-width: 0; }
+.skills-file { min-width: 0; border: 1px solid var(--p-bd); border-radius: 6px; overflow: hidden; }
+.skills-name { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 7px 12px; border: 0; background: color-mix(in srgb, var(--p-muted) 50%, transparent); text-align: left; font-size: 12px; }
+button.skills-name:hover { background: var(--p-muted); }
+.skills-name > .ic { flex: none; color: var(--p-mfg); transition: transform .15s; }
+.skills-name[aria-expanded=true] > .ic { transform: rotate(180deg); }
+.skills-words { margin: 0; padding: 9px 12px; max-height: 480px; overflow: auto; font-family: var(--p-mono, ui-monospace, monospace); font-size: 12px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+:not(.skills-file) > .skills-words { border: 1px solid var(--p-bd); border-radius: 6px; background: color-mix(in srgb, var(--p-muted) 50%, transparent); }
+.skills-end { display: block; width: 100%; padding: 6px 12px; border: 0; border-top: 1px solid var(--p-bd); background: transparent; text-align: left; font-size: 12px; color: var(--p-info); }
+.skills-end:hover { background: var(--p-muted); }
+.skills-diff .plus { color: var(--p-ok); } .skills-diff .minus { color: var(--p-danger); }
+
+/* in the drawers */
+.skills-ticks { display: flex; flex-wrap: wrap; gap: 6px; }
+.skills-ticks > .opt { width: auto; flex: 0 1 auto; margin: 0; }
+.skills-quote { padding: 2px 0 2px 10px; border-left: 3px solid var(--p-bd); color: var(--p-mfg); overflow-wrap: anywhere; }
+.skills-line { display: flex; align-items: flex-start; gap: 8px; padding: 3px 0; }
+.skills-found { display: grid; justify-items: start; gap: 6px; margin-top: 6px; }
+.skills-fine { display: flex; align-items: center; gap: 6px; }
+.skills-fine .ic { color: var(--p-ok); }
+@media (prefers-reduced-motion: reduce) { .skills-name > .ic { transition: none; } }
