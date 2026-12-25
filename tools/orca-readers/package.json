@@ -1,0 +1,9 @@
+{
+  "name": "orca-readers",
+  "private": true,
+  "type": "module",
+  "description": "Makes host/vendor/orca-readers/readers.mjs from Orca's own code, see generate.mjs.",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "generate": "node generate.mjs" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}
