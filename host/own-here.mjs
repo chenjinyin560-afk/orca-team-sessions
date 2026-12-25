@@ -1,0 +1,114 @@
+/**
+ * One's own sessions as this computer has them, for their owner alone: to be read, and to be gone on with, though they
+ * are on no server. For the panel in the Orca here, nothing of them goes there by that, and the server does not hear of
+ * it; for the one on another computer of theirs it passes on what is asked for, and keeps none of it. What is shown and
+ * copied is cleaned all the same: whoever goes on with a copy may share that one.
+ */
+import { stat } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { isClaude, sourceOf } from './agents.mjs'
+import { createCleaner, storeOf } from './clean.mjs'
+import { doingIn } from './doing.mjs'
+import { claudeDirs, gitState, newestFiles } from './files.mjs'
+import { lastModel } from './gist.mjs'
+import { aboutSession } from './library.mjs'
+import { describeSession, readSession } from './sessions.mjs'
+import { SessionSync } from './sync.mjs'
+
+/** In the place of the connection to a server: nothing was ever left out of anything there. */
+const NOWHERE = { call: async () => [] }
+/** So many stay as they were read, so that only what is new has to be read the next time: of those that wait for their owner, and the one that is open. */
+const KEPT = 8
+/** To find the file of one of Claude's, all of them are looked through, and there can be thousands: once in so long, as long as it is where it was. */
+const LOOKED = 30_000
+
+const nothingRead = () => new Error('没有读到这个会话的内容：这台电脑上没有它的记录，或者里面还没有人说过话')
+
+export class OwnHere {
+  /** By what a session is called, the one that was asked for last at the end. */
+  #reading = new Map()
+  /** The files of all of Claude's sessions, by session, and when they were looked for. */
+  #files = { at: -Infinity, all: new Map() }
+  /** One thing at a time: a session must not be read by two at once. */
+  #queue = Promise.resolve()
+
+  /**
+   * As the server gives those that it has: up to `limit` of the newest before the place `before`, the oldest first, each
+   * with its place. After the session was rewound, a place can have something else in it.
+   * @param {string} sessionId what it is called on a server, see agents.mjs
+   * @param {{ before?: number | null, limit: number }} how
+   * @returns {Promise<any[]>}
+   */
+  async items(sessionId, { before, limit }) {
+    const { content: { items } } = await this.#read(sessionId)
+    const end = Math.min(items.length, (before ?? Infinity) - 1)
+    const first = Math.max(0, end - limit)
+    return items.slice(first, end).map((item, at) => ({ seq: first + at + 1, ...item }))
+  }
+
+  /** What there is to know of it for whoever goes on with a copy. @param {import('./folders.mjs').Folders} folders */
+  async about(sessionId, folders) {
+    return this.#aboutRead(await this.#read(sessionId), folders)
+  }
+
+  async #aboutRead({ session, content }, folders) {
+    return { ...aboutSession(session, await gitState(session.cwd), await folders.repositoryOf(session.cwd)), title: content.title }
+  }
+
+  /** For a list that has it because it waits for its owner: what it is called, and what it is at. */
+  async waiting(sessionId, folders) {
+    const read = await this.#read(sessionId)
+    const [{ title, project, branch, usedAt }, { items, currentFrom }] = [await this.#aboutRead(read, folders), read.content]
+    return { title, project, branch, ...(read.session.byProgram && { byProgram: true }), updatedAt: Math.floor(usedAt), model: lastModel(items), messages: items.length, doing: doingIn(items.slice(currentFrom)) }
+  }
+
+  /** The same as the server hands out of one that it has: what its agent still has in mind, which is all since the last compaction. */
+  async handOut(sessionId, owner, folders) {
+    const read = await this.#read(sessionId)
+    const [{ title, remote, branch, commit, version }, { items, currentFrom }] = [await this.#aboutRead(read, folders), read.content]
+    if (items.length === currentFrom) throw nothingRead()
+    return { session: { owner, title, remote, branch, commit, version }, items: items.slice(currentFrom) }
+  }
+
+  #read(sessionId) {
+    const turn = this.#queue.then(() => this.#readNow(sessionId))
+    this.#queue = turn.catch(() => {})
+    return turn
+  }
+
+  async #readNow(sessionId) {
+    const session = await this.#sessionOf(sessionId)
+    if (!session) throw nothingRead()
+    const known = this.#reading.get(sessionId)
+    this.#reading.delete(sessionId)
+    // Another account's folder can have a copy of its own that goes on: that is another file.
+    const sync = known?.file === session.file ? known.sync : await syncOf(session)
+    const content = await sync.read()
+    this.#reading.set(sessionId, { file: session.file, sync })
+    if (this.#reading.size > KEPT) this.#reading.delete(this.#reading.keys().next().value)
+    return { session, content }
+  }
+
+  async #sessionOf(sessionId) {
+    if (!isClaude(sourceOf(sessionId).agent)) return readSession(sessionId)
+    const file = await this.#stillThere(sessionId) ?? await this.#lookedFor(sessionId)
+    return file ? describeSession(file, { byPrograms: true }) : null
+  }
+
+  /** Where it was found lately, as it is now; null when it is to be looked for: it is gone, or another file, or somebody can have a newer copy by now. */
+  async #stillThere(sessionId) {
+    const known = performance.now() - this.#files.at < LOOKED ? this.#files.all.get(sessionId) : undefined
+    const now = known && await stat(known.file).catch(() => null)
+    return now?.ino === known?.ino && now ? { ...known, size: now.size, mtimeMs: now.mtimeMs } : null
+  }
+
+  async #lookedFor(sessionId) {
+    this.#files = { all: new Map((await newestFiles(claudeDirs())).map((file) => [file.id, file])), at: performance.now() }
+    return this.#files.all.get(sessionId)
+  }
+}
+
+async function syncOf(session) {
+  const cleaner = await createCleaner({ projectRoot: session.cwd, folders: session.folders, home: homedir(), storeDir: storeOf(session) })
+  return new SessionSync({ session, hostId: '', link: NOWHERE, cleaner })
+}

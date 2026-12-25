@@ -1,0 +1,35 @@
+/* Menus, with the measures of Orca's own (menu-item.ts, menu-surface.ts there). Where one stands is set by menu.ts. */
+.menu {
+  position: absolute; z-index: 10; left: 0; top: 0; width: max-content; min-width: 176px; max-width: min(320px, calc(100% - 16px)); max-height: calc(100% - 16px);
+  overflow-y: auto; scrollbar-width: thin; padding: 6px; border-radius: 12px; border: 1px solid light-dark(rgba(0, 0, 0, .07), rgba(255, 255, 255, .09));
+  background: var(--orca-popover, light-dark(#fff, #171717)); color: var(--orca-popover-foreground, var(--p-fg)); user-select: none;
+  box-shadow: 0 8px 28px light-dark(rgba(0, 0, 0, .14), rgba(0, 0, 0, .5));
+}
+.app .menu:focus, .app .entry:focus { outline: none; }
+.entry { display: block; width: 100%; border: 0; border-radius: 6px; background: transparent; padding: 5px 10px; line-height: 16px; text-align: left; cursor: default; word-break: break-all; }
+.entry:focus { background: light-dark(rgba(0, 0, 0, .08), rgba(255, 255, 255, .14)); }
+.entry[disabled] { opacity: .4; }
+.entry.danger { color: light-dark(color-mix(in srgb, var(--p-danger) 78%, #000), var(--p-danger)); }
+.entry.danger:focus { background: color-mix(in srgb, var(--p-danger) 16%, transparent); }
+.menu .line { height: 1px; margin: 6px -6px; background: light-dark(rgba(0, 0, 0, .07), rgba(255, 255, 255, .1)); }
+
+/* What the open menu is about looks as if it were pointed at. */
+.item[data-menu], .person[data-menu] { background: var(--p-muted); }
+
+/*
+ * A ⋯ has a place where no words come, also while it is not seen. In what was written, and in code, that is the end of the
+ * first line: the words go round it, and it moves away with them where code is scrolled. In a row, a bubble and a step it
+ * stands beside a line that ends before it: the last one of a row, the name in a bubble, the head of a step.
+ */
+.more { float: right; width: 24px; height: 18px; margin-left: 4px; background: var(--p-muted); opacity: 0; }
+.item, .bubble, .step { position: relative; }
+.item > .more { position: absolute; right: 4px; bottom: 7px; }
+.item:has(> .more) > .col > :last-child { padding-right: 26px; }
+/* in the line of the name, and not over what was said */
+.bubble > .more { position: absolute; right: 0; top: 0; }
+.bubble > .more + .row { padding-right: 28px; }
+.step > .more { position: absolute; right: 0; top: 3px; }
+.step > .folded > .fold { max-width: calc(100% - 28px); }
+:hover > .more, :focus-within > .more, [data-menu] > .more { opacity: 1; }
+.more:hover { background: var(--p-bd); }
+@media (hover: none) { .more { opacity: 1; } }

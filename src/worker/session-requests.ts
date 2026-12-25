@@ -1,0 +1,76 @@
+/** What the panel asks about sessions on the team server: listing and reading them, sharing, writing into them, taking them over. */
+import { ServerError } from '../../host/link.mjs'
+import { collecting } from '../collected'
+import { type Item, pageReader, wholeIn } from '../page'
+import type { Filter, Session, SessionDetails } from '../protocol'
+import { isUnshared, unsharedIn } from '../unshared'
+import { changing, reading } from './answers'
+import { finished } from './job-requests'
+import { done, type Parts } from './parts'
+import { withSpeakers } from './speakers'
+import { forPanel, withComposers } from './writing'
+
+const PAGE = 80
+
+export function answerSessions({ orca, team, computers, jobs }: Parts): void {
+  const get = (path: string) => team.link.call('GET', path)
+  const pageOf = pageReader()
+  /** The newest of what was said in a session before a place: of one that is not on the server, as its computer has it. */
+  const itemsOf = async (id: string, limit: number, before?: number): Promise<Item[]> => {
+    const own = unsharedIn(id)
+    return own ? team.askOwn(own, 'own.items', { before, limit }) : get(`/api/sessions/${id}/items?limit=${limit}${before ? `&before=${before}` : ''}`)
+  }
+
+  orca.panels.handle('sessions.list', reading(async (filter) => {
+    const [sessions, reached] = await Promise.all([get(`/api/sessions?${queryFrom(filter)}`) as Promise<Session[]>, computers.reached()])
+    return withComposers(team, sessions, reached)
+  }))
+  orca.panels.handle('session.get', reading(async ({ id }) => {
+    const details: SessionDetails | null = await get(`/api/sessions/${id}`).catch((error: unknown) => {
+      if (error instanceof ServerError && error.status === 404) return null
+      throw error
+    })
+    if (!details) return null
+    const [session] = await forPanel(team, [details], await computers.reached())
+    if (!session.mine) return session
+    const { state, lastState, hostId, sourceId, composer, doing } = session
+    const isAsked = state === 'closed' && !lastState && hostId && sourceId && composer.kind !== 'none'
+    // What it waits for, the server says once it has heard of that; its file here says it at once.
+    const isNews = state === 'waiting' && doing === undefined && sourceId !== undefined && hostId === team.hostId
+    const [collected, needsPlace, step] = await Promise.all([
+      collecting(team), isAsked ? computers.needsPlace(hostId, sourceId) : false, isNews ? team.aboutWaiting(sourceId).then((about) => about.doing, () => undefined) : undefined
+    ])
+    return { ...session, ...(step && { doing: step }), collected: collected(details), needsPlace }
+  }))
+  orca.panels.handle('session.asking', reading(({ hostId, sessionId }) => computers.asking(hostId, sessionId)))
+  orca.panels.handle('session.page', reading(async ({ id, before }) => {
+    // One more than is shown tells whether there are older ones.
+    const items = await itemsOf(id, PAGE + 1, before)
+    const page = pageOf(id, before, items.slice(-PAGE), items.length > PAGE)
+    // Nobody writes through the team into one that is not on the server: a name in front of something is what its owner typed.
+    return isUnshared(id) ? page : withSpeakers(page, () => get('/api/users'))
+  }))
+  orca.panels.handle('session.whole', reading(async ({ id, of }) => {
+    const [item] = await itemsOf(id, 1, of.seq + 1)
+    const whole = wholeIn(item, of)
+    if (!whole) throw new Error('这个会话的内容刚重新传了一遍。关掉它再打开，就能看这一段')
+    // What was said into the session through the team has its writer's name in front, here as on the page.
+    const { text, cut } = 'from' in whole && !isUnshared(id) ? (await withSpeakers({ turns: [whole], before: null }, () => get('/api/users'))).turns[0] : whole
+    return { text, ...(cut && { cut }) }
+  }))
+  orca.panels.handle('session.show', changing(({ hostId, sessionId, way }) => computers.show(hostId, sessionId, way)))
+  // The panel begins this as a job. Whoever sends what an agent wrote down, waits here until it is done (host/cli/session.mjs).
+  orca.panels.handle('session.share', (input) => finished(jobs, { kind: 'share', title: '', ...input }))
+  orca.panels.handle('session.setAccess', changing(({ id, access, decision }) => (
+    done(team.link.call('PATCH', `/api/sessions/${id}`, { ...access, ...(decision !== undefined && { decision }) })).catch((error: unknown) => {
+      if (error instanceof ServerError && error.code === 'changed_meanwhile') return 'changed' as const
+      throw error
+    })
+  )))
+  orca.panels.handle('session.remove', changing(({ id, ifPrivate }) => done(team.link.call('DELETE', `/api/sessions/${id}${ifPrivate ? '?ifPrivate=1' : ''}`))))
+}
+
+export function queryFrom({ running, shared, ...filter }: Filter): string {
+  const wanted = Object.entries({ ...filter, running: running && 1, shared: shared && 1 })
+  return String(new URLSearchParams(wanted.filter(([, value]) => value).map(([key, value]) => [key, String(value)])))
+}

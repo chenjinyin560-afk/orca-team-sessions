@@ -1,0 +1,127 @@
+/**
+ * Whoever did not hear what became of a message has it brought once more, by itself or with a button. The server knows it by
+ * its name then: its computer is not told of it twice, also when that is an older one, which would put it in again.
+ */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { pass } from '../clock.mjs'
+import { queueScene } from './queue-scene.mjs'
+import { refused, teamServer, until } from './team-server.mjs'
+
+const TIMES = { call: 400 }
+const team = teamServer({ times: TIMES, log: console.error })
+const { play } = queueScene(team)
+const DONE = { value: null }
+
+/** 小李 shares a session with 小王. Their computer knows no message again: `says` is what it answers to each, one after the other; nothing to say nothing at all. */
+async function shared(...says) {
+  const li = await team.join('小李', 'setup')
+  const wang = await team.join('小王', (await li.call('POST', '/api/invites')).code)
+  const { id: hostId } = await li.call('POST', '/api/hosts', { name: '小李的电脑', place: 'local' })
+  const { id } = await li.call('POST', '/api/sessions', { hostId, sourceId: 'claude-1', title: '修登录', project: 'web', shared: true, access: { visibility: 'team', role: 'edit' } })
+  const { heard } = await team.listening(li, `/api/hosts/${hostId}/events`, { present: true })
+  const told = () => heard.filter(({ type, data }) => type === 'call' && data.method === 'say').map(({ data }) => data)
+  const answering = async (nth) => {
+    await until(() => told().length > nth)
+    const said = says[nth]
+    if (said) await li.call('POST', `/api/calls/${told()[nth].callId}`, said)
+  }
+  const bring = (messageId, where = `/api/sessions/${id}/messages`, by = wang, more = {}) => by.call('POST', where, { text: '再跑一遍', messageId, ...more })
+  const isKnown = async (messageId, since, by = wang, to = id) => (await by.call('POST', '/api/messages/known', { messageId, to, since })).isKnown
+  return { li, wang, hostId, id, told, answering, bring, isKnown }
+}
+
+test('one that got there is not brought there again, and whoever sends it is told that it is there; another one with the same words is', async () => {
+  const { li, told, answering, bring } = await shared(DONE, DONE, DONE)
+  const first = bring('m1')
+  await answering(0)
+  assert.deepEqual([await first, await bring('m1'), await bring('m1')], [{ repeated: false }, { repeated: true }, { repeated: true }])
+  assert.equal(told().length, 1)
+  const [other, ofSomebodyElse] = [bring('m2'), bring('m1', undefined, li)]
+  await Promise.all([answering(1), answering(2)])
+  assert.deepEqual([await other, await ofSomebodyElse], [{ repeated: false }, { repeated: false }], 'nobody can take the name of somebody else’s')
+})
+
+test('brought again while the first is still on its way, it is one message, and both hear what became of it', async () => {
+  const { told, answering, bring } = await shared(DONE)
+  const both = [bring('m1'), bring('m1')]
+  await answering(0)
+  assert.deepEqual(await Promise.all(both), [{ repeated: false }, { repeated: true }])
+  assert.equal(told().length, 1)
+})
+
+test('where nobody knows whether it is there, its computer is asked again, which may know; one that surely did not get there goes again', async () => {
+  const { told, answering, bring } = await shared(null, { value: { repeated: true } }, { error: { code: 'working', message: '等它停下来再发' } }, DONE)
+  await assert.rejects(bring('m1'), refused('timeout'))
+  const again = bring('m1')
+  await answering(1)
+  assert.deepEqual([await again, await bring('m1'), told().length], [{ repeated: true }, { repeated: true }, 2])
+  const atWork = assert.rejects(bring('m2'), refused('working'))
+  await answering(2)
+  await atWork
+  const later = bring('m2')
+  await answering(3)
+  assert.deepEqual(await later, { repeated: false })
+})
+
+test('what the owner was typing then is kept by Claude: they alone are told, and once, how they get it back', async () => {
+  const { li, wang, told, answering, bring } = await shared({ value: { kept: true } })
+  const first = bring('m1')
+  // An Orca that is open is asked first whether anything waits there: this one is only to hear.
+  await until(() => told().length > 0)
+  const [hers, his] = await Promise.all([li, wang].map((person) => team.listening(person, '/api/events')))
+  await answering(0)
+  assert.deepEqual([await first, await bring('m1')], [{ repeated: false }, { repeated: true }], 'it is in, and its author has nothing to do about the other thing')
+  const notices = ({ heard }) => heard.filter(({ type }) => type === 'notice').map(({ data }) => data.text)
+  await until(() => notices(hers).length > 0)
+  assert.deepEqual([notices(hers), notices(his)], [['你刚才在「修登录」里打的几个字，被 Claude 收着，没有丢。到那里按 Ctrl+S 就回来'], []])
+})
+
+test('into a session of one’s own on another computer it goes once as well', async () => {
+  const { li, hostId, told, answering, bring } = await shared(DONE)
+  const own = { hostId, sourceId: 'claude-2' }
+  const first = bring('m1', '/api/own/messages', li, own)
+  await answering(0)
+  assert.deepEqual([await first, await bring('m1', '/api/own/messages', li, own), told().length], [{ repeated: false }, { repeated: true }, 1])
+})
+
+// Guards the review of this: what had arrived in one session was the answer for the other one as well, and the words were nowhere.
+test('the same name for another session is another message: words that were to go there after all do', async () => {
+  const { li, hostId, told, answering, bring } = await shared(DONE, DONE, DONE)
+  const own = '/api/own/messages'
+  const first = bring('box 1', own, li, { hostId, sourceId: 'claude-2' })
+  await answering(0)
+  await first
+  const second = bring('box 1', own, li, { hostId, sourceId: 'claude-3' })
+  await answering(1)
+  const shared3 = bring('box 1', undefined, li)
+  await answering(2)
+  assert.deepEqual([await second, await shared3, told().map(({ params }) => params.sessionId)], [{ repeated: false }, { repeated: false }, ['claude-2', 'claude-3', 'claude-1']])
+})
+
+// Guards the review of this: 小李 had deleted it, and it stood there again once 小王 was back in the network.
+test('one that somebody took out where it waited does not come back by itself: its author is told who did that, and what they send after that goes in', async () => {
+  const { li, wang, act, says, queue, ownerStops, orca } = await play()
+  orca.busy = false
+  await ownerStops()
+  const waits = async (messageId) => (await says(wang, '再跑一遍', false, messageId)).queued.id
+  await act(li, 'delete', await waits('m1'))
+  await assert.rejects(says(wang, '再跑一遍', false, 'm1'), refused('withdrawn', /^小李 把它删掉了，这条没有送进去$/))
+  assert.deepEqual([(await queue(li)).entries, orca.went], [[], []])
+  await act(wang, 'delete', await waits('m2'))
+  await assert.rejects(says(wang, '再跑一遍', false, 'm2'), refused('taken_back'), 'they did that themselves, and are told nothing')
+  await waits('m1')
+  assert.equal((await queue(li)).entries.length, 1, 'whoever has read it and sends it all the same wants it there')
+})
+
+test('whoever could not bring one for a long time hears whether the server is sure what became of it: not of one that was tried before it was started, nor where the computer did not say', async () => {
+  const { answering, bring, isKnown, li } = await shared(DONE, null)
+  const first = bring('there')
+  await answering(0)
+  await first
+  await assert.rejects(bring('unsure'), refused('timeout'))
+  pass(60 * 60_000)
+  const [halfAnHour, twoHours] = [30 * 60_000, 120 * 60_000]
+  assert.deepEqual(await Promise.all([isKnown('there', twoHours), isKnown('unsure', halfAnHour), isKnown('never came', halfAnHour), isKnown('never came', twoHours)]), [true, false, true, false])
+  assert.deepEqual([await isKnown('there', twoHours, li), await isKnown('there', twoHours, undefined, 'another')], [false, false], 'nor of somebody else’s, or of one for another session')
+})
