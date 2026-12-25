@@ -1,0 +1,51 @@
+/* What opens under a button, and lies over the page: the menus' own looks (menus/menu.css). Where it stands and how high it is, pop.ts says. It is never called `left` or `right`: those are the halves of the panel (panel.css), which have their columns side by side. */
+.feishu-anchor { position: relative; display: inline-flex; flex: none; }
+.item > .feishu-anchor { position: absolute; right: 4px; bottom: 5px; }
+.item:has(> .feishu-anchor) > .col > :last-child { padding-right: 28px; }
+.feishu-anchor > .icon.more { float: none; margin: 0; }
+:is(.item:hover, .item:focus-within) > .feishu-anchor > .more, .feishu-anchor > .more[aria-expanded=true] { opacity: 1; }
+.menu.feishu-pop { position: fixed; inset: auto; margin: 0; width: max-content; min-width: 200px; max-width: min(300px, 78cqw); white-space: normal; cursor: default; }
+.feishu-pop .pad { padding: 5px 8px; }
+.feishu-pop .entry { word-break: normal; cursor: pointer; }
+.feishu-pop .entry:hover { background: light-dark(rgba(0, 0, 0, .08), rgba(255, 255, 255, .14)); }
+.feishu-pop .lbl:first-child { margin-top: 0; }
+/* one of many: its name, and behind it by which agent, where and when */
+.menu.feishu-pop:has(.feishu-one) { max-width: min(440px, 84cqw); }
+.menu.feishu-pop:has(.feishu-find) { width: min(440px, 84cqw); }
+.feishu-pop .feishu-one { display: flex; align-items: center; gap: 10px; }
+.feishu-one > .cut { flex: 1 1 auto; min-width: 45%; }
+.feishu-one > .tiny { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 5px; }
+.feishu-find { position: sticky; top: 0; z-index: 1; margin-bottom: 4px; }
+
+/* one out of many, see picker.ts: what is chosen, and all that can be */
+.pick-anchor { display: block; position: relative; min-width: 0; }
+.pick { display: flex; align-items: center; gap: 8px; min-height: 34px; text-align: left; }
+.pick:hover:not([disabled]) { background: var(--p-muted); }
+.pick > .ic { color: var(--p-mfg); }
+.pick .lines2, .pick-one .lines2 { line-height: 18px; }
+/* one that stands in a line with buttons, or in a sentence */
+.pick-anchor:has(> .pick-quiet) { display: inline-block; max-width: 100%; }
+.pick-quiet { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; font-weight: 400; }
+.pick-quiet > .ic { flex: none; width: 12px; height: 12px; color: var(--p-mfg); }
+.pick-mark { align-self: flex-start; margin-top: 3px; }
+.menu.feishu-pop:has(.pick-one, .pick-none, .pick-fill) { width: min(380px, 92cqw); max-width: none; }
+.menu.feishu-pop:has(.pick-find) { scroll-padding-top: 42px; }
+/* it stays while they are scrolled, and nothing of them is seen beside or over it */
+.pick-find { position: sticky; top: 0; z-index: 1; margin-bottom: 4px; box-shadow: 0 0 0 6px var(--orca-popover, light-dark(#fff, #171717)); }
+.pick-title { padding: 8px 8px 2px; }
+.pick-none { padding: 8px; }
+.pick-one { display: flex; align-items: flex-start; gap: 8px; width: 100%; border: 0; border-radius: 6px; background: transparent; padding: 6px 8px; text-align: left; }
+.pick-one:is(:hover, :focus) { background: light-dark(rgba(0, 0, 0, .06), rgba(255, 255, 255, .1)); outline: none; }
+.pick-one[aria-disabled=true] { cursor: default; }
+.pick-one[aria-disabled=true] .lines2 { color: var(--p-mfg); }
+.pick-tick { color: var(--p-pri); flex: none; width: 14px; height: 18px; display: inline-flex; align-items: center; }
+.pick-last { padding-left: 30px; }
+.pick-fill { padding: 6px; }
+
+/* on or off */
+.feishu-toggle { flex: none; width: 34px; height: 20px; border-radius: 999px; border: 0; padding: 2px; background: color-mix(in srgb, var(--p-mfg) 45%, transparent); align-self: center; }
+.feishu-toggle i { display: block; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.feishu-toggle.on { background: var(--p-pri); }
+.feishu-toggle.on i { transform: translateX(14px); }
+.feishu-toggle[disabled] { opacity: .5; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .feishu-toggle i { transition: none; } }
