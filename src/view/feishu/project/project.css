@@ -1,0 +1,80 @@
+/* 飞书项目: the defects of an iteration, one defect, and what is subscribed to an iteration. What every page has stands in panel.css and shell/shell.css. */
+
+/* why Feishu could not be read is one line: beside the lists only where they do not say it */
+@container (min-width: 640px) {
+  .app:has(.left .feishu-not-read) .right .feishu-not-read { display: none; }
+}
+.feishu-not-read > .row > .icon { width: 20px; height: 20px; margin: -2px -4px -2px 0; }
+.feishu-why-not { color: var(--p-fg); }
+.feishu-why-not + .feishu-why-not { padding-top: 8px; border-top: 1px solid var(--p-bd); }
+
+/* a status, in the colour of what it means */
+.feishu-state { font-weight: 500; color: var(--p-mfg); }
+.feishu-state.again { color: var(--p-danger); }
+.feishu-state.todo { color: var(--p-warn); }
+.feishu-state.test { color: var(--p-info); }
+.feishu-statebtn { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 144px; padding: 6px 10px; }
+
+/* over the list: the space, the iteration, and what is looked for */
+.feishu-head { display: grid; gap: 8px; padding: 10px 4px 4px; }
+.feishu-head > .row > .pick-anchor { flex: 1; }
+.feishu-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); gap: 8px; }
+/* whose it is, at the end of the line over the title */
+.feishu-who { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.feishu-plain { font-weight: 400; }
+
+.feishu-tick { padding: 4px 0; cursor: pointer; }
+
+/* one defect */
+.feishu-title { margin: 8px 0 14px; font-size: 15px; font-weight: 600; line-height: 21px; overflow-wrap: anywhere; }
+.feishu-facts { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 9px 16px; margin: 0 0 10px; }
+.feishu-facts dt { font-size: 12px; color: var(--p-mfg); }
+.feishu-facts dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.feishu-say { display: grid; gap: 8px; margin-top: 10px; }
+.feishu-clip { max-height: 230px; overflow: hidden; mask-image: linear-gradient(#000 75%, transparent); }
+.feishu-text > * + * { margin-top: 6px; }
+.feishu-shot { display: block; max-width: 100%; padding: 0; border: 1px solid var(--p-bd); border-radius: 8px; overflow: hidden; background: var(--p-muted); cursor: zoom-in; }
+.feishu-shot img { display: block; max-width: 100%; max-height: 160px; object-fit: contain; }
+.feishu-shot.large { cursor: zoom-out; }
+.feishu-shot.large img { max-height: none; }
+.feishu-picture { padding: 8px 10px; border: 1px dashed var(--p-bd); border-radius: 8px; overflow-wrap: anywhere; }
+.feishu-comment { display: flex; gap: 9px; padding: 8px 6px; }
+.feishu-comment b { min-width: 0; overflow-wrap: anywhere; }
+.feishu-comment .feishu-reply { opacity: 0; }
+.feishu-comment:is(:hover, :focus-within) .feishu-reply { opacity: 1; }
+@media (hover: none) { .feishu-comment .feishu-reply { opacity: 1; } }
+.feishu-added { border-left: 3px solid var(--p-ok); background: var(--p-okbg); border-radius: 0 6px 6px 0; padding: 5px 10px; font-size: 12px; }
+
+/* an iteration: what is subscribed to it, and what happened today */
+.feishu-h { margin: 0; font-size: 13px; font-weight: 600; }
+.feishu-box { margin-top: 8px; border: 1px solid var(--p-bd); border-radius: 8px; }
+.feishu-line { display: flex; align-items: flex-start; gap: 12px; padding: 12px; }
+.feishu-line + .feishu-line { border-top: 1px solid var(--p-bd); }
+.feishu-line > .ic { flex: none; margin-top: 2px; color: var(--p-mfg); }
+.feishu-line > .grow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.feishu-line .note { margin: 0; }
+.feishu-named { align-items: flex-start; gap: 12px; }
+.feishu-named > .feishu-toggle { align-self: flex-start; }
+.feishu-today { margin-top: 22px; }
+.item.feishu-change { padding: 7px 0; border-radius: 0; }
+.feishu-today + .item { border-top-color: transparent; }
+.feishu-when { flex: none; width: 34px; padding-top: 2px; font-variant-numeric: tabular-nums; line-height: 1.35; }
+
+/* 账号: it has all of the panel, and no line of text goes on over all of that */
+.feishu-account { max-width: 760px; }
+.feishu-me > .grow { flex-basis: 150px; }
+.feishu-can { align-items: flex-start; }
+.feishu-not-yet { color: color-mix(in srgb, var(--p-mfg) 55%, transparent); }
+
+/* 开一张缺陷单 */
+.feishu-new { margin: 8px 0 12px; }
+.feishu-pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 0 10px; }
+
+/* pictures of a comment that is not sent */
+.feishu-own { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 46px; height: 46px; max-width: 120px; border: 1px solid var(--p-bd); border-radius: 6px; overflow: hidden; background: var(--p-muted); }
+.feishu-own img { height: 100%; max-width: 120px; object-fit: cover; }
+.feishu-own button { position: absolute; top: 0; right: 0; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 0 0 0 6px; background: rgba(0, 0, 0, .6); color: #fff; line-height: 1; cursor: pointer; }
+/* What is subscribed to an iteration, in one line over its defects. */
+.feishu-subline { display: flex; align-items: center; gap: 8px; width: calc(100% + 24px); margin: -8px -12px 0; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--p-bd); background: none; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.feishu-subline:hover { background: var(--p-hover, var(--p-muted)); }
+.feishu-to-change { color: var(--p-link, var(--p-pri)); }
