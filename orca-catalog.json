@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.26",
+          "commit": "5df86bd54775e6cf95812c6aa49361e1f956e210",
+          "contentHash": "734aa2ba2be8b07f1d377cdf1bb74c50cb7678364222ad0bfb6b7b759f3d679d",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-25",
+          "changelog": "会话和飞书换了新样子：缺陷按该谁处理分组，变化通知收进铃铛，飞书登录在右上角的设置里。从这一版起，从安装链接装的由 Orca 自己更新。"
+        },
+        {
           "version": "0.2.0-beta.25",
           "commit": "4df53a068c8725747a3ce96c26e69e9cedc7a411",
           "contentHash": "a91194e8eb390882d7c75364f5b81bd9f72cceae568ef98815879e3654a9c36c",
