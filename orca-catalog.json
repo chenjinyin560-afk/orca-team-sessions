@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.34",
+          "commit": "f1db4c6270fd7c5f0b0cefb893c63a5d1dd6d37c",
+          "contentHash": "494f7a1d0f6a949a67c4d747e3fcc2fa61d05bcace672cfb258bad384bb81c30",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-26",
+          "changelog": "重开 Orca 后打开面板更快：界面合成了一个文件，不用等 Orca 把近 300 个源文件一个个转完。"
+        },
+        {
           "version": "0.2.0-beta.33",
           "commit": "320ceb473517d74b0576086b7433b0cc3f485608",
           "contentHash": "b11851afb36e2177302e2e6f1f660a468e0a1546cffa429963f10a5b890b2937",
