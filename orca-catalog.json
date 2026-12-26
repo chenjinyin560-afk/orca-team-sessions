@@ -2,6 +2,70 @@
   "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-catalog.v2.schema.json",
   "catalogVersion": 2,
   "name": "团队会话",
-  "owner": "web-team",
-  "plugins": []
+  "owner": "chenjinyin560-afk",
+  "plugins": [
+    {
+      "id": "chenjinyin560-afk.team-sessions",
+      "source": {
+        "kind": "git",
+        "url": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+        "ref": "main"
+      },
+      "description": "装好后点 Orca 底部的“团队会话”打开。看同事共享的 AI 会话（Claude、Codex、Gemini 等），直接接着聊，或者接管到自己的电脑上做。只有你点了共享的会话才会上传到团队服务器，停止共享就从服务器删掉。共享的是原样的整段对话，里面出现过的密码同事也看得到。插件会读这台电脑上的会话文件；会话接到飞书机器人的，回答以前还会读 AI 工具、项目里存着的密钥，只在本机比对，用来把它们从回答里去掉，不会发出去。看飞书缺陷要用的工具，点“登录飞书”以后才下载，细节写在说明页里。",
+      "categories": [
+        "collaboration"
+      ],
+      "releases": [
+        {
+          "version": "0.2.0-beta.25",
+          "commit": "4df53a068c8725747a3ce96c26e69e9cedc7a411",
+          "contentHash": "a91194e8eb390882d7c75364f5b81bd9f72cceae568ef98815879e3654a9c36c",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-25",
+          "changelog": "会话和飞书换了新样子：缺陷按该谁处理分组，变化通知收进铃铛，飞书登录在右上角的设置里。"
+        }
+      ]
+    }
+  ]
 }
