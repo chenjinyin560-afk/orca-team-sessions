@@ -1,0 +1,38 @@
+/**
+ * Pictures and files in a conversation, as an Orca knows them: by a path in which there is a folder of this name (`isAgentSessionAttachmentStorePath` in
+ * src/shared/agent-session/agent-session-attachments.ts of its source). It asks for what lies there with that path alone, so the
+ * session stands in it. What was given to a session lies on its owner's computer, and its path there stands in the message, for the agent.
+ */
+import { pictureWords } from '../pictures.mjs'
+
+const STORE = 'agent-session-attachments'
+/** What this Orca is told of one: the session, then what it is there. */
+const PATH = new RegExp(`^/team/([\\w-]+)/${STORE}/([^/]+)/`)
+const SAID = /^said-([\w-]+)-(\d+)$/
+/** What `messageOf` wrote for a picture, with the path as it stands in a conversation: that its owner's home folder is `~` there. */
+const GIVEN = new RegExp(`\\n?［图片：[^］\\n]*[\\\\/]${STORE}[\\\\/]([0-9a-f-]{36})[\\\\/]([^\\\\/］\\n]+)］`, 'g')
+
+/** One that somebody put into the conversation at its owner's: which item, and which of the pictures in that. */
+export const pathOfSaid = (sessionId, itemId, nth) => `/team/${sessionId}/${STORE}/said-${Buffer.from(itemId).toString('base64url')}-${nth}/picture.png`
+
+/** @returns {{ sessionId?: string, uploadId?: string, picture?: { item: string, nth: number } } | null} `sessionId`: where the path says it. The one that its owner's computer gave has only the id in it */
+export function whatIsAt(path) {
+  const [, sessionId, name = new RegExp(`[\\\\/]${STORE}[\\\\/]([^\\\\/]+)[\\\\/]`).exec(path)?.[1]] = PATH.exec(path) ?? []
+  if (!name) return null
+  const said = SAID.exec(name)
+  return { ...(sessionId && { sessionId }), ...(said ? { picture: { item: Buffer.from(said[1], 'base64url').toString(), nth: Number(said[2]) } } : { uploadId: name }) }
+}
+
+/** The words of a message, and the pictures that were given with it, each where Orca draws one. @returns {object[]} blocks */
+export function blocksOf(sessionId, text) {
+  const pictures = [...text.matchAll(GIVEN)].map(([, id, name]) => ({ type: 'image-ref', path: `/team/${sessionId}/${STORE}/${id}/${name}` }))
+  const words = pictures.length > 0 ? text.replace(GIVEN, '') : text
+  return [...(words !== '' || pictures.length === 0 ? [{ type: 'text', text: words }] : []), ...pictures]
+}
+
+/** What an Orca sends, as one text for the agent: it reads a picture by its path. @param {{ type: string, text?: string, path?: string }[]} blocks @returns {string | null} null: something is in it that did not come here first */
+export function messageOf(blocks) {
+  const pictures = blocks.filter(({ type }) => type !== 'text')
+  if (pictures.some(({ path }) => !path || !whatIsAt(path))) return null
+  return [...blocks.filter(({ type }) => type === 'text').map(({ text }) => text), ...pictures.map(({ path }) => pictureWords(path))].join('\n')
+}
