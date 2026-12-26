@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.31",
+          "commit": "df720a346d5f9d7626f16c056b71d3ed8fcfdcd3",
+          "contentHash": "839f6bd8b02d34cf27a8d30c8688db1a1c83af478b4f5eba97acee5e93edf10f",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-26",
+          "changelog": "飞书机器人在会话里回答，答完以后更快发到飞书；对开在终端里的 Claude 说话，几乎马上就到，框里有灰色提示字时也不用再多等几秒。"
+        },
+        {
           "version": "0.2.0-beta.30",
           "commit": "f3fc7c72e2166a8cb138d046c7920616c49f8325",
           "contentHash": "aedd3aa789cd3bb2bf5017c96b98805de2e4e7aa76b28b1d632d7eaf26ad50a0",
