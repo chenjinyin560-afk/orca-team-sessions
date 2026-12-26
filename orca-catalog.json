@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.33",
+          "commit": "320ceb473517d74b0576086b7433b0cc3f485608",
+          "contentHash": "b11851afb36e2177302e2e6f1f660a468e0a1546cffa429963f10a5b890b2937",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-26",
+          "changelog": "第一次点同事的会话，两三秒就打开，不用再等十几二十秒；重开 Orca 后，自己的会话马上列出来，不用等它重新读完。"
+        },
+        {
           "version": "0.2.0-beta.32",
           "commit": "aa511b028291899c6d31d1054d30fec3ecc15e89",
           "contentHash": "9dc2a875c56c05c9951cac76b9e66d5064774183a1a4ec09217751fd8cd60414",
