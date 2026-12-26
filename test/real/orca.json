@@ -1,0 +1,3833 @@
+{
+ "from": "Orca 1.4.318 on Linux; what is called “on Windows”: 1.4.320",
+ "taken": "2026-12-25",
+ "answers": [
+  {
+   "name": "terminal list",
+   "asked": [
+    "terminal",
+    "list",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 225,
+   "said": {
+    "id": "a7195f9e-0447-4e7e-9a51-c26f6d084dff",
+    "ok": true,
+    "result": {
+     "terminals": [
+      {
+       "handle": "term_99d34cc2-d106-4037-ba82-f9f186815126",
+       "ptyId": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay@@76c397de",
+       "incarnationId": "046b62e9-a48d-4831-add1-8ad93a820e7d",
+       "orphaned": false,
+       "worktreeId": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay",
+       "worktreePath": "/home/xiaoli/work/pay",
+       "branch": "refs/heads/main",
+       "tabId": "c4543819-0352-49b2-b52b-13404f38b24b",
+       "leafId": "8f992308-0e23-4397-a614-43790b294d37",
+       "title": "pay",
+       "connected": true,
+       "writable": true,
+       "lastOutputAt": 1798137953020,
+       "preview": "他会看到：管理员看过、点了发布，大家才拿得到；退回的话会告诉你原因。\n它在电脑「li-thinkpad」的 Orca 里，“团队会话 → 待办”。告诉他去看一眼。\n他点了或者不要了，你下一次运行 team 时会看到。不用等着，也不要再放一份。\n接着可以（team 就是 ~/.orca-team-sessions/bin/team）：\nteam draft 1   现在怎样了\nxiaoli@li-thinkpad:~/work/pay$",
+       "executionHostId": "local",
+       "verdict": "live"
+      },
+      {
+       "handle": "term_359bc44c-e0ad-4708-bed7-7eed0460dbbb",
+       "ptyId": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay@@12640849",
+       "incarnationId": "a6fc3b25-4c00-460a-bad8-e274587658d6",
+       "orphaned": false,
+       "worktreeId": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay",
+       "worktreePath": "/home/xiaoli/work/pay",
+       "branch": "refs/heads/main",
+       "tabId": "6d5bdbf6-863a-4624-9746-d2fea10da403",
+       "leafId": "c7ecf464-900a-4e64-b447-3057d022df2b",
+       "title": "退款对账差两分钱甲",
+       "connected": true,
+       "writable": true,
+       "lastOutputAt": 1798137796341,
+       "preview": "⎿  Read 8 lines\n✶ Working… (6s · esc to interrupt)\n● 关于「看看退款」：支付回调里先写库、后回应，写库慢的时候对方等不到回应就会重发。\n建议先处理这一处，改动不大。要我改的话说一声。\n────────────────────────────────────────────────────────────────────────────────────────\n❯",
+       "executionHostId": "local",
+       "agentIdentity": "claude",
+       "verdict": "live"
+      },
+      {
+       "handle": "term_e6c2e837-9d39-4e00-807e-3f5ccd20b95b",
+       "ptyId": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay@@bc4fdb45",
+       "incarnationId": "14a1ccd9-6d05-4055-abd4-971372c0d6ed",
+       "orphaned": false,
+       "worktreeId": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay",
+       "worktreePath": "/home/xiaoli/work/pay",
+       "branch": "refs/heads/main",
+       "tabId": "e6f21308-f29a-4604-8446-fad5904bb562",
+       "leafId": "aa8710f4-0b5e-45e4-8714-4143831fb1a6",
+       "title": "离职打算先记着丁",
+       "connected": true,
+       "writable": true,
+       "lastOutputAt": 1798137840634,
+       "preview": "⎿  Read 8 lines\n✢ Working… (6s · esc to interrupt)\n● 关于「口令红狐四四零」：支付回调里先写库、后回应，写库慢的时候对方等不到回应就会重发。\n建议先处理这一处，改动不大。要我改的话说一声。\n────────────────────────────────────────────────────────────────────────────────────────\n❯",
+       "executionHostId": "local",
+       "agentIdentity": "claude",
+       "verdict": "live"
+      }
+     ],
+     "hostScope": {
+      "hostIds": [
+       "local"
+      ],
+      "omittedHostIds": []
+     },
+     "topologyRevisions": {
+      "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay": 5,
+      "92390510-d54e-4aa5-a8b9-fc8ae76ba5fa::/home/xiaoli/work/web": 1,
+      "fcb9e477-3beb-4336-9fe5-94b3380fd61f::/home/xiaoli/work/order": 1
+     },
+     "totalCount": 7,
+     "truncated": false
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "status",
+   "asked": [
+    "status",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 356,
+   "said": {
+    "id": "local-status",
+    "ok": true,
+    "result": {
+     "target": {
+      "kind": "local"
+     },
+     "app": {
+      "running": true,
+      "pid": 78,
+      "desktopWindowStatus": "available"
+     },
+     "runtime": {
+      "state": "ready",
+      "reachable": true,
+      "connectionState": "connected",
+      "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a",
+      "appVersion": "1.4.318",
+      "remoteUpdateSupport": {
+       "installMode": "interactive",
+       "automatic": false,
+       "reason": "manual-service-update-required"
+      },
+      "capabilities": [
+       "emulator.opening-preferences.v1",
+       "emulator.shutdown-active-device.v1",
+       "emulator.shared-workspace-stream.v1"
+      ]
+     },
+     "graph": {
+      "state": "ready"
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "plugin list",
+   "asked": [
+    "plugin",
+    "list",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 164,
+   "said": {
+    "ok": true,
+    "result": {
+     "plugins": [
+      {
+       "pluginKey": "stablyai.orca-github-vscode-theme",
+       "consentFingerprint": "sha256-T1PNoYwrqgwDVLtfmj7L5e0Sq02OEbqHPC8RFhICuUU=",
+       "name": "GitHub Themes for Orca",
+       "version": "1.0.0",
+       "publisher": "stablyai",
+       "description": "GitHub's own VS Code themes: Light Default, Dark Default, Dark Dimmed and the high-contrast variants.",
+       "execution": "data",
+       "types": [
+        "app-theme",
+        "terminal-theme"
+       ],
+       "license": "MIT",
+       "repository": "https://github.com/stablyai/orca-plugins/tree/main/plugins/github-vscode-theme",
+       "status": "idle",
+       "needsReconsent": false,
+       "isDev": false,
+       "official": true,
+       "bundled": true,
+       "capabilities": [],
+       "panels": [],
+       "customEditors": [],
+       "newFiles": [],
+       "fonts": [],
+       "commands": [],
+       "statusBarItems": [],
+       "hooks": [],
+       "hasWorker": false,
+       "mcpServers": [],
+       "vmRecipes": [],
+       "restarts": 0,
+       "source": {
+        "kind": "bundled",
+        "reference": "bundled:stablyai.orca-github-vscode-theme",
+        "resolvedCommit": null,
+        "contentHash": "7e17af8557dd0163ee0bc74aca3a6eb227f00bdd4b2ca04a68d78d891a24afb3"
+       }
+      },
+      {
+       "pluginKey": "stablyai.orca-vscode-default-themes",
+       "consentFingerprint": "sha256-T1PNoYwrqgwDVLtfmj7L5e0Sq02OEbqHPC8RFhICuUU=",
+       "name": "VS Code Default Themes for Orca",
+       "version": "1.0.0",
+       "publisher": "stablyai",
+       "description": "Unofficial ports of VS Code's default color themes: Dark Modern, Light Modern, Dark+ and Light+.",
+       "execution": "data",
+       "types": [
+        "app-theme"
+       ],
+       "license": "MIT",
+       "repository": "https://github.com/stablyai/orca-plugins/tree/main/plugins/vscode-default-themes",
+       "status": "idle",
+       "needsReconsent": false,
+       "isDev": false,
+       "official": true,
+       "bundled": true,
+       "capabilities": [],
+       "panels": [],
+       "customEditors": [],
+       "newFiles": [],
+       "fonts": [],
+       "commands": [],
+       "statusBarItems": [],
+       "hooks": [],
+       "hasWorker": false,
+       "mcpServers": [],
+       "vmRecipes": [],
+       "restarts": 0,
+       "source": {
+        "kind": "bundled",
+        "reference": "bundled:stablyai.orca-vscode-default-themes",
+        "resolvedCommit": null,
+        "contentHash": "ce11b29f4c21bedeaa3613e7ce9c4a6863f800e6945754ad1e36d04e24991139"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "plugin open, no such plugin",
+   "asked": [
+    "plugin",
+    "open",
+    "nobody.nothing",
+    "--panel",
+    "sessions",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 190,
+   "said": {
+    "id": "e11976e1-f7fc-47f1-b424-face052f6358",
+    "ok": false,
+    "error": {
+     "code": "plugin_not_found",
+     "message": "No valid plugin nobody.nothing is loaded on this Orca host.",
+     "data": {
+      "pluginKey": "nobody.nothing",
+      "nextSteps": [
+       "Check the plugin key, and that the plugin is installed or loaded on this Orca host."
+      ]
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "plugin disable, no such plugin",
+   "asked": [
+    "plugin",
+    "disable",
+    "nobody.nothing",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 160,
+   "said": {
+    "id": "14c0b6d3-5ae1-4978-b025-b29b3d8ba2c6",
+    "ok": false,
+    "error": {
+     "code": "runtime_error",
+     "message": "cannot change enablement for unknown plugin nobody.nothing"
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "environment list",
+   "asked": [
+    "environment",
+    "list",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 185,
+   "said": {
+    "id": "local",
+    "ok": true,
+    "result": {
+     "environments": []
+    },
+    "_meta": {
+     "runtimeId": "local"
+    }
+   }
+  },
+  {
+   "name": "environment rm, no such one",
+   "asked": [
+    "environment",
+    "rm",
+    "--environment",
+    "4b0d6484-fbcb-4b06-89a2-509dcba3a754",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 196,
+   "said": {
+    "id": "local",
+    "ok": false,
+    "error": {
+     "code": "invalid_argument",
+     "message": "Unknown environment: 4b0d6484-fbcb-4b06-89a2-509dcba3a754"
+    },
+    "_meta": {
+     "runtimeId": null
+    }
+   }
+  },
+  {
+   "name": "environment add, not a code",
+   "asked": [
+    "environment",
+    "add",
+    "--name",
+    "sample",
+    "--pairing-code",
+    "orca://pair?code=bm90",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 200,
+   "said": {
+    "id": "local",
+    "ok": false,
+    "error": {
+     "code": "invalid_argument",
+     "message": "Invalid pairing code. Expected an orca://pair?... URL or bare pairing payload."
+    },
+    "_meta": {
+     "runtimeId": null
+    }
+   }
+  },
+  {
+   "name": "host list",
+   "asked": [
+    "host",
+    "list",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 211,
+   "said": {
+    "id": "local",
+    "ok": true,
+    "result": {
+     "hosts": [
+      {
+       "kind": "local",
+       "name": "this machine",
+       "id": "local",
+       "selector": "--host local",
+       "machineName": "li-thinkpad",
+       "platform": "linux"
+      }
+     ]
+    },
+    "_meta": {
+     "runtimeId": "local"
+    }
+   }
+  },
+  {
+   "name": "repo list",
+   "asked": [
+    "repo",
+    "list",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 310,
+   "said": {
+    "id": "60a36082-91f3-48a9-9923-159a9b05bf5f",
+    "ok": true,
+    "result": {
+     "repos": [
+      {
+       "id": "5b5694c0-74ff-4bd2-8011-d9dd3c62363d",
+       "path": "/home/xiaoli/orca/projects/Home",
+       "displayName": "Home",
+       "badgeColor": "#737373",
+       "addedAt": 1798137681039,
+       "kind": "folder",
+       "repoIcon": {
+        "type": "lucide",
+        "name": "House"
+       },
+       "gitUsername": "",
+       "hookSettings": {
+        "mode": "auto",
+        "setupRunPolicy": "run-by-default",
+        "setupAgentStartupPolicy": "start-immediately",
+        "scripts": {
+         "setup": "",
+         "archive": ""
+        }
+       }
+      },
+      {
+       "id": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d",
+       "path": "/home/xiaoli/work/pay",
+       "displayName": "pay",
+       "badgeColor": "#737373",
+       "addedAt": 1798137688379,
+       "kind": "git",
+       "externalWorktreeVisibilityLegacy": false,
+       "gitRemoteIdentity": {
+        "canonicalKey": "git.example.com/acme/pay",
+        "remoteName": "origin",
+        "remoteUrl": "git@git.example.com:acme/pay.git"
+       },
+       "gitUsername": "",
+       "hookSettings": {
+        "mode": "auto",
+        "setupRunPolicy": "run-by-default",
+        "setupAgentStartupPolicy": "start-immediately",
+        "scripts": {
+         "setup": "",
+         "archive": ""
+        }
+       },
+       "externalWorktreeVisibility": "hide"
+      },
+      {
+       "id": "92390510-d54e-4aa5-a8b9-fc8ae76ba5fa",
+       "path": "/home/xiaoli/work/web",
+       "displayName": "web",
+       "badgeColor": "#737373",
+       "addedAt": 1798137688654,
+       "kind": "git",
+       "externalWorktreeVisibilityLegacy": false,
+       "gitRemoteIdentity": {
+        "canonicalKey": "git.example.com/acme/web",
+        "remoteName": "origin",
+        "remoteUrl": "git@git.example.com:acme/web.git"
+       },
+       "gitUsername": "",
+       "hookSettings": {
+        "mode": "auto",
+        "setupRunPolicy": "run-by-default",
+        "setupAgentStartupPolicy": "start-immediately",
+        "scripts": {
+         "setup": "",
+         "archive": ""
+        }
+       },
+       "externalWorktreeVisibility": "hide"
+      }
+     ],
+     "repoIconIds": {}
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "worktree list",
+   "asked": [
+    "worktree",
+    "list",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 337,
+   "said": {
+    "id": "c1feb2c7-c809-4a50-a046-1c71b0443601",
+    "ok": true,
+    "result": {
+     "worktrees": [
+      {
+       "id": "5b5694c0-74ff-4bd2-8011-d9dd3c62363d::/home/xiaoli/orca/projects/Home",
+       "instanceId": "c59294f8-77c4-4092-b97a-eda52e883da3",
+       "repoId": "5b5694c0-74ff-4bd2-8011-d9dd3c62363d",
+       "projectId": "repo:5b5694c0-74ff-4bd2-8011-d9dd3c62363d",
+       "hostId": "local",
+       "projectHostSetupId": "5b5694c0-74ff-4bd2-8011-d9dd3c62363d",
+       "path": "/home/xiaoli/orca/projects/Home",
+       "head": "",
+       "branch": "",
+       "isBare": false,
+       "isMainWorktree": true,
+       "displayName": "My Workspace",
+       "comment": "",
+       "linkedIssue": null,
+       "linkedPR": null,
+       "linkedLinearIssue": null,
+       "linkedLinearIssueWorkspaceId": null,
+       "linkedLinearIssueOrganizationUrlKey": null,
+       "linkedGitLabMR": null,
+       "linkedGitLabIssue": null,
+       "linkedBitbucketPR": null,
+       "linkedAzureDevOpsPR": null,
+       "linkedGiteaPR": null,
+       "linkedWorkItem": null,
+       "linkedTaskSourceContext": null,
+       "isArchived": false,
+       "isUnread": false,
+       "isPinned": false,
+       "sortOrder": 1798137681043,
+       "lastActivityAt": 1798137688019,
+       "workspaceStatus": "in-progress",
+       "parentWorktreeId": null,
+       "childWorktreeIds": [],
+       "lineage": null,
+       "git": {
+        "path": "/home/xiaoli/orca/projects/Home",
+        "head": "",
+        "branch": "",
+        "isBare": false,
+        "isMainWorktree": true
+       },
+       "linkedItems": []
+      },
+      {
+       "id": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay",
+       "identity": {
+        "key": "wt2:local:5ec946c2-510f-4271-9bfe-2b1f6da22868",
+        "executionHostId": "local",
+        "instanceId": "5ec946c2-510f-4271-9bfe-2b1f6da22868"
+       },
+       "instanceId": "5ec946c2-510f-4271-9bfe-2b1f6da22868",
+       "repoId": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d",
+       "projectId": "git:git.example.com/acme/pay",
+       "hostId": "local",
+       "projectHostSetupId": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d",
+       "path": "/home/xiaoli/work/pay",
+       "head": "919100cb53039ef25dbc0cea386750f6594d2316",
+       "branch": "refs/heads/main",
+       "isBare": false,
+       "isMainWorktree": true,
+       "displayName": "main",
+       "displayNameMode": "automatic",
+       "comment": "",
+       "linkedIssue": null,
+       "linkedPR": null,
+       "linkedLinearIssue": null,
+       "linkedLinearIssueWorkspaceId": null,
+       "linkedLinearIssueOrganizationUrlKey": null,
+       "linkedGitLabMR": null,
+       "linkedGitLabIssue": null,
+       "linkedBitbucketPR": null,
+       "linkedAzureDevOpsPR": null,
+       "linkedGiteaPR": null,
+       "linkedWorkItem": null,
+       "linkedTaskSourceContext": null,
+       "isArchived": false,
+       "isUnread": true,
+       "isPinned": false,
+       "sortOrder": 1798137688722,
+       "lastActivityAt": 1798137896656,
+       "workspaceStatus": "in-progress",
+       "parentWorktreeId": null,
+       "childWorktreeIds": [],
+       "lineage": null,
+       "git": {
+        "path": "/home/xiaoli/work/pay",
+        "head": "919100cb53039ef25dbc0cea386750f6594d2316",
+        "branch": "refs/heads/main",
+        "isBare": false,
+        "isMainWorktree": true
+       },
+       "linkedItems": []
+      },
+      {
+       "id": "92390510-d54e-4aa5-a8b9-fc8ae76ba5fa::/home/xiaoli/work/web",
+       "identity": {
+        "key": "wt2:local:ea4aa3ef-a9cb-4550-8cf3-f9b42aa5c59d",
+        "executionHostId": "local",
+        "instanceId": "ea4aa3ef-a9cb-4550-8cf3-f9b42aa5c59d"
+       },
+       "instanceId": "ea4aa3ef-a9cb-4550-8cf3-f9b42aa5c59d",
+       "repoId": "92390510-d54e-4aa5-a8b9-fc8ae76ba5fa",
+       "projectId": "git:git.example.com/acme/web",
+       "hostId": "local",
+       "projectHostSetupId": "92390510-d54e-4aa5-a8b9-fc8ae76ba5fa",
+       "path": "/home/xiaoli/work/web",
+       "head": "309762b3e252f0c29bfa1a85966c6ea82e9552f5",
+       "branch": "refs/heads/main",
+       "isBare": false,
+       "isMainWorktree": true,
+       "displayName": "main",
+       "displayNameMode": "automatic",
+       "comment": "",
+       "linkedIssue": null,
+       "linkedPR": null,
+       "linkedLinearIssue": null,
+       "linkedLinearIssueWorkspaceId": null,
+       "linkedLinearIssueOrganizationUrlKey": null,
+       "linkedGitLabMR": null,
+       "linkedGitLabIssue": null,
+       "linkedBitbucketPR": null,
+       "linkedAzureDevOpsPR": null,
+       "linkedGiteaPR": null,
+       "linkedWorkItem": null,
+       "linkedTaskSourceContext": null,
+       "isArchived": false,
+       "isUnread": true,
+       "isPinned": false,
+       "sortOrder": 1798137688813,
+       "lastActivityAt": 1798137812161,
+       "workspaceStatus": "in-progress",
+       "parentWorktreeId": null,
+       "childWorktreeIds": [],
+       "lineage": null,
+       "git": {
+        "path": "/home/xiaoli/work/web",
+        "head": "309762b3e252f0c29bfa1a85966c6ea82e9552f5",
+        "branch": "refs/heads/main",
+        "isBare": false,
+        "isMainWorktree": true
+       },
+       "linkedItems": []
+      }
+     ],
+     "hostScope": {
+      "hostIds": [
+       "local"
+      ],
+      "omittedHostIds": []
+     },
+     "totalCount": 4,
+     "truncated": false
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "repo add, no such folder",
+   "asked": [
+    "repo",
+    "add",
+    "--path",
+    "/home/xiaoli/not-there",
+    "--kind",
+    "git",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 157,
+   "said": {
+    "id": "37d6c091-e2ec-478b-a1ff-00027741357d",
+    "ok": false,
+    "error": {
+     "code": "runtime_error",
+     "message": "Not a valid git repository: /home/xiaoli/not-there",
+     "data": {
+      "nextSteps": [
+       "This directory is not itself a Git repository (for example, a parent folder of separate Git repositories). To open it as a folder workspace without Git worktrees or source control, rerun this command with --kind folder."
+      ]
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "repo add, there already",
+   "asked": [
+    "repo",
+    "add",
+    "--path",
+    "/home/xiaoli/work/pay",
+    "--kind",
+    "git",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 175,
+   "said": {
+    "id": "c9f34392-45ce-498a-820d-ba836340781a",
+    "ok": true,
+    "result": {
+     "repo": {
+      "id": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d",
+      "path": "/home/xiaoli/work/pay",
+      "displayName": "pay",
+      "badgeColor": "#737373",
+      "addedAt": 1798137688379,
+      "kind": "git",
+      "externalWorktreeVisibilityLegacy": false,
+      "gitRemoteIdentity": {
+       "canonicalKey": "git.example.com/acme/pay",
+       "remoteName": "origin",
+       "remoteUrl": "git@git.example.com:acme/pay.git"
+      },
+      "gitUsername": "",
+      "hookSettings": {
+       "mode": "auto",
+       "setupRunPolicy": "run-by-default",
+       "setupAgentStartupPolicy": "start-immediately",
+       "scripts": {
+        "setup": "",
+        "archive": ""
+       }
+      },
+      "externalWorktreeVisibility": "hide"
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "terminal read --screen 1",
+   "asked": [
+    "terminal",
+    "read",
+    "--terminal",
+    "term_99d34cc2-d106-4037-ba82-f9f186815126",
+    "--screen",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 190,
+   "said": {
+    "id": "19090923-ec39-4e53-87a3-97b407fdd3de",
+    "ok": true,
+    "result": {
+     "terminal": {
+      "handle": "term_99d34cc2-d106-4037-ba82-f9f186815126",
+      "status": "running",
+      "tail": [
+       "xiaoli@li-thinkpad:~/work/pay$ ~/.orca-team-sessions/bin/team skill share weekly \"",
+       "理由\"",
+       "已经放好（第 1 号：把技能「weekly」提给管理员），等 小李 点发送。",
+       "他会看到：管理员看过、点了发布，大家才拿得到；退回的话会告诉你原因。",
+       "它在电脑「li-thinkpad」的 Orca 里，“团队会话 → 待办”。告诉他去看一眼。",
+       "他点了或者不要了，你下一次运行 team 时会看到。不用等着，也不要再放一份。",
+       "接着可以（team 就是 ~/.orca-team-sessions/bin/team）：",
+       "  team draft 1   现在怎样了",
+       "xiaoli@li-thinkpad:~/work/pay$"
+      ],
+      "truncated": false,
+      "limited": false,
+      "oldestCursor": "0",
+      "nextCursor": "8",
+      "latestCursor": "8",
+      "returnedLineCount": 9,
+      "tailRows": [
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": true,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       }
+      ],
+      "source": "screen"
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "terminal read --screen 2",
+   "asked": [
+    "terminal",
+    "read",
+    "--terminal",
+    "term_359bc44c-e0ad-4708-bed7-7eed0460dbbb",
+    "--screen",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 179,
+   "said": {
+    "id": "9f1896ff-7885-414c-baaa-862b057c7939",
+    "ok": true,
+    "result": {
+     "terminal": {
+      "handle": "term_359bc44c-e0ad-4708-bed7-7eed0460dbbb",
+      "status": "running",
+      "tail": [
+       "xiaoli@li-thinkpad:~/work/pay$ claude --plugin-dir '/home/xiaoli/.config/orca/claude-agen",
+       "t-view/662afb4e85d7c614509d/orca-agent-view'",
+       "╭─── Claude Code v2.1.355 ─────────────────────────────────────────────╮",
+       "│                                                                          │",
+       "│ ✻ Welcome back!                                                          │",
+       "│                                                                          │",
+       "│ Opus 5.6 · ~/work/pay                                                    │",
+       "╰──────────────────────────────────────────────────────────────────────────╯",
+       "❯ 退款对账差两分钱甲",
+       "● Search(pattern: \"handleCallback\")",
+       "  ⎿  src/callback.ts:3:export async function handleCallback(…) {",
+       "     src/index.ts:7:  handleCallback(request)",
+       "● Read(src/callback.ts)",
+       "  ⎿  Read 8 lines",
+       "● 关于「退款对账差两分钱甲」：支付回调里先写库、后回应，写库慢的时候对方等不到回应就会重",
+       "  发。",
+       "  建议先处理这一处，改动不大。要我改的话说一声。",
+       "❯ 看看退款",
+       "● Search(pattern: \"handleCallback\")",
+       "  ⎿  src/callback.ts:3:export async function handleCallback(…) {",
+       "     src/index.ts:7:  handleCallback(request)",
+       "● Read(src/callback.ts)",
+       "  ⎿  Read 8 lines",
+       "● 关于「看看退款」：支付回调里先写库、后回应，写库慢的时候对方等不到回应就会重发。",
+       "  建议先处理这一处，改动不大。要我改的话说一声。",
+       "────────────────────────────────────────────────────────────────────────────────────────",
+       "❯",
+       "────────────────────────────────────────────────────────────────────────────────────────",
+       "  ? for shortcuts"
+      ],
+      "truncated": false,
+      "limited": false,
+      "oldestCursor": "0",
+      "nextCursor": "196",
+      "latestCursor": "196",
+      "returnedLineCount": 29,
+      "tailRows": [
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": true,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       }
+      ],
+      "source": "screen"
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "terminal read --screen 3",
+   "asked": [
+    "terminal",
+    "read",
+    "--terminal",
+    "term_e6c2e837-9d39-4e00-807e-3f5ccd20b95b",
+    "--screen",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 183,
+   "said": {
+    "id": "21902185-3069-4130-9108-d7beab13e532",
+    "ok": true,
+    "result": {
+     "terminal": {
+      "handle": "term_e6c2e837-9d39-4e00-807e-3f5ccd20b95b",
+      "status": "running",
+      "tail": [
+       "xiaoli@li-thinkpad:~/work/pay$ claude --plugin-dir '/home/xiaoli/.config/orca/claude-agen",
+       "t-view/662afb4e85d7c614509d/orca-agent-view'",
+       "╭─── Claude Code v2.1.355 ─────────────────────────────────────────────╮",
+       "│                                                                          │",
+       "│ ✻ Welcome back!                                                          │",
+       "│                                                                          │",
+       "│ Opus 5.6 · ~/work/pay                                                    │",
+       "╰──────────────────────────────────────────────────────────────────────────╯",
+       "❯ 离职打算先记着丁",
+       "● Search(pattern: \"handleCallback\")",
+       "  ⎿  src/callback.ts:3:export async function handleCallback(…) {",
+       "     src/index.ts:7:  handleCallback(request)",
+       "● Read(src/callback.ts)",
+       "  ⎿  Read 8 lines",
+       "● 关于「离职打算先记着丁」：支付回调里先写库、后回应，写库慢的时候对方等不到回应就会重发",
+       "  。",
+       "  建议先处理这一处，改动不大。要我改的话说一声。",
+       "❯ 口令红狐四四零",
+       "● Search(pattern: \"handleCallback\")",
+       "  ⎿  src/callback.ts:3:export async function handleCallback(…) {",
+       "     src/index.ts:7:  handleCallback(request)",
+       "● Read(src/callback.ts)",
+       "  ⎿  Read 8 lines",
+       "● 关于「口令红狐四四零」：支付回调里先写库、后回应，写库慢的时候对方等不到回应就会重发。",
+       "  建议先处理这一处，改动不大。要我改的话说一声。",
+       "────────────────────────────────────────────────────────────────────────────────────────",
+       "❯",
+       "────────────────────────────────────────────────────────────────────────────────────────",
+       "  ? for shortcuts"
+      ],
+      "truncated": false,
+      "limited": false,
+      "oldestCursor": "0",
+      "nextCursor": "196",
+      "latestCursor": "196",
+      "returnedLineCount": 29,
+      "tailRows": [
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": true,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       }
+      ],
+      "source": "screen"
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "terminal read, no such one",
+   "asked": [
+    "terminal",
+    "read",
+    "--terminal",
+    "term_4b0d6484-fbcb-4b06-89a2-509dcba3a754",
+    "--screen",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 275,
+   "said": {
+    "id": "9a839239-b77c-42d7-ba5d-28eabdf13729",
+    "ok": false,
+    "error": {
+     "code": "terminal_handle_stale",
+     "message": "terminal_handle_stale",
+     "data": {
+      "terminalHandle": "term_4b0d6484-fbcb-4b06-89a2-509dcba3a754",
+      "nextSteps": [
+       "No live terminal matches --terminal \"term_4b0d6484-fbcb-4b06-89a2-509dcba3a754\" on this server. Run `orca-ide terminal list` to see the current handles.",
+       "Terminal handles belong to the Orca server that issued them. If this handle came from a paired server (for example `orca-ide terminal list --environment <server>`), pass the same --environment <server> to this command."
+      ]
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "terminal send, no such one",
+   "asked": [
+    "terminal",
+    "send",
+    "--terminal",
+    "term_4b0d6484-fbcb-4b06-89a2-509dcba3a754",
+    "--text",
+    "x",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 230,
+   "said": {
+    "id": "cd8e3ede-fffa-437f-a32c-4e87f112f207",
+    "ok": false,
+    "error": {
+     "code": "terminal_handle_stale",
+     "message": "terminal_handle_stale",
+     "data": {
+      "terminalHandle": "term_4b0d6484-fbcb-4b06-89a2-509dcba3a754",
+      "nextSteps": [
+       "No live terminal matches --terminal \"term_4b0d6484-fbcb-4b06-89a2-509dcba3a754\" on this server. Run `orca-ide terminal list` to see the current handles.",
+       "Terminal handles belong to the Orca server that issued them. If this handle came from a paired server (for example `orca-ide terminal list --environment <server>`), pass the same --environment <server> to this command."
+      ]
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agent installed",
+   "asked": [
+    "agent",
+    "installed",
+    "--worktree",
+    "path:/home/xiaoli/work/pay",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 300,
+   "said": {
+    "id": "0add21af-f2c8-4ff7-86b1-38e31558991a",
+    "ok": true,
+    "result": {
+     "agents": [
+      {
+       "id": "claude",
+       "name": "Claude",
+       "default": true
+      },
+      {
+       "id": "codex",
+       "name": "Codex",
+       "default": false
+      }
+     ]
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agent installed, no such worktree",
+   "asked": [
+    "agent",
+    "installed",
+    "--worktree",
+    "id:nothing",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 211,
+   "said": {
+    "id": "2aad218c-e8bc-4b30-8d67-e799b7bea455",
+    "ok": false,
+    "error": {
+     "code": "selector_not_found",
+     "message": "selector_not_found",
+     "data": {
+      "selector": "id:nothing",
+      "validSelectorForms": [
+       "id:<repo-id>::<absolute-path>",
+       "folder:<folder-id>",
+       "path:<absolute-path>"
+      ],
+      "suggestions": [
+       "id:nothing::<absolute-path>",
+       "path:<absolute-path>"
+      ],
+      "nextSteps": [
+       "No Orca workspace matched the worktree selector \"id:nothing\".",
+       "Did you mean: id:nothing::<absolute-path>, path:<absolute-path>",
+       "Valid selector forms: id:<repo-id>::<absolute-path>, folder:<folder-id>, path:<absolute-path>, name:<display-name>, branch:<branch>, identity:<identity-key>, issue:<number>, current, active.",
+       "List the exact values, folder workspaces included, with `orca-ide worktree ps --json` (add `--environment <id>` for a workspace in another environment); a bare repository id is not a worktree id."
+      ]
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agent models claude",
+   "asked": [
+    "agent",
+    "models",
+    "--agent",
+    "claude",
+    "--worktree",
+    "path:/home/xiaoli/work/pay",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 2123,
+   "said": {
+    "id": "local",
+    "ok": false,
+    "error": {
+     "code": "model_catalog_unavailable",
+     "message": "claude: The provider did not return a model listing for this host and workspace.",
+     "data": {
+      "agent": "claude",
+      "origin": "unknown"
+     }
+    },
+    "_meta": {
+     "runtimeId": null
+    }
+   }
+  },
+  {
+   "name": "agent models codex",
+   "asked": [
+    "agent",
+    "models",
+    "--agent",
+    "codex",
+    "--worktree",
+    "path:/home/xiaoli/work/pay",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 227,
+   "said": {
+    "id": "local",
+    "ok": false,
+    "error": {
+     "code": "model_catalog_unavailable",
+     "message": "codex: The provider did not return a model listing for this host and workspace.",
+     "data": {
+      "agent": "codex",
+      "origin": "unknown"
+     }
+    },
+    "_meta": {
+     "runtimeId": null
+    }
+   }
+  },
+  {
+   "name": "agent models nothing",
+   "asked": [
+    "agent",
+    "models",
+    "--agent",
+    "nothing",
+    "--worktree",
+    "path:/home/xiaoli/work/pay",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 158,
+   "said": {
+    "id": "local",
+    "ok": false,
+    "error": {
+     "code": "invalid_argument",
+     "message": "Unknown TUI agent \"nothing\""
+    },
+    "_meta": {
+     "runtimeId": null
+    }
+   }
+  },
+  {
+   "name": "agent show, nobody knows it",
+   "asked": [
+    "agent",
+    "show",
+    "4b0d6484-fbcb-4b06-89a2-509dcba3a754",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 240,
+   "said": {
+    "id": "25002cbb-ad73-4129-9a5a-cc424e66a0fd",
+    "ok": false,
+    "error": {
+     "code": "agent_unknown",
+     "message": "No agent 4b0d6484-fbcb-4b06-89a2-509dcba3a754 on this Orca. If it runs on another host, run this there or add `--environment <host>`.",
+     "data": {
+      "effectsApplied": false
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agent show, not an id",
+   "asked": [
+    "agent",
+    "show",
+    "not an id!",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 166,
+   "said": {
+    "id": "4e4c729b-0f9e-48fc-89b8-ac3343e36632",
+    "ok": false,
+    "error": {
+     "code": "agent_invalid_id",
+     "message": "not an id! is not an Orca session ID. Find agents' IDs with `orca-ide agent list`, or copy one with Copy Orca Session ID.",
+     "data": {
+      "effectsApplied": false
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agent show, no such chat",
+   "asked": [
+    "agent",
+    "show",
+    "orca_session_id:4b0d6484-fbcb-4b06-89a2-509dcba3a754",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 173,
+   "said": {
+    "id": "2ab56c16-cbee-434e-b234-cf37c4a48d1a",
+    "ok": false,
+    "error": {
+     "code": "agent_unknown",
+     "message": "No agent orca_session_id:4b0d6484-fbcb-4b06-89a2-509dcba3a754 on this Orca. If it runs on another host, run this there or add `--environment <host>`.",
+     "data": {
+      "effectsApplied": false
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agent send, no such chat",
+   "asked": [
+    "agent",
+    "send",
+    "orca_session_id:4b0d6484-fbcb-4b06-89a2-509dcba3a754",
+    "--text",
+    "x",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 180,
+   "said": {
+    "id": "2b766246-17a8-4a74-95c6-8e9362e918db",
+    "ok": false,
+    "error": {
+     "code": "agent_unknown",
+     "message": "No agent orca_session_id:4b0d6484-fbcb-4b06-89a2-509dcba3a754 on this Orca. If it runs on another host, run this there or add `--environment <host>`.",
+     "data": {
+      "effectsApplied": false
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agent read, no such chat",
+   "asked": [
+    "agent",
+    "read",
+    "orca_session_id:4b0d6484-fbcb-4b06-89a2-509dcba3a754",
+    "--limit",
+    "5",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 255,
+   "said": {
+    "id": "dc6eece4-65f2-4e5b-bf86-67b9cfc6feeb",
+    "ok": false,
+    "error": {
+     "code": "agent_unknown",
+     "message": "No agent orca_session_id:4b0d6484-fbcb-4b06-89a2-509dcba3a754 on this Orca. If it runs on another host, run this there or add `--environment <host>`.",
+     "data": {
+      "effectsApplied": false
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agent wait, no such request",
+   "asked": [
+    "agent",
+    "wait",
+    "4b0d6484-fbcb-4b06-89a2-509dcba3a754",
+    "--timeout",
+    "1",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 208,
+   "said": {
+    "id": "f8084b05-7a4e-48dd-b013-161551d704a2",
+    "ok": true,
+    "result": {
+     "requestId": "4b0d6484-fbcb-4b06-89a2-509dcba3a754",
+     "status": "unproven",
+     "reason": "receipt_unavailable"
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "bot list",
+   "asked": [
+    "bot",
+    "list",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 184,
+   "said": {
+    "id": "92189c6f-bf62-43df-8259-4ade1c1124e5",
+    "ok": true,
+    "result": {
+     "bots": [],
+     "unreachable": []
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "no such command",
+   "asked": [
+    "nothing",
+    "here",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 140,
+   "said": {
+    "id": "local",
+    "ok": false,
+    "error": {
+     "code": "invalid_argument",
+     "message": "Unknown command: nothing here",
+     "data": {
+      "suggestions": [],
+      "nextSteps": []
+     }
+    },
+    "_meta": {
+     "runtimeId": null
+    }
+   }
+  },
+  {
+   "name": "a flag that is missing",
+   "asked": [
+    "terminal",
+    "read",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 187,
+   "said": {
+    "id": "398f962b-df22-4a8f-aac4-92189523b7aa",
+    "ok": true,
+    "result": {
+     "terminal": {
+      "handle": "term_99d34cc2-d106-4037-ba82-f9f186815126",
+      "status": "running",
+      "tail": [
+       "xiaoli@li-thinkpad:~/work/pay$~/.orca-team-sessions/bin/team skill share weekly \"理由\"",
+       "已经放好（第 1 号：把技能「weekly」提给管理员），等 小李 点发送。",
+       "他会看到：管理员看过、点了发布，大家才拿得到；退回的话会告诉你原因。",
+       "它在电脑「li-thinkpad」的 Orca 里，“团队会话 → 待办”。告诉他去看一眼。",
+       "他点了或者不要了，你下一次运行 team 时会看到。不用等着，也不要再放一份。",
+       "",
+       "接着可以（team 就是 ~/.orca-team-sessions/bin/team）：",
+       "  team draft 1   现在怎样了",
+       "xiaoli@li-thinkpad:~/work/pay$"
+      ],
+      "truncated": false,
+      "limited": false,
+      "oldestCursor": "0",
+      "nextCursor": "8",
+      "latestCursor": "8",
+      "returnedLineCount": 9,
+      "source": "stream"
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "status.get",
+   "asked": {
+    "method": "status.get"
+   },
+   "ms": 1,
+   "said": {
+    "id": "sample",
+    "ok": true,
+    "result": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a",
+     "rendererGraphEpoch": 2,
+     "graphStatus": "ready",
+     "authoritativeWindowId": 1,
+     "desktopWindowStatus": "available",
+     "liveTabCount": 7,
+     "liveLeafCount": 7,
+     "runtimeProtocolVersion": 3,
+     "minCompatibleRuntimeClientVersion": 2,
+     "capabilities": [
+      "emulator.opening-preferences.v1",
+      "emulator.shutdown-active-device.v1",
+      "emulator.shared-workspace-stream.v1",
+      "agent-session.saved-resume-origin.v1",
+      "runtime.status.compat.v1",
+      "runtime.environments.v1",
+      "remote-runtime.shared-control.v1",
+      "runtime.automatic-work.v1",
+      "updater.remote-control.v1",
+      "updater.mobile.v1",
+      "updater.pinned-version.v1",
+      "managed-runtime.install.v1",
+      "managed-runtime.remove.v1",
+      "agent-cli-update.v1",
+      "agent-cli-update.mobile.v1",
+      "runtime-source-fence.v1",
+      "runtime.settings-changed-event.v1",
+      "ssh.target-management.v1",
+      "environment.doctor.v1",
+      "usage.analytics.v1",
+      "settings.host-notification-settings.v1",
+      "rpc.binary-channels.v1",
+      "pairing.device-key.v1",
+      "pairing.device-key-ephemeral.v1",
+      "pairing.device-label-refresh.v1",
+      "pairing.e2ee-v2-token-capabilities.v1",
+      "pairing.e2ee-v2-aes256gcm.v1",
+      "pairing.ticket-exchange.v1",
+      "pairing.offer-creator.v1",
+      "mobile.tasks.v1",
+      "mobile.task-folders.v1",
+      "mobile.project-admission.v1",
+      "mobile.clone-cancel.v1",
+      "notifications.remote-push.v1",
+      "notifications.desktop-presence.v1",
+      "notifications.push-coverage.v1",
+      "pairing.paired-desktop-mobile-offers.v1",
+      "pairing.delegated-mobile-devices.v1",
+      "pairing.delegated-mobile-devices-origin.v1",
+      "pairing.delegated-runtime-devices.v1",
+      "pairing.delegated-phone-server-offers.v1",
+      "mobile.desktop-relay.v1",
+      "mobile.relay-peer-binding.v1",
+      "mobile.relay-host-worktree-deltas.v1",
+      "mobile.relay-hosts-changed-event.v1",
+      "mobile.relay-host-rows-changed-event.v1",
+      "mobile.relay-host-rows-server-delta.v1",
+      "mobile.relay-host-rows-too-large.v1",
+      "repo.add.windows-drive-folder.v1",
+      "orcad.stale-lock-reclaim.v1",
+      "orcad.terminal-census.v1",
+      "orcad.managed-stop-fence.v1",
+      "orcad.migration-catalog.v1",
+      "orcad.migration-catalog-abort-by-reference.v1",
+      "accounts.host-launch-env.v1",
+      "settings.native-chat-auto-name.v1",
+      "settings.antigravity-chat-naming.v1",
+      "settings.chat-naming.v1",
+      "orcad.peer-desktops.v1",
+      "orcad.idle-passive-clients.v1",
+      "orcad.idle-passive-control.v1",
+      "orchestration.send-delivery-mode.v1",
+      "orchestration.teammate-peer-mail.v1",
+      "orchestration.send-interrupt.v2",
+      "orchestration.send-interrupt.v1",
+      "orchestration.task-update-note.v1",
+      "orchestration.client-agent-asks.v1",
+      "orchestration.federation.v1",
+      "orchestration.federation-control-mail.v1",
+      "orchestration.federation-lifecycle-settlement.v1",
+      "orchestration.worker-stop-verdict.v1",
+      "orchestration.worker-stop-helpers.v1",
+      "orchestration.worker-launch-preferences.v1",
+      "orchestration.federation-structured-read.v1",
+      "orchestration.federation-fleet-snapshot.v1",
+      "orchestration.federation-release-archive.v1",
+      "orchestration.worker-auto-release.v1",
+      "orchestration.worker-keep-open.v1",
+      "orchestration.worker-start-implicit-run.v1",
+      "orchestration.retained-run-bindings.v1",
+      "orchestration.worker-turn-stop-reports.v1",
+      "orchestration.ask-returns-at-once.v1",
+      "orchestration.paired-worker-approvals.v1",
+      "orchestration.paired-worker-dock-owner.v1",
+      "orchestration.contract.v1",
+      "orchestration.replay-only-retry.v1",
+      "orchestration.peer-mail.v1",
+      "orchestration.peer-mail-types.v1",
+      "orchestration.peer-bot-mail.v1",
+      "orchestration.peer-mail-files.v1",
+      "orchestration.remote-owned-workers.v1",
+      "orchestration.chat-lineage.v1",
+      "agent.launch.chat-options.v1",
+      "settings.agent-launch.v1",
+      "settings.agent-launch.choices.v1",
+      "settings.agent-launch.auto-permissions.v1",
+      "settings.agent-launch.native-chat-permissions.v1",
+      "settings.agent-permission.v1",
+      "settings.agent-permission.seed.v1",
+      "agent.launch.v2",
+      "agent.launch.replay.v1",
+      "agent.launch.replay-required.v1",
+      "agent.launch.prompt-carry.v1",
+      "agent.launch.prompt-unconfirmed.v1",
+      "agent.launch.placement.v1",
+      "agent.launch.local-presentation.v1",
+      "agent.launch.create-folder-workspace.v1",
+      "agent.launch.surface.v1",
+      "agent.launch.pi-model.v1",
+      "agent.launch.dsh-model.v1",
+      "agent.launch.plain-session-id.v1",
+      "agent.launch.setup-trust-mismatch.v1",
+      "agent.launch.draft-prompt.v1",
+      "agent-session.restore-source-pane.v1",
+      "native-chat.text-attachment-read.v1",
+      "agent-session.conversation-stop.v1",
+      "agent-session.prompt-cancel.v1",
+      "agent-session.repeated-stop.v1",
+      "agentSession.create.fork.v1",
+      "agentSession.create.fork.original.v1",
+      "agent-session.usage-limit-auto-continue.v1",
+      "agent-session.send-selection.v1",
+      "agent-session.send-usage-limit-continuation.v1",
+      "agentSession.create.tab-id.v1",
+      "agentSession.create.message.v1",
+      "agentSession.create.options-mode.v1",
+      "agentSession.create.tab-placement.v1",
+      "agent-session.send-options.v1",
+      "agent-session.account-env.v1",
+      "agent-session.send-skills.v1",
+      "agent-session.resume-effort.v1",
+      "agent-session.session-boundary.v1",
+      "agent-session.host-authority.v1",
+      "agent-session.create-options.v1",
+      "agent-session.omp-resume-path.v1",
+      "agent-session.find-search-variants.v1",
+      "agent-session.keyboard.v1",
+      "agent-session.theme-params.v1",
+      "agent-session.trust-worktree.v1",
+      "agent-session.structured.v1",
+      "agent-session.current-requests.v1",
+      "agent-session.structured.client-launch-mode.v1",
+      "agent-session.pending-send-result.v1",
+      "agent-session.accepted-send.v1",
+      "agent-session.send-answers-proof.v1",
+      "agent-session.queued-messages.v2",
+      "agent-session.queue-batch.v1",
+      "agent-session.queue-batch-live.v1",
+      "agent-session.queued-commands.v1",
+      "agent-session.queued-message-edit.v1",
+      "agent-session.queued-message-reorder.v1",
+      "agent-session.queued-message-image-edit.v1",
+      "agent-session.queued-message-skills-edit.v1",
+      "agent-session.continue-interrupted.v1",
+      "agent-session.continue-interrupted.phone.v1",
+      "agent-session.permission-modes.v1",
+      "agent-session.commands-on-request.v1",
+      "agent-session.permission-own.v1",
+      "agent-session.coherent-model-catalog.v1",
+      "agent-session.model-catalog.model-efforts.v1",
+      "agent-session.structured.hold.v1",
+      "agent-session.structured.reveal.v1",
+      "agent-session.structured.registered-agents.v1",
+      "agent-session.structured.pi-dialogs.v1",
+      "agent-session.structured.resume-history.v1",
+      "agent-session.structured.copilot-resume.v1",
+      "agent-session.structured.resume-linked-cwd.v1",
+      "agent-session.structured.resume-subfolder-cwd.v1",
+      "agent-session.structured.cli-source.v1",
+      "agent-session.structured.close-terminal-for-chat.v1",
+      "agent-session.structured.resume-writer-admission.v1",
+      "agent-session.model-catalog.saved-only.v1",
+      "agent-session.model-catalog.relist.v1",
+      "agent-session.structured.availability.v1",
+      "agent-session.availability.phone.v1",
+      "agent-session.structured.regenerate-name.v1",
+      "agent-session.structured.rename.v1",
+      "agent-session.rename.phone.v1",
+      "agent-session.rename.expected-name.v1",
+      "agent-session.status-feed.v1",
+      "agent-session.turn-completion.v1",
+      "agent-session.attention-ack.v1",
+      "agent-session.workspace-sleep-mark.v1",
+      "agentSession.delete.v1",
+      "agent-session.delete.phone.v1",
+      "agent-session.rewind.v1",
+      "agent-session.rewind-recovery.v1",
+      "agent-session.rewind-files.v1",
+      "agent-session.rewind.phone.v1",
+      "agent-session.restart-resume.phone.v1",
+      "agent-session.conversation-outline.v1",
+      "agent-session.continuation-context.v1",
+      "agent-session.item-detail.v1",
+      "agent-session.send-recorded.v1",
+      "agent-session.background-task-stop.v1",
+      "agent-session.question-answers.v1",
+      "agent-session.question-answer-attachments.v1",
+      "agent-session.attachments.v1",
+      "agent-session.attachment-pipelined-upload.v1",
+      "agent-session.attachment-upload-stream.v1",
+      "agent-session.attachments.phone.v1",
+      "agent-session.thread-goal.phone.v1",
+      "agent-session.mcp.v1",
+      "agent-session.account-usage.phone.v1",
+      "agent-session.usage-limit-auto-continue.phone-cancel.v1",
+      "agent-session.usage-limit-auto-continue.phone-resume.v1",
+      "agent-session.skip-async-questions.v1",
+      "agent-session.turn-item.v1",
+      "agent-session.background-task-row-stop.v1",
+      "agent-session.background-task-child-views.v1",
+      "agent-session.pr-events.v1",
+      "agent-session.text-append.v1",
+      "agent-session.tool-output-append.v1",
+      "agent-session.prompt-suggestions.v1",
+      "agent-session.live-text-viewer.v1",
+      "agent-session.subscribe-installs-host.v1",
+      "agent-session.switch-provider.v2",
+      "agent-session.staged-target-selection.v1",
+      "agent-session.picked-agent-commands.v1",
+      "agent-session.kimi-resume.v1",
+      "agent-session.cursor-resume.v1",
+      "agent-session.opencode2-resume.v1",
+      "agent-session.muse-resume.v1",
+      "agent-session.dsh-resume.v1",
+      "agent-session.kiro-resume.v1",
+      "agent-session.hermes-resume.v1",
+      "agent-session.qoder-resume.v1",
+      "agent-session.qoder-cn-resume.v1",
+      "agent-session.qwen-code-resume.v1",
+      "agent-session.codebuddy-resume.v1",
+      "agent-session.zcode-resume.v1",
+      "agent-session.gemini-resume.v1",
+      "accounts.import-host-credentials.v1",
+      "accounts.claude-sign-in.v1",
+      "accounts.antigravity-native.v1",
+      "accounts.antigravity-order.v1",
+      "accounts.antigravity-chat-sign-in.v1",
+      "accounts.antigravity-chat-auth-config.v1",
+      "accounts.antigravity-chat-sign-in-intent.v1",
+      "accounts.antigravity-chat-auth-key-adc.v1",
+      "accounts.antigravity-chat-auth-detect.v1",
+      "accounts.antigravity-login-changes.v1",
+      "accounts.antigravity-running-terminals.v1",
+      "accounts.managed-data-profiles.v1",
+      "accounts.phone-provider-switch.v1",
+      "accounts.codex-reset-credit.v1",
+      "accounts.claude-reset-grant.v1",
+      "accounts.usage-credentials.v1",
+      "accounts.host-sign-in.v1",
+      "accounts.host-sign-in-reauth.v1",
+      "accounts.mobile-host-sign-in.v1",
+      "skills.install.v1",
+      "skills.install.bundle.v1",
+      "skills.install-cancel.v1",
+      "skills.install-progress.v1",
+      "skills.install-result.v2",
+      "skills.upload.v1",
+      "skills.manage.v1",
+      "skills.install-providers.v1",
+      "skills.delete.v1",
+      "skills.bundled-orca.v1",
+      "skills.bundled-orca-renames.v1",
+      "skills.bundled-orca-auto-update.v1",
+      "skills.discover-workspace.v1",
+      "skills.discover-compact.v1",
+      "automations.launch-setup.v1",
+      "automations.surface.v1",
+      "automation.list-host-scope.v1",
+      "automation.owner-fencing.v1",
+      "automation.create-idempotency.v1",
+      "automations.extra-agent-args.v1",
+      "automations.setup-choice.v1",
+      "worktree.create-agent-options.v1",
+      "worktree.rename-error-dismiss.v1",
+      "worktree.auto-name-actions.v1",
+      "worktree.open-existing-branch.v1",
+      "worktree.open-existing-branch.v2",
+      "worktree.open-existing-branch.v2-request.v1",
+      "project-host-setup.v1",
+      "project-host-setup.folder-link.v2",
+      "project-host-setup.host-target.v1",
+      "workspace-run-context.v1",
+      "worktree.provisioned-root.v1",
+      "worktree.linked-work-item-context.v1",
+      "worktree.linked-items.v1",
+      "worktree.linked-items-delta.v1",
+      "worktree.github-pr-suppression.v1",
+      "repo.search-qualified-refs.v1",
+      "folder-workspace.path-status.v1",
+      "folder-workspace.unique-id-mutation.v1",
+      "worktree.create-idempotency.v1",
+      "worktree.create-replay-only.v1",
+      "worktree.create.host-owned-settings.v1",
+      "worktree.archive-failure-blocking.v1",
+      "worktree.remove-branch-policy.v1",
+      "worktree.remove-reply-before-caller-stop.v1",
+      "worktree.visibility-defaults.v1",
+      "worktree.visibility-source-defaults.v1",
+      "worktree.create.client-automation-provenance.v1",
+      "worktree.lineage.crossMachine",
+      "worktree.set.folder-parent.v1",
+      "workspace-selector.folder-match.v1",
+      "worktree.run-approved-setup.v1",
+      "worktree.folder-setup.v1",
+      "projectGroup.folder-setup.v1",
+      "projectGroup.folder-archive.v1",
+      "worktree.create.exact-name.v1",
+      "worktree.rows-changed-event.v1",
+      "agent-activity.marks.v1",
+      "projectGroup.root-project-order.v1",
+      "projectGroup.update-many.v1",
+      "preflight.workspace-scoped.v1",
+      "preflight.project-launch-context.v1",
+      "preflight.other-runtime-refusal.v1",
+      "preflight.host-qualified.v1",
+      "workspace-ports.v1",
+      "workspace-ports.host-scoped.v1",
+      "network.portForward.v1",
+      "session.tabs.qoderOwnedCreate.v1",
+      "session-tabs.close-intent.v1",
+      "session-tabs.close-force.v1",
+      "session-tabs.close-replay-reason.v1",
+      "session-tabs.authoritative-inventory.v1",
+      "session-tabs.split-group-placement.v1",
+      "session.tabs.chat-fork-cli.v1",
+      "session-tabs.continue-terminal-in-chat.v1",
+      "session-tabs.empty-worktree-answer.v1",
+      "session-tabs.placeholder-settles.v1",
+      "session-tabs.create-terminal-shell.v1",
+      "session-tabs.terminal-shell-choices.v1",
+      "session-tabs.move-pane-to-new-tab.v1",
+      "terminal.agent-id.v1",
+      "session-tabs.person-list.v1",
+      "session-tabs.activate-resume-hint.v1",
+      "terminal.ordered-input.v1",
+      "terminal.limit-policy.v1",
+      "terminal.binary-stream.v1",
+      "terminal.program-status.v1",
+      "terminal.multiplex.v1",
+      "terminal.query-reply-input.v1",
+      "terminal.prompt-delivery.v1",
+      "terminal.paired-parking.v1",
+      "agent-status.turn-ended-at.v1",
+      "terminal.spawn-intent.v1",
+      "terminal.quick-commands.v1",
+      "terminal.quick-commands.long-prompts.v1",
+      "terminal.quick-commands.large-lists.v1",
+      "terminal.create-idempotency.v2",
+      "terminal.create-shell-selection.v1",
+      "terminal.split-retry.v1",
+      "terminal.send-approval-guard.v1",
+      "files.pathsExist",
+      "files.hostPathsExist",
+      "files.resolve-terminal-path.cross-workspace.v1",
+      "files.resolve-terminal-path.absolute-files.v1",
+      "files.resolve-terminal-path.in-place-files.v1",
+      "files.readDocPreview",
+      "files.readDir.paged.v1",
+      "files.write.disk-precondition.v1",
+      "files.write.identical-noop.v1",
+      "files.mutation-ownership.v1",
+      "files.write.staged.v1",
+      "files.upload.staged.v1",
+      "files.replace-with-upload.v1",
+      "files.readTerminalArtifactChunk.v1",
+      "files.mobile-write-if-unchanged.v1",
+      "files.mobile-content-search.v1",
+      "files.mobile-explorer-mutations.v1",
+      "browser.expect-url.v1",
+      "browser.mouse-click-expect-url.v1",
+      "browser.tab-history-state.v1",
+      "browser.google-cookie-clear.v1",
+      "browser.profile-cookie-clear.v1",
+      "browser.cookie-agent-approval.v1",
+      "browser.screencast.v1",
+      "browser.tab-create-known-id.v1",
+      "browser.clientHost.v1",
+      "browser.clientHost.pageMetadata.v1",
+      "browser.clientHost.automation.v1",
+      "browser.clientHost.fileChannel.v1",
+      "browser.clientHost.profileSwitch.v1",
+      "network.browserTunnel.v1",
+      "network.browserTunnel.executionHosts.v1",
+      "git.history-refs.v1",
+      "layout.git-graph-tab.v1",
+      "git.commit-actions.v1",
+      "git.blame.v1",
+      "github.complete-pr-check-observation.v1",
+      "github.exact-work-item-target.v1",
+      "hostedReview.exact-base.v1",
+      "git.antigravity-configured-model.v1",
+      "git.antigravity-headless-generation.v1",
+      "github.markPRReadyForReview",
+      "mobile.github.markPRReadyForReview.v1",
+      "mobile.github.markPRDraft.v1",
+      "gitlab.updateMR.readyForReview.v1",
+      "gitlab.listMRs.involvement.v1",
+      "gitlab.listIssues.query.v1",
+      "bitbucket.credentials.v1",
+      "task-source-context.v1",
+      "github.canonical-details.v1",
+      "github.exact-details-read-intent.v1",
+      "github.account-expectation.v1",
+      "github.image-attachments.v1",
+      "linear.issue-attribute-filter.v1",
+      "jira.transition-fields.v1",
+      "jira.agent-access.v1",
+      "jira.current-sprint.v1",
+      "jira.user-fields.v1",
+      "jira.attachment-images.v1",
+      "jira.issue-summary-generation.v1",
+      "jira.saved-filter-state.v1",
+      "jira.issue-list-statuses.v1",
+      "jira.mobile-connect.v1",
+      "aiVault.v1",
+      "aiVault.session-titles.v1",
+      "aiVault.session-title-refresh.v1",
+      "aiVault.antigravity-session-titles.v1",
+      "aiVault.delete-session.v1",
+      "aiVault.session-handoff.v1",
+      "ai-vault.chat-fork-source.v1",
+      "bots.groups.v1",
+      "bots.group-attachments.v1",
+      "bots.mobile.v1",
+      "bots.slack-icon.v1",
+      "bots.create.v1",
+      "bots.tools.owned-sign-in.v1",
+      "bots.connectors.v1",
+      "bots.slack.scoped-remove.v1",
+      "bots.templates.v2",
+      "bots.chat-mentions.v1",
+      "bots.items.v1",
+      "bots.item-comment-attachments.v1",
+      "bots.item-attachment-staging.v1",
+      "bots.item-comment-request-id.v1",
+      "bots.item-comment-question-id.v1",
+      "bots.item-comment-plain.v1",
+      "bots.item-comment-skills.v1",
+      "bots.item-comment-skipped.v1",
+      "bots.session-links.v1",
+      "bots.avatar-color.v1",
+      "bots.avatar-outfit.v1",
+      "bots.slack-post-as.v1",
+      "bots.home-pin.v1",
+      "bots.home-pin.v2",
+      "bots.item-waiting.v1",
+      "bots.item-reassign.v1",
+      "bots.item-cancel-no-reason.v1",
+      "bots.avatar-revision.v3",
+      "bots.google-phone-sign-in.v1",
+      "bots.share-workspaces.v1",
+      "bots.share-teammate-views.v1",
+      "bots.share-owner-view.v1",
+      "bots.share-paired-owner-views.v1",
+      "bots.share-connector-actions.v1",
+      "bots.offer-answer.v1",
+      "connectors.sign-in-on-phone.v1",
+      "bots.create-offer-agent.v1",
+      "bots.create-offer-launch.v1",
+      "bots.create-offer-destination.v1",
+      "bots.remote-offer-accept.v1",
+      "bots.item-mark-prune.v1",
+      "bots.item-clear-cursor.v1",
+      "bots.project-binding.v1",
+      "bots.tidy-up-time.v1",
+      "mcp-servers.v1",
+      "agent-cli-receipts.v1",
+      "agent-cli-consent.v1",
+      "agent-cli-auto-update.v1",
+      "bots.item-set-version.v1",
+      "browser.identity.v1",
+      "orcad.migration-blob.v1",
+      "orcad.migration-blob.terminal-restore-hints.v1",
+      "orcad.migration-blob.shell-history.v1",
+      "orcad.migration-blob.automation-run-history.v1",
+      "browser.certificate-trust.v1",
+      "browser.page-zoom.v1",
+      "browser.site-display.v1",
+      "browser.site-fit-width.v1",
+      "browser.stop-hard-reload.v1",
+      "browser.find-in-page.v1",
+      "browser.mobile-stop.v1",
+      "browser.grab.v2",
+      "browser.grab.navigate.v1",
+      "browser.audio-mute.v1",
+      "browser.drop-files.v1",
+      "browser.page-prompts.v1",
+      "orca-account.server-sign-in.v1",
+      "orca-account.server-sign-in.approve-in-browser.v1",
+      "google.connect.v1",
+      "google.triggers.v1",
+      "google.connectedAnswer.v1",
+      "google.setupNewApp.v1",
+      "google.botAccounts.v1",
+      "managedServer.v1",
+      "managedServer.mobile.v1",
+      "host.recipe-vm-wake.v1",
+      "layout.drawnGroupRatios.v1",
+      "layout.intents.v1",
+      "layout.reopenHeldPanes.v1",
+      "layout.emptyGroups.v1",
+      "layout.remoteClient.v1",
+      "mobileWeb.bundle.v1"
+     ],
+     "worktreeCreateIdempotency": {
+      "dedupeTtlMs": 60000
+     },
+     "hostPlatform": "linux",
+     "machineName": "li-thinkpad",
+     "peerFingerprint": "k1h1ezKiemoQ-QepDB7ZFbevJYC6o_MzaNTGv0s0nSg",
+     "terminalWindowsShell": "powershell.exe",
+     "floatingWorkspaceEnabled": false,
+     "protocolVersion": 3,
+     "minCompatibleMobileVersion": 2,
+     "hostDescriptor": {
+      "installationId": "1ba024de-9bf7-4e8e-a60c-63730c879e94"
+     },
+     "hostMachine": {
+      "kind": "server",
+      "model": null
+     },
+     "appVersion": "1.4.318",
+     "remoteUpdateSupport": {
+      "installMode": "interactive",
+      "automatic": false,
+      "reason": "manual-service-update-required"
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "plugins.list",
+   "asked": {
+    "method": "plugins.list"
+   },
+   "ms": 3,
+   "said": {
+    "id": "sample",
+    "ok": true,
+    "result": [
+     {
+      "pluginKey": "stablyai.orca-github-vscode-theme",
+      "consentFingerprint": "sha256-T1PNoYwrqgwDVLtfmj7L5e0Sq02OEbqHPC8RFhICuUU=",
+      "name": "GitHub Themes for Orca",
+      "version": "1.0.0",
+      "publisher": "stablyai",
+      "description": "GitHub's own VS Code themes: Light Default, Dark Default, Dark Dimmed and the high-contrast variants.",
+      "execution": "data",
+      "types": [
+       "app-theme",
+       "terminal-theme"
+      ],
+      "license": "MIT",
+      "repository": "https://github.com/stablyai/orca-plugins/tree/main/plugins/github-vscode-theme",
+      "status": "idle",
+      "needsReconsent": false,
+      "isDev": false,
+      "official": true,
+      "bundled": true,
+      "capabilities": [],
+      "panels": [],
+      "customEditors": [],
+      "newFiles": [],
+      "fonts": [],
+      "commands": [],
+      "statusBarItems": [],
+      "hooks": [],
+      "hasWorker": false,
+      "mcpServers": [],
+      "vmRecipes": [],
+      "restarts": 0,
+      "source": {
+       "kind": "bundled",
+       "reference": "bundled:stablyai.orca-github-vscode-theme",
+       "resolvedCommit": null,
+       "contentHash": "7e17af8557dd0163ee0bc74aca3a6eb227f00bdd4b2ca04a68d78d891a24afb3"
+      }
+     },
+     {
+      "pluginKey": "stablyai.orca-vscode-default-themes",
+      "consentFingerprint": "sha256-T1PNoYwrqgwDVLtfmj7L5e0Sq02OEbqHPC8RFhICuUU=",
+      "name": "VS Code Default Themes for Orca",
+      "version": "1.0.0",
+      "publisher": "stablyai",
+      "description": "Unofficial ports of VS Code's default color themes: Dark Modern, Light Modern, Dark+ and Light+.",
+      "execution": "data",
+      "types": [
+       "app-theme"
+      ],
+      "license": "MIT",
+      "repository": "https://github.com/stablyai/orca-plugins/tree/main/plugins/vscode-default-themes",
+      "status": "idle",
+      "needsReconsent": false,
+      "isDev": false,
+      "official": true,
+      "bundled": true,
+      "capabilities": [],
+      "panels": [],
+      "customEditors": [],
+      "newFiles": [],
+      "fonts": [],
+      "commands": [],
+      "statusBarItems": [],
+      "hooks": [],
+      "hasWorker": false,
+      "mcpServers": [],
+      "vmRecipes": [],
+      "restarts": 0,
+      "source": {
+       "kind": "bundled",
+       "reference": "bundled:stablyai.orca-vscode-default-themes",
+       "resolvedCommit": null,
+       "contentHash": "ce11b29f4c21bedeaa3613e7ce9c4a6863f800e6945754ad1e36d04e24991139"
+      }
+     },
+     {
+      "pluginKey": "local.team-sessions",
+      "consentFingerprint": "sha256-81Szk81YnVRiwECc3CniGzotkNECk1++Pc+oL35X7iQ=",
+      "name": "团队会话",
+      "version": "0.2.0",
+      "publisher": "local",
+      "description": "把团队里各种 AI 工具的会话（Claude、Codex、Gemini、Cursor 等）集中到一处：同事可以实时看你共享的会话，往里发消息一起操作，或者复制一份，在自己的电脑上用自己的账号和 AI 工具接着做。为此插件会读这些工具在你这台电脑上的会话文件，和它们记着的账号、密钥、项目里的 .env（只用来在上传前把这些去掉）；对话只有你共享的，和管理员指定仓库里的 Claude 会话，才会存到团队服务器。用“飞书 → 迭代”看缺陷、改缺陷时，插件会运行飞书项目官方的命令行工具 meegle；这台电脑上没有的，点“登录飞书”以后才下载：从 npm 官方仓库或它的国内镜像取一个固定版本（@lark-project/meegle，约 30 MB），跟写在插件里的校验值对上了才用，只放在你的 .orca-team-sessions 文件夹里。",
+      "execution": "trusted-worker",
+      "types": [
+       "instructions",
+       "panel",
+       "worker"
+      ],
+      "images": {
+       "icon": {
+        "url": "orca-plugin-image://installed/local.team-sessions/dev/icon",
+        "alt": "团队会话"
+       }
+      },
+      "homepage": "https://github.com/chenjinyin560-afk/orca-team-sessions#readme",
+      "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+      "status": "running",
+      "needsReconsent": false,
+      "isDev": true,
+      "devChangeCount": 0,
+      "official": false,
+      "bundled": false,
+      "capabilities": [
+       {
+        "kind": "workspace:read",
+        "description": "Read your projects and workspaces (names, branches, paths and agent status) and the terminals in them, and get notified when they change"
+       },
+       {
+        "kind": "workspace:write",
+        "description": "Open and rename your workspaces, hide projects from the sidebar or show them again, focus their terminals, open their files in Orca, and run its built-in commands"
+       },
+       {
+        "kind": "history:read",
+        "description": "Read the list of your past agent sessions on this computer, from the history files of the coding agents Orca supports, including running WSL distributions on Windows (not SSH or other machines, Antigravity IDE conversations or subagent transcripts): each session's title, which is often the start of its first message, agent, workspace, branch, times, and message and token counts; never the conversation itself"
+       },
+       {
+        "kind": "agent:read",
+        "description": "Get notified when agent status changes"
+       },
+       {
+        "kind": "agent:launch",
+        "description": "Start and resume agents in your workspaces, local and SSH"
+       },
+       {
+        "kind": "terminal:send",
+        "description": "Open terminals, close the ones it opened or that are in your focused workspace, and type and run commands in your terminals, local and SSH"
+       },
+       {
+        "kind": "notifications:show",
+        "description": "Show desktop notifications labeled with the plugin name"
+       },
+       {
+        "kind": "storage:own",
+        "description": "Store data in the plugin's own storage folder"
+       },
+       {
+        "kind": "secrets:own",
+        "description": "Store and read secrets in the plugin's own encrypted file"
+       }
+      ],
+      "panels": [
+       {
+        "id": "sessions",
+        "title": "团队会话",
+        "iconPath": {
+         "path": "M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2zM18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1",
+         "viewBox": "0 0 24 24",
+         "mode": "stroke"
+        },
+        "tabKey": "plugin:local.team-sessions/sessions",
+        "retainWhenHidden": true
+       }
+      ],
+      "customEditors": [],
+      "newFiles": [],
+      "fonts": [],
+      "commands": [
+       {
+        "id": "show",
+        "title": "打开团队会话",
+        "context": "global",
+        "handler": {
+         "type": "worker"
+        },
+        "keybindings": []
+       }
+      ],
+      "statusBarItems": [
+       {
+        "id": "team",
+        "text": "团队会话",
+        "icon": "agent",
+        "tooltip": "还没有加入团队",
+        "command": "show"
+       }
+      ],
+      "hooks": [],
+      "hasWorker": true,
+      "mcpServers": [],
+      "vmRecipes": [],
+      "restarts": 0
+     }
+    ],
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "window.list",
+   "asked": {
+    "method": "window.list"
+   },
+   "ms": 1,
+   "said": {
+    "id": "sample",
+    "ok": true,
+    "result": {
+     "windows": [
+      {
+       "windowKey": "main",
+       "kind": "main",
+       "title": "主窗口",
+       "focused": true,
+       "claims": [],
+       "view": {
+        "activeWorkspace": {
+         "hostId": "local",
+         "workspaceKey": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay"
+        },
+        "activeRepoId": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d"
+       },
+       "live": true
+      }
+     ],
+     "claims": [],
+     "ownerByWorkspace": {}
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "ssh.listTargets",
+   "asked": {
+    "method": "ssh.listTargets"
+   },
+   "ms": 0,
+   "said": {
+    "id": "sample",
+    "ok": true,
+    "result": {
+     "targets": []
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "host.wsl.listDistros",
+   "asked": {
+    "method": "host.wsl.listDistros"
+   },
+   "ms": 1,
+   "said": {
+    "id": "sample",
+    "ok": true,
+    "result": [],
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "mcpServers.list",
+   "asked": {
+    "method": "mcpServers.list"
+   },
+   "ms": 1,
+   "said": {
+    "id": "sample",
+    "ok": true,
+    "result": {
+     "servers": [],
+     "agentFiles": {
+      "grok": false,
+      "cursor": false,
+      "droid": false,
+      "antigravity": false
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "mcpServers.details",
+   "asked": {
+    "method": "mcpServers.details",
+    "params": {
+     "id": "4b0d6484-fbcb-4b06-89a2-509dcba3a754"
+    }
+   },
+   "ms": 1,
+   "said": {
+    "id": "sample",
+    "ok": false,
+    "error": {
+     "code": "mcp_server_gone",
+     "message": "This server is no longer on this host."
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agentSession.createSupport claude",
+   "asked": {
+    "method": "agentSession.createSupport",
+    "params": {
+     "worktree": "path:/home/xiaoli/work/pay",
+     "agent": "claude"
+    }
+   },
+   "ms": 1,
+   "said": {
+    "id": "sample",
+    "ok": true,
+    "result": {
+     "supported": true,
+     "seedOptions": {
+      "permissionMode": "own"
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agentSession.createSupport gemini",
+   "asked": {
+    "method": "agentSession.createSupport",
+    "params": {
+     "worktree": "path:/home/xiaoli/work/pay",
+     "agent": "gemini"
+    }
+   },
+   "ms": 20,
+   "said": {
+    "id": "sample",
+    "ok": true,
+    "result": {
+     "supported": false,
+     "reason": "agent"
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agentSession.history",
+   "asked": {
+    "method": "agentSession.history",
+    "params": {
+     "sessionId": "4b0d6484-fbcb-4b06-89a2-509dcba3a754",
+     "direction": "tail",
+     "limit": 1
+    }
+   },
+   "ms": 2,
+   "said": {
+    "id": "sample",
+    "ok": false,
+    "error": {
+     "code": "agent_session_identity_required",
+     "message": "agent_session_identity_required",
+     "data": {
+      "refusal": {
+       "code": "agent_session_identity_required",
+       "details": {
+        "reason": "recordMissing"
+       }
+      }
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agentSession.reveal",
+   "asked": {
+    "method": "agentSession.reveal",
+    "params": {
+     "sessionId": "4b0d6484-fbcb-4b06-89a2-509dcba3a754"
+    }
+   },
+   "ms": 2,
+   "said": {
+    "id": "sample",
+    "ok": true,
+    "result": {
+     "ok": false,
+     "refusal": {
+      "code": "agent_session_identity_required",
+      "message": "This chat is no longer on this host.",
+      "details": {
+       "reason": "recordMissing"
+      }
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "session.tabs.activate",
+   "asked": {
+    "method": "session.tabs.activate",
+    "params": {
+     "worktree": "path:/home/xiaoli/work/pay",
+     "tabId": "agent-session:4b0d6484-fbcb-4b06-89a2-509dcba3a754"
+    }
+   },
+   "ms": 7,
+   "said": {
+    "id": "sample",
+    "ok": false,
+    "error": {
+     "code": "runtime_error",
+     "message": "tab_not_found"
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "nothing.here",
+   "asked": {
+    "method": "nothing.here"
+   },
+   "ms": 0,
+   "said": {
+    "id": "sample",
+    "ok": false,
+    "error": {
+     "code": "method_not_found",
+     "message": "Unknown method: nothing.here"
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "terminal list",
+   "asked": [
+    "terminal",
+    "list",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 195,
+   "said": {
+    "id": "a7daee20-ecc0-4259-9960-61c3eb160d10",
+    "ok": true,
+    "result": {
+     "terminals": [
+      {
+       "handle": "term_99d34cc2-d106-4037-ba82-f9f186815126",
+       "ptyId": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay@@76c397de",
+       "incarnationId": "046b62e9-a48d-4831-add1-8ad93a820e7d",
+       "orphaned": false,
+       "worktreeId": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay",
+       "worktreePath": "/home/xiaoli/work/pay",
+       "branch": "refs/heads/main",
+       "tabId": "c4543819-0352-49b2-b52b-13404f38b24b",
+       "leafId": "8f992308-0e23-4397-a614-43790b294d37",
+       "title": "pay",
+       "connected": true,
+       "writable": true,
+       "lastOutputAt": 1798137953020,
+       "preview": "他会看到：管理员看过、点了发布，大家才拿得到；退回的话会告诉你原因。\n它在电脑「li-thinkpad」的 Orca 里，“团队会话 → 待办”。告诉他去看一眼。\n他点了或者不要了，你下一次运行 team 时会看到。不用等着，也不要再放一份。\n接着可以（team 就是 ~/.orca-team-sessions/bin/team）：\nteam draft 1   现在怎样了\nxiaoli@li-thinkpad:~/work/pay$",
+       "executionHostId": "local",
+       "verdict": "live"
+      },
+      {
+       "handle": "term_359bc44c-e0ad-4708-bed7-7eed0460dbbb",
+       "ptyId": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay@@12640849",
+       "incarnationId": "a6fc3b25-4c00-460a-bad8-e274587658d6",
+       "orphaned": false,
+       "worktreeId": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay",
+       "worktreePath": "/home/xiaoli/work/pay",
+       "branch": "refs/heads/main",
+       "tabId": "6d5bdbf6-863a-4624-9746-d2fea10da403",
+       "leafId": "c7ecf464-900a-4e64-b447-3057d022df2b",
+       "title": "退款对账差两分钱甲",
+       "connected": true,
+       "writable": true,
+       "lastOutputAt": 1798137796341,
+       "preview": "⎿  Read 8 lines\n✶ Working… (6s · esc to interrupt)\n● 关于「看看退款」：支付回调里先写库、后回应，写库慢的时候对方等不到回应就会重发。\n建议先处理这一处，改动不大。要我改的话说一声。\n────────────────────────────────────────────────────────────────────────────────────────\n❯",
+       "executionHostId": "local",
+       "agentIdentity": "claude",
+       "verdict": "live"
+      },
+      {
+       "handle": "term_e6c2e837-9d39-4e00-807e-3f5ccd20b95b",
+       "ptyId": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay@@bc4fdb45",
+       "incarnationId": "14a1ccd9-6d05-4055-abd4-971372c0d6ed",
+       "orphaned": false,
+       "worktreeId": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay",
+       "worktreePath": "/home/xiaoli/work/pay",
+       "branch": "refs/heads/main",
+       "tabId": "e6f21308-f29a-4604-8446-fad5904bb562",
+       "leafId": "aa8710f4-0b5e-45e4-8714-4143831fb1a6",
+       "title": "离职打算先记着丁",
+       "connected": true,
+       "writable": true,
+       "lastOutputAt": 1798137840634,
+       "preview": "⎿  Read 8 lines\n✢ Working… (6s · esc to interrupt)\n● 关于「口令红狐四四零」：支付回调里先写库、后回应，写库慢的时候对方等不到回应就会重发。\n建议先处理这一处，改动不大。要我改的话说一声。\n────────────────────────────────────────────────────────────────────────────────────────\n❯",
+       "executionHostId": "local",
+       "agentIdentity": "claude",
+       "verdict": "live"
+      }
+     ],
+     "hostScope": {
+      "hostIds": [
+       "local"
+      ],
+      "omittedHostIds": []
+     },
+     "topologyRevisions": {
+      "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay": 5,
+      "92390510-d54e-4aa5-a8b9-fc8ae76ba5fa::/home/xiaoli/work/web": 1,
+      "fcb9e477-3beb-4336-9fe5-94b3380fd61f::/home/xiaoli/work/order": 1
+     },
+     "totalCount": 7,
+     "truncated": false
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "terminal create",
+   "asked": [
+    "terminal",
+    "create",
+    "--worktree",
+    "path:/home/xiaoli/work/pay",
+    "--command",
+    "cat",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 315,
+   "said": {
+    "id": "3f04c827-a3f8-4fa8-98ff-333d555d8263",
+    "ok": true,
+    "result": {
+     "terminal": {
+      "processId": 4982,
+      "executionHostId": "local",
+      "incarnationId": "91434d97-10d7-4dd7-86f0-02ef7e35602f",
+      "hostPlatform": "linux",
+      "handle": "term_363b6c70-4cff-4158-be07-c7697cdcef6a",
+      "tabId": "9071f753-86b0-4515-8e79-e92a90a3bb30",
+      "paneKey": "9071f753-86b0-4515-8e79-e92a90a3bb30:8b454df8-7ca6-4c4f-ba60-7b6bad5778ba",
+      "ptyId": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay@@3c66adb6",
+      "worktreeId": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay",
+      "title": null,
+      "surface": "visible"
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "terminal send --text",
+   "asked": [
+    "terminal",
+    "send",
+    "--terminal",
+    "term_363b6c70-4cff-4158-be07-c7697cdcef6a",
+    "--text",
+    "one 一",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 175,
+   "said": {
+    "id": "8527e46d-7765-4738-9a94-e13b4c403240",
+    "ok": true,
+    "result": {
+     "send": {
+      "handle": "term_363b6c70-4cff-4158-be07-c7697cdcef6a",
+      "accepted": true,
+      "bytesWritten": 7
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "terminal send, a paste",
+   "asked": [
+    "terminal",
+    "send",
+    "--terminal",
+    "term_363b6c70-4cff-4158-be07-c7697cdcef6a",
+    "--text",
+    "\u001b[200~two 二\u001b[201~",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 189,
+   "said": {
+    "id": "defe4a29-54ba-4f6c-b249-bb16d0bb3308",
+    "ok": true,
+    "result": {
+     "send": {
+      "handle": "term_363b6c70-4cff-4158-be07-c7697cdcef6a",
+      "accepted": true,
+      "bytesWritten": 19
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "terminal send --enter",
+   "asked": [
+    "terminal",
+    "send",
+    "--terminal",
+    "term_363b6c70-4cff-4158-be07-c7697cdcef6a",
+    "--enter",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 178,
+   "said": {
+    "id": "c2449f88-b26f-435e-a46f-e68bb83edc78",
+    "ok": true,
+    "result": {
+     "send": {
+      "handle": "term_363b6c70-4cff-4158-be07-c7697cdcef6a",
+      "accepted": true,
+      "bytesWritten": 1
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "terminal read of ours",
+   "asked": [
+    "terminal",
+    "read",
+    "--terminal",
+    "term_363b6c70-4cff-4158-be07-c7697cdcef6a",
+    "--screen",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 196,
+   "said": {
+    "id": "a81fc434-df13-4130-8318-f55cb8c55ca2",
+    "ok": true,
+    "result": {
+     "terminal": {
+      "handle": "term_363b6c70-4cff-4158-be07-c7697cdcef6a",
+      "status": "running",
+      "tail": [
+       "xiaoli@li-thinkpad:~/work/pay$ cat",
+       "one 一^[[200~two 二^[[201~",
+       "one 一two 二"
+      ],
+      "truncated": false,
+      "limited": false,
+      "oldestCursor": "0",
+      "nextCursor": "3",
+      "latestCursor": "3",
+      "returnedLineCount": 3,
+      "tailRows": [
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       }
+      ],
+      "source": "screen"
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "terminal close",
+   "asked": [
+    "terminal",
+    "close",
+    "--terminal",
+    "term_363b6c70-4cff-4158-be07-c7697cdcef6a",
+    "--tab",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 362,
+   "said": {
+    "id": "f1481f78-3458-4c14-a461-cfc9ef7d8f06",
+    "ok": true,
+    "result": {
+     "close": {
+      "handle": "term_363b6c70-4cff-4158-be07-c7697cdcef6a",
+      "tabId": "9071f753-86b0-4515-8e79-e92a90a3bb30",
+      "closeMode": "tab",
+      "ptyKilled": false
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "terminal read, closed",
+   "asked": [
+    "terminal",
+    "read",
+    "--terminal",
+    "term_363b6c70-4cff-4158-be07-c7697cdcef6a",
+    "--screen",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 186,
+   "said": {
+    "id": "703b29cd-ffbd-41e7-b86f-7ca0bde1380b",
+    "ok": true,
+    "result": {
+     "terminal": {
+      "handle": "term_363b6c70-4cff-4158-be07-c7697cdcef6a",
+      "status": "exited",
+      "tail": [],
+      "truncated": false,
+      "limited": false,
+      "oldestCursor": "0",
+      "nextCursor": "0",
+      "latestCursor": "0",
+      "returnedLineCount": 0,
+      "source": "screen-unavailable"
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "terminal send, closed",
+   "asked": [
+    "terminal",
+    "send",
+    "--terminal",
+    "term_363b6c70-4cff-4158-be07-c7697cdcef6a",
+    "--text",
+    "x",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 197,
+   "said": {
+    "id": "231fd8fe-ced3-490b-821e-ddbf9c42996a",
+    "ok": false,
+    "error": {
+     "code": "terminal_not_writable",
+     "message": "terminal_not_writable"
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agent launch chat",
+   "asked": [
+    "agent",
+    "launch",
+    "--agent",
+    "claude",
+    "--worktree",
+    "path:/home/xiaoli/work/pay",
+    "--surface",
+    "chat",
+    "--prompt",
+    "样本：看看这里",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 954,
+   "said": {
+    "id": "b39c2397-9bd5-47f0-ab2f-2c8bb46bbbc6",
+    "ok": true,
+    "result": {
+     "outcome": {
+      "kind": "structured",
+      "sessionId": "2b2020c1-f860-471e-a822-ae923950410c",
+      "handle": "structured-agent-session-2b2020c1-f860-471e-a822-ae923950410c",
+      "tabId": "structured-agent-session-2b2020c1-f860-471e-a822-ae923950410c"
+     },
+     "worktreeId": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay",
+     "receipt": {
+      "mode": "structured",
+      "preferred": "structured",
+      "reason": "requested",
+      "detail": "Started a structured chat session, as requested."
+     },
+     "prompt": {
+      "delivery": "submit",
+      "outcome": "journaled",
+      "messageId": "1798138618068-7599ccafa8aa463985e871c7ba2a3003"
+     },
+     "operationId": "1798138617919-16334a16f5534340b31cb35bdb13640d"
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agent show, a chat",
+   "asked": [
+    "agent",
+    "show",
+    "orca_session_id:2b2020c1-f860-471e-a822-ae923950410c",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 213,
+   "said": {
+    "id": "5e155ebe-30bb-42e9-be1c-6b88bb2b8ac2",
+    "ok": true,
+    "result": {
+     "orcaSessionId": "2b2020c1-f860-471e-a822-ae923950410c",
+     "kind": "chat",
+     "places": [
+      {
+       "orcaSessionId": "2b2020c1-f860-471e-a822-ae923950410c",
+       "kind": "chat",
+       "agent": "claude",
+       "state": "done",
+       "worktreeId": "edf2a4e6-39c4-40f8-8b92-678c2ee5098d::/home/xiaoli/work/pay",
+       "workspace": "main",
+       "repo": "pay",
+       "hostId": "local",
+       "paneKey": "structured-agent-session-2b2020c1-f860-471e-a822-ae923950410c:e19cd3c2-a7cb-4673-a10f-dc89507c433c",
+       "title": "样本：看看这里",
+       "lastAssistantMessage": "（替身）做完了：样本：看看这里",
+       "updatedAt": 1798138619949
+      }
+     ]
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agentSession.history, a chat",
+   "asked": {
+    "method": "agentSession.history",
+    "params": {
+     "sessionId": "2b2020c1-f860-471e-a822-ae923950410c",
+     "direction": "tail",
+     "limit": 5
+    }
+   },
+   "ms": 17,
+   "said": {
+    "id": "sample",
+    "ok": true,
+    "result": {
+     "ok": true,
+     "page": {
+      "sessionId": "2b2020c1-f860-471e-a822-ae923950410c",
+      "epoch": "27cc5195-835f-4490-8651-aa309c96e747",
+      "direction": "tail",
+      "items": [
+       {
+        "itemId": "orca:1798138618068-7599ccafa8aa463985e871c7ba2a3003",
+        "revision": 0,
+        "sequence": 2,
+        "observedAt": 1798138619100,
+        "body": {
+         "kind": "message",
+         "role": "user",
+         "blocks": [
+          {
+           "type": "text",
+           "text": "样本：看看这里"
+          }
+         ]
+        },
+        "turnScope": {
+         "kind": "thread"
+        }
+       },
+       {
+        "itemId": "legacy:claude:d0f775d9-b904-4db4-b6a2-aa64bdae7ed3:turn-lifecycle%3A9afab192-9171-42a9-ad76-fd06012e7df7",
+        "revision": 3,
+        "body": {
+         "kind": "turn",
+         "contextUsage": {
+          "used": {
+           "kind": "estimate",
+           "usage": {
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 0,
+            "cacheReadInputTokens": 0,
+            "outputTokens": 1
+           },
+           "capturedAt": 1798138619941
+          }
+         },
+         "turnId": "9afab192-9171-42a9-ad76-fd06012e7df7",
+         "state": "completed",
+         "outcome": "success",
+         "userItemId": "claude:d0f775d9-b904-4db4-b6a2-aa64bdae7ed3:9afab192-9171-42a9-ad76-fd06012e7df7",
+         "startedAt": 1798138619239,
+         "requestedAt": 1798138619100,
+         "completedAt": 1798138619944,
+         "durationMs": 700
+        },
+        "sequence": 3,
+        "observedAt": 1798138619239,
+        "turnScope": {
+         "kind": "thread"
+        }
+       },
+       {
+        "itemId": "claude:d0f775d9-b904-4db4-b6a2-aa64bdae7ed3:8701dec7-d7f0-4f71-9a1e-30e15b5b419b",
+        "revision": 1,
+        "body": {
+         "kind": "message",
+         "role": "assistant",
+         "blocks": [
+          {
+           "type": "text",
+           "text": "（替身）做完了：样本：看看这里"
+          }
+         ]
+        },
+        "sequence": 5,
+        "observedAt": 1798138619943,
+        "turnScope": {
+         "kind": "turn",
+         "turnItemId": "legacy:claude:d0f775d9-b904-4db4-b6a2-aa64bdae7ed3:turn-lifecycle%3A9afab192-9171-42a9-ad76-fd06012e7df7"
+        }
+       }
+      ],
+      "removedItemIds": [],
+      "submissions": [
+       {
+        "clientMessageId": "1798138618068-7599ccafa8aa463985e871c7ba2a3003",
+        "fence": 2,
+        "payloadFingerprint": "51522cb1c7744a3c293ace2f9ba6945319aab305d5baa50a303b611adc5f13ef",
+        "dispatchState": "accepted",
+        "providerItemId": "claude:d0f775d9-b904-4db4-b6a2-aa64bdae7ed3:9afab192-9171-42a9-ad76-fd06012e7df7",
+        "reason": null,
+        "submittedAt": 1798138618444,
+        "resolvedAt": 1798138619266,
+        "submittedSequence": 1,
+        "handoverRecorded": true,
+        "acceptedSequence": 1,
+        "origin": "client",
+        "source": {
+         "kind": "user"
+        },
+        "options": {
+         "fastMode": "false"
+        },
+        "handedOverAt": 1798138619100
+       }
+      ],
+      "window": {
+       "oldest": {
+        "epoch": "27cc5195-835f-4490-8651-aa309c96e747",
+        "sequence": 2
+       },
+       "newest": {
+        "epoch": "27cc5195-835f-4490-8651-aa309c96e747",
+        "sequence": 5
+       },
+       "nextCursor": {
+        "epoch": "27cc5195-835f-4490-8651-aa309c96e747",
+        "sequence": 2
+       }
+      },
+      "liveCursor": {
+       "epoch": "27cc5195-835f-4490-8651-aa309c96e747",
+       "sequence": 7
+      },
+      "hasOlder": false,
+      "hasNewer": false,
+      "latestTurn": {
+       "itemId": "legacy:claude:d0f775d9-b904-4db4-b6a2-aa64bdae7ed3:turn-lifecycle%3A9afab192-9171-42a9-ad76-fd06012e7df7",
+       "observedAt": 1798138619239,
+       "turn": {
+        "contextUsage": {
+         "used": {
+          "kind": "estimate",
+          "usage": {
+           "inputTokens": 1,
+           "cacheCreationInputTokens": 0,
+           "cacheReadInputTokens": 0,
+           "outputTokens": 1
+          },
+          "capturedAt": 1798138619941
+         }
+        },
+        "turnId": "9afab192-9171-42a9-ad76-fd06012e7df7",
+        "state": "completed",
+        "outcome": "success",
+        "userItemId": "claude:d0f775d9-b904-4db4-b6a2-aa64bdae7ed3:9afab192-9171-42a9-ad76-fd06012e7df7",
+        "startedAt": 1798138619239,
+        "requestedAt": 1798138619100,
+        "completedAt": 1798138619944,
+        "durationMs": 700
+       }
+      },
+      "actionablePromptIds": [],
+      "working": false,
+      "fence": 2,
+      "hostNow": 1798138624943,
+      "queuedMessages": [],
+      "queuePause": null,
+      "nextQueuedMessageId": null,
+      "backgroundTasks": null
+     },
+     "providerSession": {
+      "key": "session_id",
+      "id": "d0f775d9-b904-4db4-b6a2-aa64bdae7ed3"
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agent show, the agent’s own id of a chat",
+   "asked": [
+    "agent",
+    "show",
+    "d0f775d9-b904-4db4-b6a2-aa64bdae7ed3",
+    "--json"
+   ],
+   "code": 1,
+   "ms": 244,
+   "said": {
+    "id": "7779ee14-926e-46b9-a151-ff74a855d3f5",
+    "ok": false,
+    "error": {
+     "code": "agent_provider_id",
+     "message": "d0f775d9-b904-4db4-b6a2-aa64bdae7ed3 is the agent's own conversation id, not its Orca session ID. Address it as orca_session_id:2b2020c1-f860-471e-a822-ae923950410c.",
+     "data": {
+      "effectsApplied": false
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agent send, a chat",
+   "asked": [
+    "agent",
+    "send",
+    "orca_session_id:2b2020c1-f860-471e-a822-ae923950410c",
+    "--text",
+    "样本：再看一眼",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 240,
+   "said": {
+    "id": "5286ef92-775b-4c90-a300-a1a21b5e679d",
+    "ok": true,
+    "result": {
+     "status": "accepted",
+     "receipt": {
+      "v": 1,
+      "kind": "chat",
+      "orcaSessionId": "2b2020c1-f860-471e-a822-ae923950410c",
+      "requestId": "8c5f3598-9456-4bc6-9ad1-0fe09d57de5b",
+      "delivery": "admitted_submitted",
+      "chat": {
+       "sessionId": "2b2020c1-f860-471e-a822-ae923950410c",
+       "operationId": "1798138625388-287a3ab1ba07c8a5625281dbb3b40e65",
+       "fingerprint": "8a7d3419cd8ecab3702cee6897da4f5ab96e9f6104be1d86dbb1808857e98bbe",
+       "epoch": "27cc5195-835f-4490-8651-aa309c96e747",
+       "fence": 2,
+       "commandFingerprint": "71cfee38f2d0bdc0c032b2f4ca825a6dee272544e0dfa0da29e859d723832dd2"
+      }
+     },
+     "mutation": {
+      "requestId": "8c5f3598-9456-4bc6-9ad1-0fe09d57de5b",
+      "replayed": false
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agent wait, that request",
+   "asked": [
+    "agent",
+    "wait",
+    "8c5f3598-9456-4bc6-9ad1-0fe09d57de5b",
+    "--timeout",
+    "20",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 935,
+   "said": {
+    "id": "4f42bb31-6d2d-484c-b486-c87940b9f14a",
+    "ok": true,
+    "result": {
+     "requestId": "8c5f3598-9456-4bc6-9ad1-0fe09d57de5b",
+     "orcaSessionId": "2b2020c1-f860-471e-a822-ae923950410c",
+     "status": "done",
+     "turn": "own",
+     "outcome": "success"
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agent read, a chat",
+   "asked": [
+    "agent",
+    "read",
+    "orca_session_id:2b2020c1-f860-471e-a822-ae923950410c",
+    "--limit",
+    "10",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 295,
+   "said": {
+    "id": "26d85173-c646-429b-9a31-d37750c7cdd2",
+    "ok": true,
+    "result": {
+     "orcaSessionId": "2b2020c1-f860-471e-a822-ae923950410c",
+     "kind": "chat",
+     "agent": "claude",
+     "source": "chat",
+     "entries": [
+      {
+       "kind": "message",
+       "role": "user",
+       "text": "样本：看看这里"
+      },
+      {
+       "kind": "message",
+       "role": "assistant",
+       "text": "（替身）做完了：样本：看看这里"
+      },
+      {
+       "kind": "message",
+       "role": "user",
+       "text": "样本：再看一眼"
+      }
+     ],
+     "limited": false,
+     "state": "done"
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agent send to one that is at work",
+   "asked": [
+    "agent",
+    "send",
+    "orca_session_id:2b2020c1-f860-471e-a822-ae923950410c",
+    "--text",
+    "样本：慢慢来",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 298,
+   "said": {
+    "id": "2b2877e0-c58a-4ef0-85ee-c50297fbf24d",
+    "ok": true,
+    "result": {
+     "status": "accepted",
+     "receipt": {
+      "v": 1,
+      "kind": "chat",
+      "orcaSessionId": "2b2020c1-f860-471e-a822-ae923950410c",
+      "requestId": "be1acf09-6bfb-4f2f-abf6-88a41e2d6fdf",
+      "delivery": "admitted_submitted",
+      "chat": {
+       "sessionId": "2b2020c1-f860-471e-a822-ae923950410c",
+       "operationId": "1798138626916-f6fc3eac0c9de6e08284209ea8249a94",
+       "fingerprint": "7093a87d582f503e5ffed67be6131bf1a3cf62afab936451f7dc059621d69889",
+       "epoch": "27cc5195-835f-4490-8651-aa309c96e747",
+       "fence": 2,
+       "commandFingerprint": "e85be0b37dc3c722479bdaed07ac3119364402aec443dac6be4aa718e1a98bda"
+      }
+     },
+     "mutation": {
+      "requestId": "be1acf09-6bfb-4f2f-abf6-88a41e2d6fdf",
+      "replayed": false
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "agent send, waits behind it",
+   "asked": [
+    "agent",
+    "send",
+    "orca_session_id:2b2020c1-f860-471e-a822-ae923950410c",
+    "--text",
+    "样本：然后这个",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 338,
+   "said": {
+    "id": "c0733f55-1f5d-4f44-97a1-29350a4d81af",
+    "ok": true,
+    "result": {
+     "status": "accepted",
+     "receipt": {
+      "v": 1,
+      "kind": "chat",
+      "orcaSessionId": "2b2020c1-f860-471e-a822-ae923950410c",
+      "requestId": "4f955b32-e03e-4053-ac63-9ac11b064f42",
+      "delivery": "admitted_queued",
+      "chat": {
+       "sessionId": "2b2020c1-f860-471e-a822-ae923950410c",
+       "operationId": "1798138627249-726d9b5a1986c202e4ad254f0b45d873",
+       "fingerprint": "0fc05024b72d0b8162ecc39b52bf1e9517873376c73b12fd84517943ef69b388",
+       "epoch": "27cc5195-835f-4490-8651-aa309c96e747",
+       "fence": 2,
+       "commandFingerprint": "ed7408e3e88b5469e58663291f6e60f9f7bbc44347c204b84696b2058bd7a27a"
+      }
+     },
+     "mutation": {
+      "requestId": "4f955b32-e03e-4053-ac63-9ac11b064f42",
+      "replayed": false
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "on Windows: environment list, none",
+   "asked": [
+    "environment",
+    "list"
+   ],
+   "code": 0,
+   "said": {
+    "id": "local",
+    "ok": true,
+    "result": {
+     "environments": []
+    },
+    "_meta": {
+     "runtimeId": "local"
+    }
+   }
+  },
+  {
+   "name": "on Windows: environment list, one",
+   "asked": [
+    "environment",
+    "list"
+   ],
+   "code": 0,
+   "said": {
+    "id": "local",
+    "ok": true,
+    "result": {
+     "environments": [
+      {
+       "id": "102dcb2b-d067-41b0-8d17-988b5c2ff8b2",
+       "name": "团队会话",
+       "createdAt": 1798136630896,
+       "updatedAt": 1798136648910,
+       "pairingRevision": 1798136630935,
+       "hostPlatform": "linux",
+       "lastUsedAt": 1798136648910,
+       "runtimeId": "a6824ff1-29de-47eb-b666-b2c746733594",
+       "endpoints": [
+        {
+         "id": "ws-102dcb2b-d067-41b0-8d17-988b5c2ff8b2",
+         "kind": "websocket",
+         "label": "WebSocket",
+         "endpoint": "ws://127.0.0.1:64085"
+        }
+       ],
+       "preferredEndpointId": "ws-102dcb2b-d067-41b0-8d17-988b5c2ff8b2"
+      }
+     ]
+    },
+    "_meta": {
+     "runtimeId": "local"
+    }
+   }
+  },
+  {
+   "name": "on Windows: environment add, nobody answers",
+   "asked": [
+    "environment",
+    "add",
+    "--name",
+    "没有人的",
+    "--pairing-code",
+    "orca://pair?code=eyJ2IjoyLCJzY29wZSI6InJ1bnRpbWUiLCJlbmRwb2ludCI6IndzOi8vMTI3LjAuMC4xOjkiLCJkZXZpY2VUb2tlbiI6ImFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWIiLCJwdWJsaWNLZXlCNjQiOiJCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjPSJ9"
+   ],
+   "code": 0,
+   "said": {
+    "id": "local",
+    "ok": true,
+    "result": {
+     "environment": {
+      "id": "880d6751-e858-432c-b8b4-dd09b4f5551b",
+      "name": "没有人的",
+      "createdAt": 1798136650449,
+      "updatedAt": 1798136650449,
+      "pairingRevision": 1798136650449,
+      "lastUsedAt": null,
+      "runtimeId": null,
+      "endpoints": [
+       {
+        "id": "ws-880d6751-e858-432c-b8b4-dd09b4f5551b",
+        "kind": "websocket",
+        "label": "WebSocket",
+        "endpoint": "ws://127.0.0.1:9"
+       }
+      ],
+      "preferredEndpointId": "ws-880d6751-e858-432c-b8b4-dd09b4f5551b"
+     }
+    },
+    "_meta": {
+     "runtimeId": "local"
+    }
+   }
+  },
+  {
+   "name": "on Windows: environment rm",
+   "asked": [
+    "environment",
+    "rm",
+    "--environment",
+    "880d6751-e858-432c-b8b4-dd09b4f5551b"
+   ],
+   "code": 0,
+   "said": {
+    "id": "local",
+    "ok": true,
+    "result": {
+     "removed": {
+      "id": "880d6751-e858-432c-b8b4-dd09b4f5551b",
+      "name": "没有人的",
+      "createdAt": 1798136650449,
+      "updatedAt": 1798136650449,
+      "pairingRevision": 1798136650449,
+      "lastUsedAt": null,
+      "runtimeId": null,
+      "endpoints": [
+       {
+        "id": "ws-880d6751-e858-432c-b8b4-dd09b4f5551b",
+        "kind": "websocket",
+        "label": "WebSocket",
+        "endpoint": "ws://127.0.0.1:9"
+       }
+      ],
+      "preferredEndpointId": "ws-880d6751-e858-432c-b8b4-dd09b4f5551b"
+     }
+    },
+    "_meta": {
+     "runtimeId": "local"
+    }
+   }
+  },
+  {
+   "name": "terminal read, nothing in the box",
+   "asked": [
+    "terminal",
+    "read",
+    "--terminal",
+    "term_47868d33-949a-4946-9107-1174e9da9f80",
+    "--screen"
+   ],
+   "code": 0,
+   "ms": 237,
+   "said": {
+    "id": "9ab0224d-3364-4d02-b77b-805653b69d10",
+    "ok": true,
+    "result": {
+     "terminal": {
+      "handle": "term_47868d33-949a-4946-9107-1174e9da9f80",
+      "status": "running",
+      "tail": [
+       "xiaoli@li-thinkpad:~/work/pay$ claude --plugin-dir '/home/xiaoli/.config/orca/claude-agen",
+       "t-view/662afb4e85d7c614509d/orca-agent-view'",
+       "╭─── Claude Code v2.1.355 ─────────────────────────────────────────────╮",
+       "│                                                                          │",
+       "│ ✻ Welcome back!                                                          │",
+       "│                                                                          │",
+       "│ Opus 5.6 · ~/work/pay                                                    │",
+       "╰──────────────────────────────────────────────────────────────────────────╯",
+       "────────────────────────────────────────────────────────────────────────────────────────",
+       "❯ Try \"这个项目是做什么的\"",
+       "────────────────────────────────────────────────────────────────────────────────────────",
+       "  ? for shortcuts"
+      ],
+      "truncated": false,
+      "limited": false,
+      "oldestCursor": "0",
+      "nextCursor": "13",
+      "latestCursor": "13",
+      "returnedLineCount": 12,
+      "tailRows": [
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": true,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       }
+      ],
+      "source": "screen"
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "terminal read, words that were not sent",
+   "asked": [
+    "terminal",
+    "read",
+    "--terminal",
+    "term_47868d33-949a-4946-9107-1174e9da9f80",
+    "--screen"
+   ],
+   "code": 0,
+   "ms": 190,
+   "said": {
+    "id": "43c0dfc9-698f-4c84-a07e-511bdfe60d71",
+    "ok": true,
+    "result": {
+     "terminal": {
+      "handle": "term_47868d33-949a-4946-9107-1174e9da9f80",
+      "status": "running",
+      "tail": [
+       "xiaoli@li-thinkpad:~/work/pay$ claude --plugin-dir '/home/xiaoli/.config/orca/claude-agen",
+       "t-view/662afb4e85d7c614509d/orca-agent-view'",
+       "╭─── Claude Code v2.1.355 ─────────────────────────────────────────────╮",
+       "│                                                                          │",
+       "│ ✻ Welcome back!                                                          │",
+       "│                                                                          │",
+       "│ Opus 5.6 · ~/work/pay                                                    │",
+       "╰──────────────────────────────────────────────────────────────────────────╯",
+       "────────────────────────────────────────────────────────────────────────────────────────",
+       "❯",
+       "────────────────────────────────────────────────────────────────────────────────────────",
+       "  ? for shortcuts"
+      ],
+      "truncated": false,
+      "limited": false,
+      "oldestCursor": "0",
+      "nextCursor": "16",
+      "latestCursor": "16",
+      "returnedLineCount": 12,
+      "tailRows": [
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": true,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       }
+      ],
+      "source": "screen",
+      "draft": "还没发的字"
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "terminal read, a long paste that was not sent",
+   "asked": [
+    "terminal",
+    "read",
+    "--terminal",
+    "term_47868d33-949a-4946-9107-1174e9da9f80",
+    "--screen"
+   ],
+   "code": 0,
+   "ms": 228,
+   "said": {
+    "id": "a400b224-6cb0-411c-9ca2-1086386b1179",
+    "ok": true,
+    "result": {
+     "terminal": {
+      "handle": "term_47868d33-949a-4946-9107-1174e9da9f80",
+      "status": "running",
+      "tail": [
+       "xiaoli@li-thinkpad:~/work/pay$ claude --plugin-dir '/home/xiaoli/.config/orca/claude-agen",
+       "t-view/662afb4e85d7c614509d/orca-agent-view'",
+       "╭─── Claude Code v2.1.355 ─────────────────────────────────────────────╮",
+       "│                                                                          │",
+       "│ ✻ Welcome back!                                                          │",
+       "│                                                                          │",
+       "│ Opus 5.6 · ~/work/pay                                                    │",
+       "╰──────────────────────────────────────────────────────────────────────────╯",
+       "────────────────────────────────────────────────────────────────────────────────────────",
+       "❯",
+       "────────────────────────────────────────────────────────────────────────────────────────",
+       "  ? for shortcuts"
+      ],
+      "truncated": false,
+      "limited": false,
+      "oldestCursor": "0",
+      "nextCursor": "54",
+      "latestCursor": "54",
+      "returnedLineCount": 12,
+      "tailRows": [
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": true,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       }
+      ],
+      "source": "screen",
+      "draft": "很长的一段话。很长的一段话。很长的一段话。很长的一段话。很长的一段话。很长的一段话。很\n长的一段话。很长的一段话。很长的一段话。很长的一段话。很长的一段话。很长的一段话。很长\n的一段话。很长的一段话。很长的一段话。很长的一段话。很长的一段话。很长的一段话。很长的\n一段话。很长的一段话。很长的一段话。很长的一段话。很长的一段话。很长的一段话。很长的一\n段话。很长的一段话。很长的一段话。很长的一段话。…"
+     }
+    },
+    "_meta": {
+     "runtimeId": "26541ef6-5b06-40b8-b31e-455cd421586a"
+    }
+   }
+  },
+  {
+   "name": "on Windows: agent wait, that request, nothing in 20 s",
+   "asked": [
+    "agent",
+    "wait",
+    "707580dd-13e2-4242-bc63-b2cfb50c55ab",
+    "--timeout",
+    "20",
+    "--json"
+   ],
+   "code": 2,
+   "ms": 20488,
+   "said": {
+    "id": "e698a179-5381-4303-98ab-e6ed50955f85",
+    "ok": true,
+    "result": {
+     "requestId": "707580dd-13e2-4242-bc63-b2cfb50c55ab",
+     "orcaSessionId": "fc227432-68e5-457c-8865-77145ae625d0",
+     "status": "timed_out",
+     "stage": "queued"
+    },
+    "_meta": {
+     "runtimeId": "7a6e3697-cdb4-43c6-a85a-521ef0ba0fcc"
+    }
+   }
+  },
+  {
+   "name": "on Windows: agent read, a chat, no answer yet",
+   "asked": [
+    "agent",
+    "read",
+    "orca_session_id:fc227432-68e5-457c-8865-77145ae625d0",
+    "--limit",
+    "10",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 711,
+   "said": {
+    "id": "6f19ca82-aa46-43e0-a906-c11215e5300d",
+    "ok": true,
+    "result": {
+     "orcaSessionId": "fc227432-68e5-457c-8865-77145ae625d0",
+     "kind": "chat",
+     "agent": "claude",
+     "source": "chat",
+     "entries": [
+      {
+       "kind": "message",
+       "role": "user",
+       "text": "样本：看看这里"
+      }
+     ],
+     "limited": false
+    },
+    "_meta": {
+     "runtimeId": "7a6e3697-cdb4-43c6-a85a-521ef0ba0fcc"
+    }
+   }
+  },
+  {
+   "name": "on Windows: agent models codex",
+   "asked": [
+    "agent",
+    "models",
+    "--agent",
+    "codex",
+    "--worktree",
+    "path:C:\\Users\\xiaoli\\orca\\projects\\Home",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 661,
+   "said": {
+    "id": "2da7597f-f26f-4c37-88a6-12719a014ed9",
+    "ok": true,
+    "result": {
+     "agent": "codex",
+     "origin": "probe",
+     "models": [
+      {
+       "id": "gpt-6-astra",
+       "label": "gpt-6-astra",
+       "isDefault": true,
+       "efforts": [
+        {
+         "value": "high",
+         "label": "High"
+        }
+       ],
+       "defaultEffort": "high",
+       "declaredDefaultEffort": "high"
+      }
+     ],
+     "fetchedAt": 1798143723279,
+     "listingNamesConfiguredModel": true,
+     "modelsDifferByWorkspace": true
+    },
+    "_meta": {
+     "runtimeId": "7a6e3697-cdb4-43c6-a85a-521ef0ba0fcc"
+    }
+   }
+  },
+  {
+   "name": "on Windows: terminal read of ours",
+   "asked": [
+    "terminal",
+    "read",
+    "--terminal",
+    "term_9d2a751e-5f2f-4d3a-a0f8-2dbd4ccf05e7",
+    "--screen",
+    "--json"
+   ],
+   "code": 0,
+   "ms": 344,
+   "said": {
+    "id": "a19fc59f-c1c0-4c35-b4e7-d5cd79829bad",
+    "ok": true,
+    "result": {
+     "terminal": {
+      "handle": "term_9d2a751e-5f2f-4d3a-a0f8-2dbd4ccf05e7",
+      "status": "running",
+      "tail": [
+       "PS C:\\Users\\xiaoli\\orca\\projects\\Home> cat",
+       "cmdlet Get-Content at command pipeline position 1",
+       "Supply values for the following parameters:",
+       "Path[0]: one 一two 二",
+       "Path[1]:"
+      ],
+      "truncated": false,
+      "limited": false,
+      "oldestCursor": "0",
+      "nextCursor": "5",
+      "latestCursor": "5",
+      "returnedLineCount": 5,
+      "tailRows": [
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 0
+       },
+       {
+        "wrapped": false,
+        "trailingSpaces": 1
+       }
+      ],
+      "source": "screen"
+     }
+    },
+    "_meta": {
+     "runtimeId": "7a6e3697-cdb4-43c6-a85a-521ef0ba0fcc"
+    }
+   }
+  }
+ ]
+}
