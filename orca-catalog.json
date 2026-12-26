@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.28",
+          "commit": "fc3c0958df855b4ff776ec4c095e3373c50f9ee1",
+          "contentHash": "59923e5d86c3190cf437bced5b77c7a62903334336530efd44d906d071fa19f3",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-25",
+          "changelog": "快了很多：AI 在干活时，“我的”会话列表不再反复开几十个 git 进程，列一次从 1 秒多降到 0.2 秒左右。"
+        },
+        {
           "version": "0.2.0-beta.27",
           "commit": "38dd7c342c850c82e48cf5951610a03ac3218b06",
           "contentHash": "ced30c51ed929a9271569ce8b2e98d013a277a3577b8987853bc8e912ca82398",
