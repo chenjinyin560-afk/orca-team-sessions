@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.36",
+          "commit": "8cfca4446a79698946b05140d6460f4195717aa9",
+          "contentHash": "f8601b6f70347d8fbfabb704b3ac6e2f8f5f0b020d45005d7aeaae9512c47950",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-28",
+          "changelog": "同事的会话里排着的话，在 Orca 自己的“已排队”里看得到了，别人写的前面带名字；自己排着的那句下面写着前面还有几条。"
+        },
+        {
           "version": "0.2.0-beta.35",
           "commit": "073521189230e9d73600469dc4573acd5bac9b25",
           "contentHash": "c3641945a50792dabf21b51d9b524d5ec282f2080e152625aed3b7be1c270870",
