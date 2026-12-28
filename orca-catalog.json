@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.35",
+          "commit": "073521189230e9d73600469dc4573acd5bac9b25",
+          "contentHash": "c3641945a50792dabf21b51d9b524d5ec282f2080e152625aed3b7be1c270870",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-28",
+          "changelog": "修好“每晚整理”里点开标准时写着“没画出来”的毛病：以前用过早期版本的电脑会碰到。"
+        },
+        {
           "version": "0.2.0-beta.34",
           "commit": "f1db4c6270fd7c5f0b0cefb893c63a5d1dd6d37c",
           "contentHash": "494f7a1d0f6a949a67c4d747e3fcc2fa61d05bcace672cfb258bad384bb81c30",
