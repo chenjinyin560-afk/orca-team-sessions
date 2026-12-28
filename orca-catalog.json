@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.37",
+          "commit": "88c1bdd8f17aafba48e5c5a978fe703e90730c1d",
+          "contentHash": "718b92057fbce74d95e5b2d196f3185ddfd31255d68ce058a168a6f3512a8400",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-28",
+          "changelog": "跟自己的 AI 说一声，它就能找到同事的会话、直接往里发话、读里面的回答；同事会话里排着的话，在 Orca 自己的“已排队”里看得到，别人写的前面带名字。"
+        },
+        {
           "version": "0.2.0-beta.36",
           "commit": "8cfca4446a79698946b05140d6460f4195717aa9",
           "contentHash": "f8601b6f70347d8fbfabb704b3ac6e2f8f5f0b020d45005d7aeaae9512c47950",
