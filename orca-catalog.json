@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.39",
+          "commit": "a3bbfd564488ab6467aec2f3e699b1d22303ca07",
+          "contentHash": "b815fbac4ac93e1c08b2cb006b8dd48c825c73584397bdb9951b434793ffb385",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-29",
+          "changelog": "会话所在的项目从 Orca 里移除过，点它照样打开了：带着全部对话换一个新聊天，同事往里说话也直接送到。共享着的会话，它的文件换了文件夹以后接着同步，不再停在换之前。"
+        },
+        {
           "version": "0.2.0-beta.38",
           "commit": "77e2fdd430a880654935bda02d8a4e04695ff3da",
           "contentHash": "ec0cb4cea935d3103c6c5dde72eb05c751eefbdf49f6766b14126d5d68a08519",
