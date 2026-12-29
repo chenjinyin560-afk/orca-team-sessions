@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.38",
+          "commit": "77e2fdd430a880654935bda02d8a4e04695ff3da",
+          "contentHash": "ec0cb4cea935d3103c6c5dde72eb05c751eefbdf49f6766b14126d5d68a08519",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-29",
+          "changelog": "机器人在飞书里不再出现点开没内容的“做了几步”；选了“简洁文本”的群，答得慢时只有一行灰字，没有标题栏。话没送进会话时，写明真正的原因。"
+        },
+        {
           "version": "0.2.0-beta.37",
           "commit": "88c1bdd8f17aafba48e5c5a978fe703e90730c1d",
           "contentHash": "718b92057fbce74d95e5b2d196f3185ddfd31255d68ce058a168a6f3512a8400",
