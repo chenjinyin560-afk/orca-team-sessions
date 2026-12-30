@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.43",
+          "commit": "3bb0ba3d44d5c2c7b8632b31f5818ba4138aad10",
+          "contentHash": "a1ec567e56e6be01c55189228a75e889251126ca011c16933b1cd0272ab14ca9",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-29",
+          "changelog": "“团队”列表里可以自己分组：把会话拖进分组，拖到最上面的虚线框就新建一个；分组能改名、上移下移、删除，删掉分组会话都还在。会话可以写备注，列表里就显示你写的。分组和备注只有你自己看得到。"
+        },
+        {
           "version": "0.2.0-beta.42",
           "commit": "99511eba2b3996507278b4c0fac0d4c9b838026f",
           "contentHash": "044140b095f12afb3f029e8cd0e872d899b87593af8421f7867a87efea34f20c",
