@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.47",
+          "commit": "bb2d5623394097047722d536350b27a05faf4407",
+          "contentHash": "81ac7ec2dac1041032c95829b07226be6616492dbd9f78982a4b7c8a2a1f869b",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-30",
+          "changelog": "看同事的会话时，AI 正在写的话边写边出来、每一轮用了多久：上一版在真的会话里没有生效，这版修好了。"
+        },
+        {
           "version": "0.2.0-beta.46",
           "commit": "d8c5c5a2e6d3abee7f195979e4040d1351447f91",
           "contentHash": "0d4bc15e6de00663b6e92e560ee90abd1498a193e8b3da82a907c99ab1ac1aa1",
