@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.45",
+          "commit": "239dd1b878427831b1abe63fbd10a4fa37a3f1de",
+          "contentHash": "84c8ca11d16e1c45a24b3cacf79297f78b6dab3458a112c550376eec7a006fdc",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-30",
+          "changelog": "同事会话里的文件更多能打开了：AI 写了整条路径的（Windows 上 D:/… 这种也算），只要在项目里就点得开；网页文件能用 Orca 的浏览器看；AI 存在自己会话文件夹里的图片也看得到。"
+        },
+        {
           "version": "0.2.0-beta.44",
           "commit": "1d20aa19de06f1420e889308f2fb858078de12e9",
           "contentHash": "ba1688649d8086cdfd7dc46763cf1251a333511944e3b0987955dd8b16ff1030",
