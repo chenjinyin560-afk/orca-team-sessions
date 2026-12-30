@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.50",
+          "commit": "b507dd324ea1457878cd90ae67cdd1eb508b99c5",
+          "contentHash": "31c2263195801df25eb451d686c74ab7a454e39dc19232ae0216f0e77485bda6",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-30",
+          "changelog": "列表里，正开在命令行里的会话，标题后面有一个 >_ 小标；没有的，是开在聊天里或者没打开。"
+        },
+        {
           "version": "0.2.0-beta.49",
           "commit": "e6ed512bc2ed3e027720d3ca2b06dae7531d0110",
           "contentHash": "45d02448436b0c33c02c2e01c43188d0cc362ccb3a5c439f97e4d034a81a3939",
