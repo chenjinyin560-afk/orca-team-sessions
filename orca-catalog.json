@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.42",
+          "commit": "99511eba2b3996507278b4c0fac0d4c9b838026f",
+          "contentHash": "044140b095f12afb3f029e8cd0e872d899b87593af8421f7867a87efea34f20c",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-29",
+          "changelog": "AI 在对话里放的图样，同事也看得到、点得开了，不再写“可视化不可用”。主人和看的人都要更新到这一版。"
+        },
+        {
           "version": "0.2.0-beta.41",
           "commit": "9a7eb58b0bd1680ac99d70b6926e491a0c21ee19",
           "contentHash": "cab1cc4a07153d1eb9851f83f3acdb724ea18618c9e0af53ab36199c76b36fd3",
