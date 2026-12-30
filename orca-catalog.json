@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.44",
+          "commit": "1d20aa19de06f1420e889308f2fb858078de12e9",
+          "contentHash": "ba1688649d8086cdfd7dc46763cf1251a333511944e3b0987955dd8b16ff1030",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-30",
+          "changelog": "在 Orca 左边看同事的会话，更像看自己的：AI 正在写的话边写边出来，不用等整句写完；每一轮用了多久按主人那边的时间，不再写“工作了 0 秒”；AI 给聊天做的图片直接看得到，文件的链接点得开。"
+        },
+        {
           "version": "0.2.0-beta.43",
           "commit": "3bb0ba3d44d5c2c7b8632b31f5818ba4138aad10",
           "contentHash": "a1ec567e56e6be01c55189228a75e889251126ca011c16933b1cd0272ab14ca9",
