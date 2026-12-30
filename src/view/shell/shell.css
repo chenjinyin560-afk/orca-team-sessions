@@ -1,0 +1,48 @@
+/* The tabs on top, the switch under them, and 待办. Each page has its own styles in its folder. */
+/* All of them stand beside the two buttons in the narrowest panel that Orca has. They are there whatever is open under them. */
+.framed > .top { flex: none; padding: 2px 8px 0; border-bottom: 1px solid var(--p-bd); gap: 2px; }
+.top .tabs { gap: 0; overflow-x: auto; scrollbar-width: none; }
+.top .tabs button { position: relative; flex: none; padding: 7px 9px; white-space: nowrap; }
+.top .tabs button:focus-visible { outline-offset: -2px; } /* what can be scrolled cuts off what is outside of it */
+/* Each of these begins where what is above it has no room for a count of two digits at 待办. */
+@container (max-width: 323px) {
+  .framed > .top { padding: 2px 4px 0; gap: 0; }
+  .top .tabs button { padding: 7px 5px; }
+}
+@container (max-width: 271px) {
+  .top .tabs button { padding: 7px 3px; }
+  .top .tabs .n { margin-left: 2px; padding: 0 3px; }
+  .top > .icon { width: 24px; }
+}
+/* the switch of a page: over both sides, or over its list; there is none while something deeper has its place */
+.across { flex: none; padding: 6px 8px 6px 12px; border-bottom: 1px solid transparent; }
+/* the switch and its buttons stay in one line in a narrow panel as well */
+@container (max-width: 340px) {
+  .across .switch { gap: 2px; }
+  .across .seg button { padding: 2px 7px; }
+  .across .switch > .btn { padding-inline: 8px; }
+}
+.app.detail .across { border-bottom-color: var(--p-bd); }
+.across:not(:has(button)) { display: none; }
+.head > .switch { min-height: 26px; }
+.switch { flex-wrap: wrap; } /* its buttons go under it before a part of it goes out of sight */
+.tabs .n { margin-left: 4px; font-weight: 500; font-size: 11px; line-height: 16px; color: var(--p-mfg); background: var(--p-muted); border-radius: 999px; padding: 0 5px; font-variant-numeric: tabular-nums; }
+.tabs .unseen { position: absolute; top: 5px; right: 1px; width: 6px; height: 6px; }
+.unseen.in { display: inline-block; margin-left: 5px; vertical-align: 2px; width: 6px; height: 6px; }
+
+.seg { display: inline-flex; flex: none; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 2px; border-radius: 7px; background: var(--p-muted); }
+.seg button { flex: none; border: 0; background: transparent; border-radius: 5px; padding: 2px 11px; color: var(--p-mfg); white-space: nowrap; line-height: 20px; }
+.seg button:hover { color: var(--p-fg); }
+.seg button.on { background: var(--p-card); color: var(--p-fg); font-weight: 500; box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.seg .n { margin-left: 4px; font-size: 11px; font-weight: 400; color: var(--p-mfg); font-variant-numeric: tabular-nums; }
+.seg.sm button { padding: 0 9px; font-size: 12px; }
+
+.todo-sign { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; background: var(--p-muted); color: var(--p-mfg); }
+.item.need { padding-top: 10px; padding-bottom: 10px; }
+.item.first { border-top-color: transparent; }
+.item.tight { align-items: center; padding-top: 6px; padding-bottom: 6px; }
+.mid { align-self: center; }
+.noshrink { flex: none; }
+.fg { color: var(--p-fg); }
+.runs2 { margin-top: 3px; padding: 3px 7px; border-radius: 6px; background: var(--p-muted); font-size: 11.5px; line-height: 1.5; }
+.tool.big.dangerfg .ic { color: var(--p-danger); }
