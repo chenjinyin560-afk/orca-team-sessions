@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.48",
+          "commit": "0e0eeac438ed4d7df11dba7e56854ca66f5d8beb",
+          "contentHash": "0700bc770a16dcd6be7217bbcb16350e7b3b4cf7d0d9c6d689ca68e3da6bd58b",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-30",
+          "changelog": "“团队”列表里的分组，现在全团队看到的是同一套：谁都可以新建、把会话拖进拖出、排顺序；改名和删除只有建它的人和管理员可以。备注还是只有自己看得到。"
+        },
+        {
           "version": "0.2.0-beta.47",
           "commit": "bb2d5623394097047722d536350b27a05faf4407",
           "contentHash": "81ac7ec2dac1041032c95829b07226be6616492dbd9f78982a4b7c8a2a1f869b",
