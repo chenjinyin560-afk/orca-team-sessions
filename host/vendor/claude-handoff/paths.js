@@ -1,0 +1,215 @@
+/**
+ * Placeholder path rewriting for exported/imported session records.
+ *
+ * This module's single job is translating absolute paths into portable
+ * `{{PROJECT_ROOT}}` / `{{HOME}}` placeholders and back. It knows nothing
+ * about where Claude Code stores session files on disk — that's
+ * `src/core/store.ts`.
+ */
+export const PROJECT_ROOT_PLACEHOLDER = '{{PROJECT_ROOT}}';
+export const HOME_PLACEHOLDER = '{{HOME}}';
+/**
+ * Absolute path of the project's Claude store directory
+ * (`~/.claude/projects/<key>/`). Session JSONL records sometimes carry
+ * absolute paths that point inside this directory — memory file edits,
+ * `system.memory_saved` records, subagent meta sidecars referencing
+ * `worktreePath`. The store key is derived from the machine's
+ * canonicalized project root (or git root, for auto-memory), so it
+ * differs between Alice and Neo. Without this placeholder, rewriting
+ * just `{{HOME}}` would leave Alice's key baked in — references
+ * would land on a non-existent path after import.
+ */
+export const CLAUDE_STORE_PLACEHOLDER = '{{CLAUDE_STORE}}';
+/**
+ * The store directory's name on its own (`-home-alice-app`). Claude Code
+ * also uses it outside `~/.claude/projects/` — every session's scratchpad
+ * and task directories live under `/tmp/claude-<uid>/<key>/<sessionId>/`
+ * (2.1.32x), and those paths appear in the system prompt and in tool
+ * calls. The key is the project's absolute path with dashes, so leaving it
+ * would ship the sender's username and directory layout.
+ */
+export const CLAUDE_STORE_KEY_PLACEHOLDER = '{{CLAUDE_STORE_KEY}}';
+// --- Path rewriting ---
+/**
+ * Replace local absolute paths with portable placeholders (export direction).
+ *
+ * Replacement order matters — longest / most specific first:
+ *   1. The Claude store directory, if given. Typically a subpath of HOME,
+ *      so it must run before the HOME pass.
+ *   2. The store directory's name wherever else it appears as a path
+ *      component (scratchpad and task directories under /tmp).
+ *   3. The project root, which itself often sits inside HOME.
+ *   4. HOME.
+ *
+ * Only replaces at path-component boundaries to avoid substring disasters
+ * (e.g., a project named "auth" must not rewrite the word "auth" in code).
+ */
+export function localToPortable(text, localRoot, localHome, localStoreDir) {
+    let result = text;
+    if (localStoreDir) {
+        result = replacePathPrefix(result, localStoreDir, CLAUDE_STORE_PLACEHOLDER);
+        const key = storeKey(localStoreDir);
+        if (isDistinctiveKey(key))
+            result = replaceToken(result, key, CLAUDE_STORE_KEY_PLACEHOLDER);
+    }
+    result = replacePathPrefix(result, localRoot, PROJECT_ROOT_PLACEHOLDER);
+    result = replacePathPrefix(result, localHome, HOME_PLACEHOLDER);
+    return result;
+}
+/**
+ * Replace portable placeholders with local absolute paths (import direction).
+ *
+ * Placeholders don't overlap, so ordering is cosmetic here — we still do
+ * `{{PROJECT_ROOT}}` → HOME → `{{CLAUDE_STORE}}` so the reverse reads
+ * symmetrically with the export pass.
+ */
+export function portableToLocal(text, localRoot, localHome, localStoreDir) {
+    let result = text;
+    result = replacePathPrefix(result, PROJECT_ROOT_PLACEHOLDER, localRoot);
+    result = replacePathPrefix(result, HOME_PLACEHOLDER, localHome);
+    if (localStoreDir) {
+        result = replacePathPrefix(result, CLAUDE_STORE_PLACEHOLDER, localStoreDir);
+        const key = storeKey(localStoreDir);
+        if (key)
+            result = replacePathPrefix(result, CLAUDE_STORE_KEY_PLACEHOLDER, key);
+    }
+    return result;
+}
+/**
+ * Replace `token` wherever it is not glued to letters or digits on either
+ * side. Used for the store key, which shows up as a path component, as a
+ * bare JSON value, and as the start of related keys (worktrees append
+ * `--claude-worktrees-…`); each of those carries the sender's path.
+ */
+function replaceToken(text, token, to) {
+    if (!text.includes(token))
+        return text;
+    const isWordChar = (ch) => ch !== undefined && /[A-Za-z0-9]/.test(ch);
+    const parts = [];
+    let cursor = 0;
+    for (let idx = text.indexOf(token); idx !== -1; idx = text.indexOf(token, idx + 1)) {
+        if (idx < cursor)
+            continue;
+        const end = idx + token.length;
+        if (isWordChar(text[idx - 1]) || isWordChar(text[end]))
+            continue;
+        parts.push(text.slice(cursor, idx), to);
+        cursor = end;
+    }
+    if (cursor === 0)
+        return text;
+    parts.push(text.slice(cursor));
+    return parts.join('');
+}
+/**
+ * Is a store key specific enough to replace as a free-standing token?
+ * A project at `/a` has the key `-a`, which would match command-line
+ * flags; real keys have several dash-separated parts.
+ */
+function isDistinctiveKey(key) {
+    return key.length >= 8 && key.split('-').filter(Boolean).length >= 3;
+}
+/** Last component of a store directory path, i.e. its key. */
+function storeKey(storeDir) {
+    const parts = storeDir.split(/[\\/]/).filter((p) => p.length > 0);
+    return parts[parts.length - 1] ?? '';
+}
+/**
+ * Replace all occurrences of `from` with `to`, but only when `from` appears
+ * at a path-component boundary.
+ *
+ * A match is at a boundary when it is followed by: end of string, a path
+ * separator, whitespace, a quote, or another non-path char. This prevents
+ * "auth" in /home/user/auth-service from matching the substring "auth" in
+ * "authentication" elsewhere in the text.
+ */
+function replacePathPrefix(text, from, to) {
+    if (!from || from.length === 0)
+        return text;
+    return replaceWithBoundaryCheck(text, from, to);
+}
+/**
+ * Characters that can follow a path without being part of it: separators,
+ * whitespace, quotes and brackets, shell operators, and the markdown the
+ * model writes around paths (`` `/home/alice/app` ``, **bold**). A dot is
+ * deliberately not here: `/home/alice/app.bak` is a different path.
+ */
+const PATH_END_CHARS = new Set([
+    '/',
+    '\\',
+    '"',
+    "'",
+    '`',
+    ' ',
+    '\t',
+    '\n',
+    '\r',
+    ':',
+    ';',
+    ',',
+    ')',
+    ']',
+    '}',
+    '>',
+    '|',
+    '&',
+    '=',
+    '?',
+    '!',
+    '#',
+    '*',
+    // Added here: what Chinese sentences put right after a path.
+    ...'，。；：、！？）】」』》”’…',
+]);
+function replaceWithBoundaryCheck(text, from, to) {
+    if (!text.includes(from))
+        return text;
+    const parts = [];
+    let searchStart = 0;
+    while (searchStart < text.length) {
+        const idx = text.indexOf(from, searchStart);
+        if (idx === -1) {
+            parts.push(text.slice(searchStart));
+            break;
+        }
+        const afterIdx = idx + from.length;
+        const afterChar = afterIdx < text.length ? text[afterIdx] : '';
+        // After the path, we expect: end of string, path separator, quote,
+        // whitespace, or other delimiter — NOT a continuation of a path component
+        // that would make this a substring of a longer path.
+        // e.g., /home/user should match in "/home/user/project" (followed by /)
+        //       but /home/us should NOT match in "/home/user" (followed by 'e')
+        const isAfterBoundary = afterChar === '' || PATH_END_CHARS.has(afterChar);
+        if (isAfterBoundary) {
+            parts.push(text.slice(searchStart, idx));
+            parts.push(to);
+            searchStart = afterIdx;
+        }
+        else {
+            parts.push(text.slice(searchStart, idx + 1));
+            searchStart = idx + 1;
+        }
+    }
+    return parts.join('');
+}
+// --- Deep rewriting for JSONL records ---
+/**
+ * Recursively rewrite all string values in a JSON-compatible structure.
+ * Returns a new object (does not mutate the input).
+ */
+export function deepRewrite(value, rewriter) {
+    if (typeof value === 'string') {
+        return rewriter(value);
+    }
+    if (Array.isArray(value)) {
+        return value.map((item) => deepRewrite(item, rewriter));
+    }
+    if (value !== null && typeof value === 'object') {
+        const result = {};
+        for (const [k, v] of Object.entries(value)) {
+            result[k] = deepRewrite(v, rewriter);
+        }
+        return result;
+    }
+    return value;
+}

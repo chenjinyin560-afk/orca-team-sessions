@@ -1,0 +1,421 @@
+/* The panel's looks. Colours come from Orca; green, amber and blue it does not have, so they are here for light and dark. */
+:root { color-scheme: light; }
+:root.dark { color-scheme: dark; }
+html, body { height: 100%; }
+body { margin: 0; container-type: inline-size; overflow: hidden; }
+#root { height: 100%; }
+
+.app {
+  /* the panel's own colour, and that of what lies on it: a card, a field, a button. A dialog has the two the other way round. */
+  --p-ground: var(--orca-background, #fafafa); --p-raised: var(--orca-card, #fff);
+  --p-bg: var(--p-ground); --p-fg: var(--orca-foreground, #171717); --p-card: var(--p-raised);
+  --p-muted: var(--orca-muted, #f1f1f2); --p-mfg: var(--orca-muted-foreground, #6b6b70); --p-bd: var(--orca-border, #e4e4e7);
+  --p-pri: light-dark(#2563eb, #60a5fa); --p-prifg: light-dark(#fff, #0b1220); --p-danger: var(--orca-destructive, #dc2626);
+  /* red to write white words on: Orca's red is a light one in dark, made for words and too light to carry them */
+  --p-dangerfill: light-dark(var(--p-danger), color-mix(in srgb, var(--p-danger) 60%, #000));
+  --p-ok: light-dark(#15803d, #4ade80); --p-warn: light-dark(#b45309, #fbbf24); --p-info: light-dark(#2563eb, #60a5fa);
+  --p-okbg: color-mix(in srgb, #22c55e 13%, transparent); --p-warnbg: color-mix(in srgb, #f59e0b 16%, transparent);
+  --p-dangerbg: color-mix(in srgb, #ef4444 13%, transparent); --p-infobg: color-mix(in srgb, #3b82f6 12%, transparent);
+  font: 13px/1.5 var(--orca-font-sans, system-ui), "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  color: var(--p-fg); background: var(--p-bg);
+  display: flex; flex-direction: column; height: 100%; overflow: hidden; position: relative;
+}
+.app * { box-sizing: border-box; }
+/* Without weight of their own, so that every class below wins over them. */
+:where(.app) button { font: inherit; color: inherit; cursor: pointer; }
+:where(.app) input, :where(.app) textarea, :where(.app) select { font: inherit; color: inherit; }
+.app :focus-visible { outline: 2px solid var(--orca-ring, var(--p-mfg)); outline-offset: 1px; }
+/* around what one writes in, the ring lies on its own line, and there is one: not another one within a search box */
+.app :is(input, textarea, select):focus-visible { outline-offset: -1px; }
+.app .searchbox input:focus-visible { outline: none; }
+.searchbox:focus-within { outline: 2px solid var(--orca-ring, var(--p-mfg)); outline-offset: -1px; }
+/* the conversation has the focus for its keys, not to be pointed at */
+.app .body:focus-visible { outline: none; }
+
+/* what a dialog lies over: all but what is said on top */
+.framed { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; position: relative; }
+/* what is open has the lighter ground of what lies on the panel, with its fields in the panel's colour, as a dialog */
+.pane.right { --p-bg: var(--p-raised); --p-card: var(--p-ground); background: var(--p-bg); }
+.right > .body { padding: 4px 16px 20px; }
+/* two sides: the lists, and what is open. Narrow: one at a time. Wide: both, and the lists have it all as long as nothing stands beside them (`alone`, parts/sides.ts). */
+.panes { display: flex; flex: 1; min-height: 0; min-width: 0; position: relative; }
+.pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1; }
+/* around a part that is drawn by itself (parts/safe.ts): what is in it is laid out as if this was not there */
+.safe { display: contents; }
+.app.detail .left, .app .shut, .divider { display: none; }
+.head { flex: none; padding: 8px 12px 0; }
+/* what stays over a list: its switch, what it is searched with, and its buttons, in one line where there is room */
+.left > .head { padding: 0 8px 0 12px; }
+.left > .head > :is(.mt8, :first-child) { margin-top: 6px; }
+.left > .head > :last-child { margin-bottom: 6px; }
+.toolbar { flex-wrap: wrap; min-height: 28px; }
+.toolbar > .searchbox { flex: 1 1 130px; max-width: 280px; }
+.toolbar > .pick-anchor { margin-left: auto; }
+.body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 12px 14px; scrollbar-width: thin; }
+.foot { flex: none; padding: 8px 12px 10px; border-top: 1px solid var(--p-bd); background: var(--p-bg); }
+@container (min-width: 640px) {
+  /* as wide as somebody dragged them, as long as both sides have room: the numbers are those of parts/divider.ts */
+  .app .panes > .left { display: flex; }
+  .panes:not(.alone) > .left { width: clamp(240px, var(--p-lists, min(372px, 44%)), calc(100% - 320px)); flex: none; }
+  .right .body > * { max-width: 760px; } /* no line of text goes on over a whole wide panel */
+  /* Lists have all of the width when they are alone. Text, cards and fields among them do not. */
+  .alone > .left .body > :not(.u-row, .u-group, .u-nothing, :has(.u-row, .u-group, .u-nothing)) { max-width: 760px; }
+  .divider { display: block; }
+  .app .shut { display: inline-flex; }
+  .back { display: none; }
+}
+
+/* A thin line that is easy to get hold of; most of what can be got hold of is on the session's side, away from the bar that scrolls the lists. */
+.divider { flex: none; position: relative; z-index: 4; width: 1px; background: var(--p-bd); cursor: col-resize; touch-action: none; }
+.divider::before { content: ""; position: absolute; inset: 0 -8px 0 -3px; }
+.divider::after { content: ""; position: absolute; inset: 0 -1px; transition: background .15s; }
+.divider:hover::after { background: color-mix(in srgb, var(--orca-ring, var(--p-mfg)) 50%, transparent); }
+.app .divider:focus-visible { outline: none; }
+.divider:focus-visible::after, .divider.dragged::after { background: var(--orca-ring, var(--p-mfg)); }
+
+.row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.col { display: flex; flex-direction: column; min-width: 0; }
+.grow { flex: 1; min-width: 0; }
+.wrap { flex-wrap: wrap; }
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.muted { color: var(--p-mfg); }
+.small { font-size: 12px; }
+.tiny { font-size: 11px; }
+.strong { font-weight: 600; }
+.gap4 { gap: 4px; } .gap6 { gap: 6px; } .gap12 { gap: 12px; }
+.mt4 { margin-top: 4px; } .mt8 { margin-top: 8px; } .mt12 { margin-top: 12px; } .mt16 { margin-top: 16px; } .mb8 { margin-bottom: 8px; }
+
+.tabs { display: flex; gap: 2px; align-items: center; }
+.tabs button { border: 0; background: transparent; padding: 6px 9px; border-bottom: 2px solid transparent; color: var(--p-mfg); }
+.tabs button.on { color: var(--p-fg); border-bottom-color: var(--p-pri); font-weight: 600; }
+/* Its words have the panel's colour wherever it stands: grey ones are those of a button that cannot be pressed. */
+.btn { color: var(--p-fg); border: 1px solid var(--p-bd); background: var(--p-card); border-radius: 6px; padding: 5px 12px; white-space: nowrap; }
+.btn:hover { background: var(--p-muted); }
+.btn.pri { background: var(--p-pri); color: var(--p-prifg); border-color: var(--p-pri); }
+.btn.pri:hover { opacity: .88; }
+.btn.ghost { border-color: transparent; background: transparent; }
+.btn.ghost:hover { background: var(--p-muted); }
+.btn.danger { color: var(--p-danger); }
+.btn.pri.danger { background: var(--p-dangerfill); border-color: var(--p-dangerfill); color: #fff; }
+.btn.sm { padding: 4px 10px; font-size: 12px; }
+/* One that cannot be pressed now is grey, whatever kind it is, and its words stay easy to read: they often say what is to be done first. */
+.app .btn[disabled] { background: var(--p-muted); border-color: transparent; color: var(--p-mfg); opacity: 1; cursor: not-allowed; }
+.app .btn.ghost[disabled] { background: transparent; }
+.icon { border: 0; background: transparent; border-radius: 6px; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; color: var(--p-mfg); flex: none; }
+.icon:hover, .icon.on { background: var(--p-muted); color: var(--p-fg); }
+.ic { width: 14px; height: 14px; flex: none; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.input { width: 100%; border: 1px solid var(--p-bd); background: var(--p-card); border-radius: 8px; padding: 6px 10px; outline: none; }
+.input:focus { border-color: var(--p-mfg); }
+.lbl { font-size: 12px; font-weight: 600; margin: 12px 0 2px; display: block; }
+select.input { padding: 3px 6px; width: auto; max-width: 100%; min-width: 0; font-size: 12px; }
+/* A box for several lines is as tall as what is written in it: three lines at least, half of the panel at most, then it scrolls. */
+textarea.input { display: block; resize: none; field-sizing: content; min-height: calc(3lh + 14px); max-height: 50vh; }
+.link { color: var(--p-info); cursor: pointer; text-decoration: none; border: 0; background: transparent; padding: 0; font: inherit; }
+.link:hover { text-decoration: underline; }
+/* in the middle of a sentence, it breaks with it */
+.link.inline { display: inline; text-align: left; }
+.link[disabled] { color: var(--p-mfg); cursor: default; text-decoration: none; }
+
+/* A sign, that says something; one that can be pressed has a rim, and changes when it is pointed at. */
+.chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid transparent; border-radius: 999px; padding: 0 8px; font-size: 11px; line-height: 18px; white-space: nowrap; background: color-mix(in srgb, var(--p-mfg) 12%, transparent); color: var(--p-mfg); flex: none; }
+button.chip { border-color: var(--p-bd); background: var(--p-card); }
+button.chip:not([disabled]):hover { background: var(--p-muted); color: var(--p-fg); }
+.chip.on, button.chip.on:not([disabled]):hover { background: var(--p-pri); color: var(--p-prifg); border-color: var(--p-pri); }
+.chip.warn { color: var(--p-warn); background: var(--p-warnbg); }
+.chip.big { font-size: 12px; line-height: 24px; padding: 0 10px; gap: 5px; }
+
+.ava { flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 600; position: relative; user-select: none; }
+/* on a pale ground, in the same colour: as light as that of anybody else, so that it can be read in each of them */
+.ava.pale { --tone: light-dark(oklch(from var(--who) .48 .13 h), oklch(from var(--who) .75 .13 h)); color: var(--tone); background: color-mix(in srgb, var(--tone) 13%, transparent); font-weight: 500; }
+.ava .dot { position: absolute; right: -1px; bottom: -1px; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; border: 2px solid var(--p-bg); }
+.ava .dot.off { background: #a1a1aa; }
+.tool { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--p-mfg); }
+.tool :is(svg, img) { width: 12px; height: 12px; flex: none; border-radius: 2px; }
+.tool .letter { width: 12px; height: 12px; border-radius: 3px; background: var(--p-muted); font-size: 8px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.tool.big { width: 28px; height: 22px; justify-content: center; align-self: flex-start; }
+.tool.big { color: var(--p-fg); }
+.tool.big :is(svg, img, .letter) { width: 17px; height: 17px; }
+.tool.big .letter { font-size: 11px; }
+
+/* what the team's list can be narrowed down by: names, most of them short */
+.menu.feishu-pop:has(.pick-one[aria-pressed]) { width: min(240px, 92cqw); }
+/* rows of before, while others were asked for */
+.outdated { opacity: .5; }
+
+.searchbox { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 28px; border: 0; background: var(--p-muted); border-radius: 6px; padding: 0 8px; }
+.searchbox input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; padding: 4px 0; font-size: 12px; line-height: 18px; }
+.searchbox input::-webkit-search-cancel-button { display: none; }
+.searchbox .icon { width: 20px; height: 20px; margin-right: -4px; }
+.filters { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+.filters select { flex: 1 1 0; min-width: 0; }
+.filters .chip .tool, .filters .chip.on .tool { color: inherit; }
+.sec { display: flex; align-items: center; gap: 6px; margin: 14px 0 4px; padding: 0 4px; font-weight: 600; }
+.sec:first-child { margin-top: 4px; }
+.sec .n { font-weight: 500; font-size: 11px; color: var(--p-mfg); background: var(--p-muted); border-radius: 999px; padding: 0 6px; line-height: 16px; }
+/* The head of a group in a list, with the measures of Orca's own (AiVaultPanelControls.tsx there): from edge to edge, and on top of the list while the group goes by. */
+.group { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; width: calc(100% + 24px); height: 32px; margin: 0 -12px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--p-bd); background: color-mix(in srgb, var(--p-muted) 60%, var(--p-bg)); font-size: 12px; font-weight: 600; text-align: left; }
+.group:hover { background: var(--p-muted); }
+.group .n { font-weight: 600; font-size: 11px; line-height: 1; border: 1px solid var(--p-bd); border-radius: 6px; padding: 2px 8px; background: var(--p-bg); color: var(--p-fg); }
+.group.warn .cut { color: var(--p-warn); }
+.group .ic { transition: transform .15s; }
+.group[aria-expanded=true] .ic { transform: rotate(90deg); }
+/* a row that the keyboard goes to does not stop under the head */
+.left .body { scroll-padding: 40px 0 8px; }
+/* a list begins right under the line over it */
+.left .body:has(> :is(.u-group, .u-row, .group):first-child, > div:first-child > :is(.u-group, .u-row):first-child) { padding-top: 2px; }
+.item { display: flex; gap: 9px; padding: 8px 6px; border-radius: 8px; cursor: pointer; border-top: 1px solid var(--p-bd); min-width: 0; user-select: none; }
+.sec + .item, .group + .item, .item.first { border-top-color: transparent; }
+.item:hover, .item.cur { background: var(--p-muted); }
+.item.plain { cursor: default; }
+.item.plain:hover { background: transparent; }
+.item.plain.cur { background: var(--p-muted); }
+.item .t { font-weight: 500; }
+.item .link.t { color: inherit; text-align: left; }
+/* there is something in it that this person has not seen */
+.icon:has(> .in-icon) { position: relative; }
+.in-icon { position: absolute; top: 4px; right: 4px; }
+.unseen { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--p-info); }
+.facts { display: flex; gap: 2px 6px; align-items: center; flex-wrap: wrap; margin-top: 2px; }
+.fold { display: flex; align-items: center; gap: 6px; text-align: left; color: var(--p-mfg); font-size: 12px; cursor: pointer; padding: 3px 4px; border: 0; background: transparent; }
+.fold:hover { color: var(--p-fg); }
+
+.spin { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 1.6px solid color-mix(in srgb, var(--p-warn) 38%, transparent); border-top-color: var(--p-warn); animation: spin 1s linear infinite; display: inline-block; }
+/* what is only being read, as in Orca: nothing that anyone has to look at */
+.spin.quiet { border-color: color-mix(in srgb, var(--p-mfg) 38%, transparent); border-top-color: var(--p-mfg); }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } .group .ic { transition: none; } }
+
+.note { border-radius: 8px; padding: 7px 10px; font-size: 12px; overflow-wrap: anywhere; }
+.note.warn { background: var(--p-warnbg); }
+.note.ok { background: var(--p-okbg); }
+.note.info { background: var(--p-infobg); }
+.note.danger { background: var(--p-dangerbg); }
+.note.plain { background: var(--p-muted); }
+.card { border: 1px solid var(--p-bd); border-radius: 10px; background: var(--p-card); padding: 10px 12px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 12px; }
+.kv span:nth-child(odd) { color: var(--p-mfg); white-space: nowrap; }
+.empty { color: var(--p-mfg); padding: 28px 4px; font-size: 12px; line-height: 19px; overflow-wrap: anywhere; }
+.empty b { display: block; color: var(--p-fg); margin-bottom: 4px; font-size: 13px; }
+.hr { height: 1px; background: var(--p-bd); margin: 12px 0; }
+.opt { display: flex; gap: 9px; padding: 8px 10px; border: 1px solid var(--p-bd); border-radius: 9px; cursor: pointer; background: var(--p-card); margin-top: 6px; align-items: flex-start; width: 100%; text-align: left; }
+.opt.on { border-color: var(--p-pri); box-shadow: inset 0 0 0 1px var(--p-pri); }
+:is(.opt, .share-one) .r { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--p-mfg); margin-top: 2px; }
+.opt.on .r { border: 4px solid var(--p-pri); }
+
+/*
+ * the settings in two columns where both fit, one under the other where they do not. A column begins with a heading
+ * that keeps 4px above it (.sec:first-child); between the rows that makes the 14px every other heading has above it.
+ * Where the panel is narrower than one column is meant to be, a column is as wide as the panel: nothing is cut off.
+ */
+.inset { padding: 0 6px; }
+.anywhere { overflow-wrap: anywhere; }
+.logline { padding: 3px 6px; align-items: flex-start; }
+/* two lines of words at most; the screen that cuts them gives a way to all of them */
+.lines2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* one session: its conversation, what goes on in it now, and the box to write into it */
+.talk { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.title { overflow-wrap: anywhere; min-width: 0; }
+/* the panel itself keeps what is read where it is: a browser that does so as well would move it twice */
+.talk .body { overflow-anchor: none; }
+.app .talk .body:focus-visible { outline-offset: -2px; }
+.older { height: 32px; }
+/* room at the end for the two buttons that lie over it */
+.talk .body { padding-bottom: 40px; }
+.newline { display: flex; align-items: center; gap: 10px; margin: 12px 0 6px; font-size: 11px; font-weight: 600; color: var(--p-info); pointer-events: none; }
+.newline::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: .5; }
+/* what somebody said with what came of it: a line between one and the next */
+.turn { max-width: 760px; padding: 14px 0; }
+.turn + .turn { border-top: 1px solid var(--p-bd); }
+.said { align-items: flex-start; }
+.bubble { position: relative; flex: 1; min-width: 0; }
+.bubble .who { color: var(--p-fg); }
+.words { white-space: pre-wrap; overflow-wrap: anywhere; }
+.picture { display: inline-flex; gap: 6px; align-items: baseline; border: 1px dashed var(--p-mfg); border-radius: 6px; padding: 2px 8px; margin: 3px 0; color: var(--p-mfg); }
+.ans { margin: 8px 0 0 28px; min-width: 0; }
+/* what the agent did to get there, in a box of its own */
+.ans > .folded { margin-bottom: 8px; border: 1px solid var(--p-bd); border-radius: 8px; background: color-mix(in srgb, var(--p-muted) 45%, transparent); }
+.ans > .folded > .fold { width: 100%; padding: 5px 10px; }
+.ans > .folded > .inner { margin: 0; border-left: 0; border-top: 1px solid var(--p-bd); padding: 6px 10px; }
+.talk .md table { width: 100%; }
+.talk .md th { background: var(--p-muted); font-weight: 600; }
+.talk :is(.md td, .md th) { padding: 5px 10px; }
+.okfg { color: var(--p-ok); }
+/* how a session is, before the word for it */
+.lamp { width: 7px; height: 7px; border-radius: 50%; flex: none; display: inline-block; background: var(--p-mfg); opacity: .55; }
+.lamp.on { background: #22c55e; opacity: 1; }
+.lamp.busy { background: #f59e0b; opacity: 1; }
+.warnfg { color: var(--p-warn); }
+.dangerfg { color: var(--p-danger); }
+/* under a message that was sent: what became of it, and what to do where it did not arrive */
+.delivery { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin: 2px 0 0 28px; max-width: 92%; overflow-wrap: anywhere; }
+.bad { color: var(--p-danger); white-space: nowrap; }
+mark { background: color-mix(in srgb, #f59e0b 42%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
+.md { overflow-wrap: anywhere; }
+.md p { margin: 0 0 6px; }
+.md > :last-child { margin-bottom: 0; }
+.md .h { font-weight: 600; margin: 10px 0 4px; }
+.md .h1, .md .h2 { font-size: 15px; }
+.md .h3 { font-size: 14px; }
+.md ul, .md ol { margin: 0 0 7px; padding-left: 20px; }
+.md code, .mono, .code { font-family: var(--orca-font-mono, ui-monospace), "SF Mono", Menlo, Consolas, monospace; font-size: 12px; }
+.md code { background: var(--p-muted); border-radius: 4px; padding: 0 4px; }
+.code { background: var(--p-muted); border-radius: 8px; padding: 6px 10px; margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow-y: auto; scrollbar-width: thin; }
+.code.all { max-height: none; }
+.code.failed { background: var(--p-dangerbg); }
+.codepiece > .code { margin-bottom: 0; }
+.codepiece { margin-bottom: 6px; }
+/* the beginning of many words: as high as in Orca's chat, and it fades out where there is more */
+.clipped { max-height: 176px; overflow: hidden; }
+.clipped.faded { mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
+.unfold { display: flex; justify-content: flex-end; margin: 4px -4px -3px 0; }
+.rest { overflow-wrap: anywhere; margin: 2px 0 6px; }
+/* a code to pass on: one press selects all of it, as none of it is of use without the rest */
+.code.whole { margin-top: 4px; user-select: all; }
+.tablebox { overflow-x: auto; margin: 0 0 8px; scrollbar-width: thin; }
+.md table { border-collapse: collapse; font-size: 12px; }
+.md td, .md th { border: 1px solid var(--p-bd); padding: 2px 8px; text-align: left; vertical-align: top; }
+.folded { min-width: 0; }
+.folded > .fold { max-width: 100%; min-width: 0; padding-left: 0; }
+.fold .tri { flex: none; width: 10px; }
+.fold b { flex: none; font-weight: 600; }
+.inner { border-left: 2px solid var(--p-bd); padding-left: 10px; margin: 2px 0 6px 4px; min-width: 0; }
+.tonewest { position: absolute; left: 50%; transform: translateX(-50%); bottom: 8px; z-index: 2; border: 1px solid var(--p-bd); background: var(--p-card); border-radius: 999px; padding: 3px 12px; font-size: 12px; white-space: nowrap; box-shadow: 0 2px 10px rgba(0, 0, 0, .2); }
+.tonewest.news { background: var(--p-pri); color: var(--p-prifg); border-color: var(--p-pri); }
+.lasting { flex: none; font-variant-numeric: tabular-nums; }
+/* from question to question: marks at the edge, or two buttons where there is no room for what the marks say */
+.talk { container: talk / inline-size; }
+.updown { position: absolute; right: 12px; bottom: 6px; z-index: 2; display: flex; border: 1px solid var(--p-bd); border-radius: 999px; background: var(--p-card); }
+.questions { position: absolute; top: 50%; right: 10px; z-index: 2; display: none; flex-direction: column; transform: translateY(-50%); }
+.questions > button { width: 24px; height: 11px; padding: 0; border: 0; border-radius: 3px; background: transparent; display: flex; align-items: center; justify-content: flex-end; }
+.questions .mark { width: 8px; height: 2px; border-radius: 1px; background: var(--p-fg); opacity: .3; }
+.questions > button:is(:hover, :focus-visible) .mark { width: 16px; opacity: 1; }
+.questions > [aria-current] .mark { width: 12px; opacity: .9; }
+.questions .preview { position: absolute; right: 32px; width: 280px; transform: translateY(-50%); pointer-events: none; border: 1px solid var(--p-bd); border-radius: 8px; background: var(--p-card); padding: 6px 10px; font-size: 12px; box-shadow: 0 2px 10px rgba(0, 0, 0, .2); }
+@container talk (min-width: 512px) {
+  .questions { display: flex; }
+  .updown { display: none; }
+  .talk .body { padding: 8px 34px 14px 12px; }
+}
+.findbar { position: absolute; top: 8px; right: 16px; z-index: 3; width: 340px; max-width: calc(100% - 32px); border: 1px solid var(--p-bd); background: var(--p-card); border-radius: 8px; padding: 3px 4px 3px 10px; box-shadow: 0 2px 10px rgba(0, 0, 0, .2); }
+.app .findbar input { min-width: 0; border: 0; background: transparent; outline: none; padding: 3px 0; }
+:is(.updown, .findbar) .icon[disabled] { opacity: .4; cursor: default; background: transparent; }
+/* what was found, and the one that is looked at now, in the colours of Orca's own */
+::highlight(found) { background-color: color-mix(in srgb, #facc15 50%, transparent); }
+::highlight(found-now) { background-color: color-mix(in srgb, #fb923c 60%, transparent); }
+.foot > * + * { margin-top: 4px; }
+.foot .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.foot .hint { line-height: 17px; overflow-wrap: anywhere; }
+.foot > .only { padding: 6px 0; }
+/* the box with its buttons beside it, which stay at its last line as it grows */
+.write { align-items: flex-end; }
+.write > .btn { flex: none; min-height: 34px; }
+.input.msg { width: auto; min-width: 0; min-height: 34px; max-height: 38vh; }
+
+/* what waits to get into the session, over the box: six messages or so are in sight, the others are scrolled to */
+.queue { border: 1px solid var(--p-bd); border-radius: 8px; background: var(--p-card); padding: 2px 6px 4px; }
+.queue .fold { min-width: 0; padding-left: 0; }
+.waiting { list-style: none; margin: 0; padding: 0; max-height: min(230px, 34vh); overflow-y: auto; scrollbar-width: thin; }
+.wait { padding: 4px 0; border-top: 1px solid var(--p-bd); min-width: 0; }
+.wait:first-child { border-top: 0; }
+/* where the one that is dragged goes when it is let go */
+.wait.over { box-shadow: inset 0 2px 0 var(--p-pri); }
+.wait .icon { width: 24px; height: 24px; }
+.wait .icon[disabled] { opacity: .45; cursor: not-allowed; }
+.grip { flex: none; width: 18px; }
+.wait button.grip { cursor: grab; }
+.nth { flex: none; min-width: 14px; text-align: right; }
+.said-in { padding-left: 36px; font-size: 12px; min-width: 0; }
+.said-in .words { max-height: 8lh; overflow-y: auto; scrollbar-width: thin; }
+.said-in .all { display: block; width: 100%; border: 0; background: transparent; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.wait > .tiny { padding-left: 36px; }
+
+/* what stays in sight above everything: a lost connection, and what the last thing done led to, until it was read */
+.bars { flex: none; }
+.bar { padding: 6px 12px; font-size: 12px; background: var(--p-warnbg); border-bottom: 1px solid var(--p-bd); overflow-wrap: anywhere; }
+/* Many of them do not take the panel away from what it is for: they scroll. */
+.toasts { flex: none; position: relative; z-index: 6; max-height: 40%; overflow-y: auto; scrollbar-width: thin; }
+.toast { background: var(--orca-primary, #18181b); color: var(--orca-primary-foreground, #fff); padding: 6px 12px; font-size: 12px; display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; overflow-wrap: anywhere; }
+/* What has to be read is a quiet line with a dot in front, amber or red: it says that something is to be done, and does not shout it. */
+.toasts > .toast { margin: 4px 8px 2px; padding: 6px 8px 6px 10px; border-radius: 6px; background: var(--p-muted); color: var(--p-fg); }
+.toasts > .toast::before { content: ""; flex: none; width: 6px; height: 6px; margin-top: 6px; border-radius: 50%; background: var(--p-warn); }
+.toasts > .toast.danger::before { background: var(--p-danger); }
+.toasts > .toast .lead { color: var(--p-info); font-weight: 400; text-decoration: none; }
+.toasts > .toast .lead:hover { text-decoration: underline; }
+/*
+ * What went well goes by itself: it lies over the page, so that nothing moves under the pointer when it comes and goes.
+ * Low down, where the least is pressed, but over the box to write in and the buttons of a dialog.
+ */
+.passing { position: absolute; z-index: 6; inset: auto 12px 12px; bottom: calc(anchor(--foot top, 0px) + 10px); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+/* So the last row of a list can be scrolled out from under it. */
+.app:has(> .safe > .passing .toast) .left .body { padding-bottom: 72px; }
+.passing .toast { pointer-events: auto; border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
+.foot, .dlg .df { anchor-name: --foot; }
+.toast button { border: 0; background: transparent; color: inherit; opacity: .8; padding: 0; white-space: nowrap; flex: none; }
+.toast button:not([disabled]):hover { opacity: 1; }
+.toast .link { color: inherit; opacity: 1; text-decoration: underline; white-space: normal; }
+.toast .lead { text-decoration: underline; font-weight: 600; opacity: 1; }
+.toast .lost:not(.lines2) { display: block; }
+.toast .lost { white-space: pre-wrap; }
+.toast .lead[disabled] { opacity: .5; cursor: default; }
+
+/*
+ * dialogs: a box in the middle, as large as what is in it; what is more than a question is a drawer (ui/ui.css). A dialog is told from what lies
+ * behind it in dark as well, where darkening a panel that is nearly black shows little: the panel behind is dimmed more,
+ * and the dialog has the lighter colour of what lies on the panel, with its fields and buttons in the panel's colour.
+ */
+.mask { position: absolute; inset: 0; background: light-dark(rgba(0, 0, 0, .32), rgba(0, 0, 0, .6)); display: flex; align-items: center; justify-content: center; padding: 12px; z-index: 5; }
+.dlg { --p-bg: var(--p-raised); --p-card: var(--p-ground); background: var(--p-bg); width: 100%; max-width: 440px; max-height: 100%; border: 1px solid color-mix(in srgb, var(--p-fg) 18%, transparent); border-radius: 12px; display: flex; flex-direction: column; box-shadow: 0 12px 40px rgba(0, 0, 0, .25); }
+.dlg:focus { outline: none; }
+.dlg .dh { padding: 12px 14px 0; font-weight: 600; font-size: 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.dlg .dt { min-width: 0; overflow-wrap: anywhere; }
+.dlg .db { padding: 8px 14px 12px; overflow-y: auto; min-height: 0; scrollbar-width: thin; }
+.dlg .df { padding: 10px 14px 12px; display: flex; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--p-bd); }
+/* the question before what was chosen is lost, over its two answers */
+.dlg .df .asked { flex: 1 0 100%; font-weight: 600; }
+/* what a dialog's foot begins with, apart from the buttons that end it */
+.dlg .df .first { margin-right: auto; }
+/* The buttons of a foot stay in one row. Where that is too narrow, the one that does it is cut short and the others stay whole. */
+.dlg .df .btn { flex: none; }
+/* what cannot be taken back is the red one, wherever it is asked for */
+.app .dlg .df > .btn.danger:last-child:not([disabled]) { background: var(--p-dangerfill); border-color: var(--p-dangerfill); color: #fff; }
+.dlg .df .btn.pri { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:is(.opt, .share-one) .r.sq { border-radius: 3px; }
+:is(.opt, .share-one).on .r.sq { border-width: 1.5px; border-color: var(--p-fg); background: var(--p-fg); box-shadow: inset 0 0 0 2px var(--p-card); }
+.share-one .r { margin-top: 0; }
+.dlg .lbl:first-child { margin-top: 0; }
+.dlg .chip { max-width: 100%; }
+/* the colleagues that a session is for, side by side */
+.share-people { display: flex; flex-wrap: wrap; gap: 2px 16px; padding-left: 24px; }
+.share-one { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 5px 0; border: 0; background: transparent; cursor: pointer; }
+.share-one[disabled] { cursor: not-allowed; }
+.share-one[disabled]:not(.on) { opacity: .5; }
+/* While nothing can be changed, what could be chosen is faint; what was chosen, and words that say what goes on, stay easy to read. */
+.dlg :is(.chip, .opt, .link)[disabled] { cursor: not-allowed; }
+.dlg :is(.chip, .opt)[disabled]:not(.on) { opacity: .5; }
+.dlg :is(.chip, .opt).on[disabled] { background: var(--p-muted); border-color: var(--p-mfg); box-shadow: none; color: var(--p-fg); }
+select.input.wide { width: 100%; }
+
+/* An agent with its model, in one line; below it, while it is open, what there is to choose from. */
+.picks { display: flex; align-items: center; gap: 7px; text-align: left; cursor: pointer; background: var(--p-card); }
+.picks .am, .picker .am { flex: none; width: 16px; height: 16px; display: inline-flex; }
+.picker .am > *, .picks .am > * { width: 100%; height: 100%; }
+.picker { margin-top: 4px; padding: 6px; border: 1px solid var(--p-bd); border-radius: 10px; background: var(--p-card); }
+.picker .cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 6px; }
+.picker .cols:has(.rail) { grid-template-columns: 34px minmax(0, 1fr); }
+.picker .rail { display: flex; flex-direction: column; gap: 2px; max-height: 236px; overflow-y: auto; scrollbar-width: none; }
+.picker .mark { display: flex; align-items: center; justify-content: center; height: 32px; border-radius: 7px; cursor: pointer; }
+.picker .models { max-height: 236px; overflow-y: auto; scrollbar-width: thin; min-width: 0; }
+.picker > .models { margin-top: 6px; }
+.picker .levels { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; border-top: 1px solid var(--p-bd); padding-top: 5px; }
+.picker .one { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; padding: 5px 7px; border-radius: 6px; font-size: 12px; line-height: 16px; cursor: pointer; }
+.picker .levels .one { width: auto; }
+.picker .tiny { padding: 3px 7px; }
+.picker :is(.one, .mark):hover { background: color-mix(in srgb, var(--p-fg) 6%, transparent); }
+.picker :is(.one, .mark).on { background: color-mix(in srgb, var(--p-fg) 11%, transparent); }
+@media (min-width: 440px) {
+  .picker .cols:has(.levels) { grid-template-columns: minmax(0, 1fr) 96px; }
+  .picker .cols:has(.rail):has(.levels) { grid-template-columns: 34px minmax(0, 1fr) 96px; }
+  .picker .levels { grid-column: auto; flex-direction: column; align-items: stretch; flex-wrap: nowrap; border-top: 0; padding-top: 0; border-left: 1px solid var(--p-bd); padding-left: 5px; }
+  .picker .levels .one { width: 100%; }
+}
