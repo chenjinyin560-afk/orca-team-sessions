@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.40",
+          "commit": "412d7356f8d23b65b3be05709c9e23cc3f0f79c5",
+          "contentHash": "e72466b98ba3b24b338598e12b1ee612457825600b6f28980789cfe90c509b0a",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-29",
+          "changelog": "在同事的会话里发图，不会再只剩一串路径了；Gemini 这类 AI 在回答里写的文件链接能点开，指向图片的直接画出来。"
+        },
+        {
           "version": "0.2.0-beta.39",
           "commit": "a3bbfd564488ab6467aec2f3e699b1d22303ca07",
           "contentHash": "b815fbac4ac93e1c08b2cb006b8dd48c825c73584397bdb9951b434793ffb385",
