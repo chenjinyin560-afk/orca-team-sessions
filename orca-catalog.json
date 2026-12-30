@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.41",
+          "commit": "9a7eb58b0bd1680ac99d70b6926e491a0c21ee19",
+          "contentHash": "cab1cc4a07153d1eb9851f83f3acdb724ea18618c9e0af53ab36199c76b36fd3",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-29",
+          "changelog": "会话多的电脑第一次打开面板，自己的会话不用再等一两分钟：同一批文件只读一遍，不再几份列表各读各的。"
+        },
+        {
           "version": "0.2.0-beta.40",
           "commit": "412d7356f8d23b65b3be05709c9e23cc3f0f79c5",
           "contentHash": "e72466b98ba3b24b338598e12b1ee612457825600b6f28980789cfe90c509b0a",
