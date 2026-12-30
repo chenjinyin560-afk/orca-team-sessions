@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.46",
+          "commit": "d8c5c5a2e6d3abee7f195979e4040d1351447f91",
+          "contentHash": "0d4bc15e6de00663b6e92e560ee90abd1498a193e8b3da82a907c99ab1ac1aa1",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-30",
+          "changelog": "AI 在共享的会话里做好、放在项目外面的文件（比如主人的桌面、下载文件夹），只要它在对话里给了链接，同事也点得开；同一个地方别的文件看不到。"
+        },
+        {
           "version": "0.2.0-beta.45",
           "commit": "239dd1b878427831b1abe63fbd10a4fa37a3f1de",
           "contentHash": "84c8ca11d16e1c45a24b3cacf79297f78b6dab3458a112c550376eec7a006fdc",
