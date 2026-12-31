@@ -17,6 +17,55 @@
       ],
       "releases": [
         {
+          "version": "0.2.0-beta.51",
+          "commit": "d842d32d7d1fe6fc15fbc9a70d5fea1a3e1dc5f2",
+          "contentHash": "7e77c57a56bcca8f076a06f888517b3a7e36638278de3f8b82c1809c95c2985f",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "团队会话",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "团队会话"
+            },
+            {
+              "kind": "commands",
+              "name": "打开团队会话"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "团队会话"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "history:read",
+            "agent:read",
+            "agent:launch",
+            "terminal:send",
+            "notifications:show",
+            "storage:own",
+            "secrets:own"
+          ],
+          "images": {
+            "icon": {
+              "path": "assets/icon.png",
+              "alt": "团队会话",
+              "sha256": "b6e167eab33a8218714121ddc5562322696d99e703d5e1dea0d4a6e45d667874",
+              "width": 512,
+              "height": 512
+            }
+          },
+          "repository": "https://github.com/chenjinyin560-afk/orca-team-sessions",
+          "updatedAt": "2026-12-31",
+          "changelog": "在 Orca 聊天里中途换了 AI（比如从 Codex 换成 DeepSeek），“我的”和“团队”里现在还是一条，前后内容都在；共享以后再换也不用重新共享"
+        },
+        {
           "version": "0.2.0-beta.50",
           "commit": "b507dd324ea1457878cd90ae67cdd1eb508b99c5",
           "contentHash": "31c2263195801df25eb451d686c74ab7a454e39dc19232ae0216f0e77485bda6",
