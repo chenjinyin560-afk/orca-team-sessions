@@ -1,0 +1,233 @@
+/* The looks that all pages share, see README.md beside this file. Colours are the panel's own (panel.css), and with them Orca's. No page gives these classes looks of its own. */
+
+/* narrow and quiet, light and dark: the browser's own bar is white in dark where nothing is said */
+:where(.app) * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--p-mfg) 45%, transparent) transparent; }
+
+/* ----- a row of a list ----- */
+/* No lines between them: what belongs together stands together, and the one that is pointed at has a ground of its own. */
+.u-row { position: relative; flex-wrap: wrap; align-items: flex-start; gap: 4px 10px; padding: 7px 8px; border: 0; border-radius: 6px; }
+.u-row:hover { background: color-mix(in srgb, var(--p-muted) 80%, transparent); }
+.u-row.cur { background: color-mix(in srgb, var(--p-pri) 11%, transparent); }
+.left .u-row { margin: 0 -4px; }
+.app .u-row:focus-visible { outline-offset: -2px; }
+.u-lead { flex: none; display: inline-flex; min-width: 0; }
+.u-row > .u-lead { min-height: 20px; align-items: center; }
+/* the words keep room enough to be read: with less, the buttons go under them */
+.u-words { flex: 1 1 170px; min-width: 0; }
+.u-top { display: flex; align-items: baseline; gap: 8px; }
+.u-row .t { line-height: 19px; overflow-wrap: anywhere; }
+.u-row .unseen { align-self: flex-start; margin: 6px -2px 0 0; }
+.u-at { flex: none; font-size: 11px; color: var(--p-mfg); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.u-draft { flex: none; padding: 0; border: 0; background: transparent; font-size: 11px; color: var(--p-mfg); }
+.u-draft:hover { text-decoration: underline; }
+.u-draft.lost { color: var(--p-danger); }
+.u-sub { margin-top: 2px; font-size: 12px; line-height: 18px; color: var(--p-mfg); overflow-wrap: anywhere; }
+.u-below { margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; }
+.u-acts { flex: none; margin-left: auto; align-self: center; display: flex; gap: 6px; }
+.u-faint .t { font-weight: 400; color: var(--p-mfg); }
+/* one line: what it is, what it is called, and at the right when it was, one below the other in every row */
+.u-line { flex-wrap: nowrap; align-items: center; min-height: 32px; padding: 4px 8px; }
+/* in the narrowest panel the title keeps its first words, and what is said behind it is cut short before the row goes on out of sight */
+.u-line .t { min-width: 4em; font-weight: 400; }
+.u-line .u-top > .u-tag { flex-shrink: 1; min-width: 0; overflow: hidden; }
+.u-line .u-words { flex-basis: 0; }
+.u-line .u-top { align-items: center; }
+.u-line .u-at { min-width: 64px; font-size: 12px; text-align: right; }
+.u-line .u-tag.warn { padding: 0; background: none; font-size: 12px; font-weight: 400; }
+.u-shared { flex: none; align-self: center; display: inline-flex; color: var(--p-mfg); }
+.u-shared .ic { width: 15px; height: 15px; }
+.u-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin: -1px 0; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--p-mfg); }
+.u-mark:hover { background: var(--p-bd); color: var(--p-fg); }
+.u-mark .ic { width: 13px; height: 13px; }
+/* two lines: at the right when it was, and under that how it is */
+.u-two { flex-wrap: nowrap; }
+.u-two :is(.t, .u-sub:not(:has(div))).lines2 { -webkit-line-clamp: 1; }
+.u-far { flex: none; display: flex; flex-direction: column; align-items: flex-end; font-size: 12px; line-height: 18px; color: var(--p-mfg); white-space: nowrap; }
+.u-far > .u-at { font-size: 12px; line-height: 20px; }
+.u-busy { color: var(--p-info); }
+.u-two.u-faint > :is(.u-lead, .u-words, .u-far) { opacity: .62; }
+.u-two.u-faint .t { font-weight: 500; color: inherit; }
+/* what can be done takes the place of the time, for who can point at it */
+.u-quick { display: none; flex: none; align-self: center; align-items: center; gap: 2px; }
+.u-quick .btn { padding: 1px 10px; line-height: 20px; }
+@media (hover: hover) {
+  .item:is(.u-line, .u-two) > :is(.more, .feishu-anchor) { display: none; }
+  .item:is(.u-line, .u-two):is(:hover, :focus-visible, :has(:focus-visible), [data-menu]) > :is(.more, .feishu-anchor) { display: inline-flex; }
+  .item:is(.u-line, .u-two):is(:hover, :focus-visible, :has(:focus-visible), [data-menu]) > .u-quick { display: flex; }
+  .item.u-line:has(> :is(.u-quick, .more, .feishu-anchor)):is(:hover, :focus-visible, :has(:focus-visible), [data-menu]) :is(.u-at, .u-shared) { display: none; }
+  .item.u-two:has(> :is(.u-quick, .more, .feishu-anchor)):is(:hover, :focus-visible, :has(:focus-visible), [data-menu]) > .u-far { display: none; }
+}
+/* of a session with an agent: while it runs, something goes round its mark */
+.u-agent { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; }
+.u-runs::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--p-info) 25%, transparent); border-top-color: var(--p-info); animation: spin 1s linear infinite; }
+.item:is(.u-line, .u-two) > :is(.more, .feishu-anchor) { align-self: center; }
+/* its ⋯ has its own place in it, so that no word goes under it, and is in sight as well where nothing can be pointed at */
+.item.u-row > .more, .item.u-row > .feishu-anchor { position: static; float: none; flex: none; width: 22px; height: 20px; margin: 0; align-self: flex-start; background: transparent; }
+.item.u-row > .feishu-anchor > .more { width: 22px; height: 20px; background: transparent; }
+.item.u-row:has(> .more, > .feishu-anchor) > .u-words > :last-child { padding-right: 0; }
+.item.u-row :is(.more):is(:hover, [aria-expanded=true]) { background: var(--p-bd); }
+
+/* one with a word about what it is, and buttons: they have a line of their own, so that its title has all of the width */
+.u-stack > .u-words { flex-basis: 100%; }
+.u-stack .u-top + .u-top { margin-top: 1px; }
+.u-stack .u-top > .u-sub { flex: 1; min-width: 0; margin: 0; }
+.u-end { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.u-end > .u-tags { flex: 1; min-width: min-content; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; }
+.u-end > .u-acts { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; align-items: center; }
+.u-end > .u-acts :is(.more, .feishu-anchor) { position: static; float: none; margin: 0; background: transparent; }
+.u-stack .u-whole { margin-top: 4px; }
+
+/* ----- the head of a group ----- */
+.u-group { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; margin: 10px -4px 0; padding: 0 8px 0 4px; min-height: 28px; background: var(--p-bg); }
+.u-group:first-child, .u-group + .u-group { margin-top: 0; }
+.u-fold { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; margin: 0; padding: 4px 0; border: 0; background: transparent; text-align: left; font-size: 12px; font-weight: 600; color: var(--p-fg); }
+.u-fold > .grow { display: none; }
+h3.u-fold { padding-left: 4px; font-weight: 500; color: var(--p-mfg); }
+.u-fold .ic { color: var(--p-mfg); transition: transform .15s; }
+.u-fold[aria-expanded=true] .ic { transform: rotate(90deg); }
+.u-fold > .cut { flex: 0 1 auto; }
+.u-note { font-weight: 400; font-size: 11px; color: var(--p-mfg); min-width: 0; }
+.u-fold > .u-note { flex: 0 1000 auto; } /* the name is cut short last */
+.u-count { flex: none; font-weight: 400; font-size: 11px; color: var(--p-mfg); font-variant-numeric: tabular-nums; }
+.u-further { display: block; border: 0; background: transparent; padding: 5px 8px 6px 30px; font-size: 12px; color: var(--p-mfg); }
+.u-further:hover { color: var(--p-fg); }
+
+/* ----- nothing, not yet, not done ----- */
+.u-nothing { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 28px 10px; overflow-wrap: anywhere; }
+.u-nothing > .small { max-width: 420px; line-height: 19px; }
+.u-pic { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; background: var(--p-muted); color: var(--p-mfg); }
+.u-ghost { display: flex; gap: 10px; padding: 11px 8px; border-bottom: 1px solid color-mix(in srgb, var(--p-bd) 65%, transparent); }
+.u-ghost > i { flex: none; width: 24px; height: 24px; border-radius: 50%; }
+.u-ghost > span { flex: 1; display: grid; gap: 7px; }
+.u-ghost > span > i { height: 11px; border-radius: 4px; width: 78%; }
+.u-ghost > span > i + i { width: 45%; }
+.u-ghost i { background: var(--p-muted); animation: u-breathe 1.6s ease-in-out infinite; }
+@keyframes u-breathe { 50% { opacity: .45; } }
+/* What is read at once is there before anything was seen of this. */
+.u-waiting { position: relative; animation: u-come .2s .15s both; }
+@keyframes u-come { from { opacity: 0; } }
+/* for who hears the page */
+.u-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.u-problem { position: relative; display: grid; gap: 2px; margin: 8px 0; padding: 9px 12px 9px 36px; border: 1px solid color-mix(in srgb, var(--p-danger) 32%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--p-danger) 6%, transparent); overflow-wrap: anywhere; }
+.u-problem > .ic { position: absolute; left: 12px; top: 12px; color: var(--p-danger); }
+.u-problem > b { font-weight: 500; }
+.u-problem > .small { color: var(--p-mfg); line-height: 19px; }
+.u-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0; padding: 7px 12px; border: 1px solid color-mix(in srgb, var(--p-info) 28%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--p-info) 6%, transparent); font-size: 12px; line-height: 19px; }
+.u-hint > .grow { flex: 1 1 180px; overflow-wrap: anywhere; }
+.u-hint.warn { border-color: color-mix(in srgb, var(--p-warn) 34%, transparent); background: color-mix(in srgb, var(--p-warn) 8%, transparent); }
+.u-tag { flex: none; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 500; line-height: 18px; white-space: nowrap; color: var(--p-mfg); background: var(--p-muted); }
+.u-tag.ok { color: var(--p-ok); background: var(--p-okbg); }
+.u-tag.warn { color: var(--p-warn); background: var(--p-warnbg); }
+.u-tag.info { color: var(--p-info); background: var(--p-infobg); }
+.u-tag.danger { color: var(--p-danger); background: var(--p-dangerbg); }
+.u-tag .spin { width: 9px; height: 9px; border-color: color-mix(in srgb, currentColor 35%, transparent); border-top-color: currentColor; }
+.u-going { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--p-mfg); }
+.u-saved { display: inline-flex; align-items: center; gap: 4px; color: var(--p-ok); }
+
+/* ----- the head of what is open beside a list ----- */
+.u-head { flex: none; display: grid; gap: 8px; padding: 10px 10px 8px 16px; }
+.u-title { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.u-title > .icon { margin: -3px 0; }
+.u-title > .icon:first-child { margin-left: -6px; }
+.u-title h2 { margin: 0; font-size: 14px; font-weight: 600; line-height: 20px; }
+.u-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 2px; font-size: 12px; color: var(--p-mfg); overflow-wrap: anywhere; }
+.u-meta > .facts { min-width: 0; max-width: 100%; }
+
+/* to choose a row with others */
+.u-tick { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin: 2px 0; padding: 0; border: 1.5px solid color-mix(in srgb, var(--p-mfg) 70%, transparent); border-radius: 4px; background: transparent; }
+.u-tick:not([disabled]):hover { border-color: var(--p-fg); }
+.u-tick.on { background: var(--p-pri); border-color: var(--p-pri); color: var(--p-prifg); }
+.u-tick[disabled] { opacity: .45; cursor: not-allowed; }
+.u-tick .ic { width: 12px; height: 12px; stroke-width: 3; }
+
+/* ----- settings ----- */
+.u-heading { display: flex; align-items: center; gap: 6px; min-height: 26px; }
+.icon.u-ask { width: 18px; height: 18px; border: 1px solid var(--p-bd); border-radius: 50%; font-size: 11px; }
+.u-heading h3 { margin: 0; font-size: 13px; font-weight: 600; }
+/* lines that each say how something is: one below the other, with nothing between them */
+.u-lines { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.u-lines .u-onoff { min-height: 40px; padding: 5px 0; align-items: center; }
+.item.u-row.u-leads { align-items: center; min-height: 40px; margin: 0 -8px; }
+.u-leads .t { font-weight: 500; }
+.u-now { flex: none; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; text-align: right; }
+.u-now:not(.warnfg) { color: var(--p-mfg); }
+.u-now .tool { vertical-align: -2px; margin-right: 3px; }
+.u-leads > .ic { flex: none; width: 12px; height: 12px; color: var(--p-mfg); transition: transform .15s; }
+.u-leads[aria-expanded=true] > .ic { transform: rotate(90deg); }
+.u-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 4px; border-bottom: 1px solid var(--p-bd); }
+.u-section:last-of-type { border-bottom: 0; }
+/* beside a list they stand apart by room alone */
+.right .u-section { padding: 10px 0 12px; border-bottom: 0; }
+.u-section h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.u-section p { margin: 2px 0 0; line-height: 19px; }
+.u-form { display: grid; gap: 14px; }
+.u-field { display: grid; gap: 5px; min-width: 0; }
+.u-label { font-size: 12px; font-weight: 500; }
+.u-onoff { display: flex; align-items: flex-start; gap: 12px; }
+.u-onoff > .feishu-toggle { align-self: flex-start; }
+.u-held { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 10px; padding: 9px 8px; border-bottom: 1px solid color-mix(in srgb, var(--p-bd) 65%, transparent); line-height: 20px; }
+.u-held > .u-lead { min-height: 20px; align-items: center; color: var(--p-mfg); }
+.u-held > .u-acts { align-items: center; min-height: 20px; }
+.u-held.u-off > .u-words > :first-child { color: var(--p-mfg); }
+.u-save { flex: none; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 26px; }
+.app > .u-save, .pane > .u-save, .pane > .safe > .u-save, .u-page > .u-save { padding: 8px 12px; border-top: 1px solid var(--p-bd); background: var(--p-bg); }
+/* nothing was changed and nothing was just saved: it takes no room */
+:is(.pane, .pane > .safe, .u-page) > .u-save.u-still:not(:has(.u-saved > *)) { display: none; }
+/* a drawer keeps its foot: without anything to be kept that is as high as 已保存, and gone with it */
+.dlg .df:has(> .u-still) { padding-block: 0; border-top-color: transparent; }
+.df > .u-save.u-still { min-height: 0; }
+
+/* ----- a drawer: a dialog at the right edge ----- */
+.mask.u-side { align-items: stretch; justify-content: flex-end; padding: 0; background: light-dark(rgba(0, 0, 0, .06), rgba(0, 0, 0, .4)); }
+.mask.u-side > .dlg { max-width: none; max-height: none; border: 0; border-radius: 0; }
+.mask.u-side > .dlg > .db { flex: 1; }
+.mask.u-side > .dlg > .dh { padding: 8px 12px; align-items: center; border-bottom: 1px solid var(--p-bd); }
+.u-under { display: block; font-weight: 400; }
+@container (min-width: 640px) {
+  .u-title > .back { display: none; }
+  .mask.u-side > .dlg { width: 440px; border-left: 1px solid var(--p-bd); }
+}
+/*
+ * ----- a list that has all of the width -----
+ * As long as nothing is open beside it (`alone`, parts/sides.ts). A row is one line then, as in Orca's own wide lists
+ * (AutomationListLocalRow.tsx and IssueTable.tsx there): the title has a column of its own, and what stands under it or at
+ * the far end elsewhere begins right behind that, at the same place in every row. Every list has it from here.
+ */
+@container (min-width: 640px) {
+  /* what is to be filled in, on a page without a list */
+  .alone .left .body > .u-section { margin-inline: auto; }
+  /* nothing on all of the page */
+  .alone .left .body > .u-nothing:only-child, .alone .left .body > div:only-child > .u-nothing:only-child { align-items: center; padding-top: 72px; text-align: center; }
+}
+/* the others have room for that from here on */
+@container (min-width: 760px) {
+  .alone { --u-name: min(36cqi, 440px); --u-gap: 16px; }
+  .alone .u-row:not(.u-two) { align-items: center; }
+  .alone .item.u-row > :is(.more, .feishu-anchor) { align-self: center; }
+  .alone .u-row > .u-acts { min-width: 64px; justify-content: flex-end; }
+  .alone .u-row:not(.u-line, .u-two) > .u-words { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--u-gap); }
+  .alone .u-row:not(.u-line, .u-two) > .u-words > .u-top { display: contents; }
+  .alone .u-row:not(.u-line, .u-two) .u-top > * { order: 3; }
+  .alone .u-row:not(.u-line, .u-two) .u-words .t { order: 0; flex: 0 0 var(--u-name); }
+  .alone .u-words .unseen { order: 0; align-self: center; margin: 0 -8px 0 0; }
+  .alone .u-words .unseen + .t { flex-basis: calc(var(--u-name) + 1px - var(--u-gap)); }
+  .alone .u-row:not(.u-two) .u-words .u-sub { order: 1; flex: 1 1 90px; max-width: 860px; margin: 0; }
+  .alone .u-row:not(.u-line, .u-two) > .u-words > .u-below { order: 2; min-width: 20cqi; max-width: 45%; margin: 0; }
+  .alone .u-row:not(.u-line, .u-two) > .u-words:not(:has(> .u-sub)) > .u-below { max-width: none; }
+  .alone .u-words .u-at { order: 4; }
+  /* why something did not work is a sentence: under all of that */
+  .alone .u-row:not(.u-line, .u-two) > .u-words > .u-below:has(.note) { order: 9; flex-basis: 100%; max-width: none; }
+
+  .alone .u-stack .u-end { display: contents; }
+  .alone .u-stack .u-end > .u-tags { order: 2; flex: 0 1 auto; max-width: 30cqi; }
+  .alone .u-stack .u-top > .u-at { min-width: 60px; text-align: right; }
+  .alone .u-stack .u-end > .u-acts { order: 5; min-width: 104px; }
+  /* what has to be read whole before the button is pressed stands over that here as well */
+  .alone .u-stack .u-whole { order: 6; flex: 1 0 100%; margin: 0; padding: 0 calc(104px + var(--u-gap)) 0 calc(var(--u-name) + var(--u-gap)); }
+  .alone .u-stack > .u-words:has(> .u-whole) .u-at { margin-right: calc(104px + var(--u-gap)); }
+  .alone .u-stack > .u-words:has(> .u-whole) .u-tags { order: 7; max-width: none; margin-left: calc(var(--u-name) + var(--u-gap)); }
+  .alone .u-stack > .u-words:has(> .u-whole) .u-acts { order: 8; min-width: 0; margin-left: 0; }
+
+}
+.alone .u-below .note { max-width: 760px; }
+@media (prefers-reduced-motion: reduce) { .u-ghost i, .u-runs::after, .u-goes-on { animation: none; } .u-fold .ic { transition: none; } }
